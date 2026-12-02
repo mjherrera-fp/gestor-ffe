@@ -1,14 +1,17 @@
 import { motion, AnimatePresence } from 'motion/react';
-import { X, Clock } from 'lucide-react';
+import { X, Clock, CheckCircle2, ExternalLink } from 'lucide-react';
 import { Aviso } from '../types/index.ts';
 
 interface ToastContainerProps {
   avisos: Aviso[];
   onDescartar: (id: number) => void;
   onPosponer: (id: number) => void;
+  /** GF-78: los avisos de tarea se cierran marcando la tarea como realizada. */
+  onCompletarTarea: (tareaId: number) => void;
+  onVerTarea: (tareaId: number) => void;
 }
 
-export default function ToastContainer({ avisos, onDescartar, onPosponer }: ToastContainerProps) {
+export default function ToastContainer({ avisos, onDescartar, onPosponer, onCompletarTarea, onVerTarea }: ToastContainerProps) {
   const pendientes = avisos.filter(a => a.estado === 'pendiente');
 
   return (
@@ -33,6 +36,14 @@ export default function ToastContainer({ avisos, onDescartar, onPosponer }: Toas
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-bold text-text-main uppercase">{aviso.asunto}</p>
                 <p className="text-xs text-text-muted mt-1 whitespace-pre-line">{aviso.descripcion}</p>
+                {aviso.tarea_id && (
+                  <button
+                    onClick={() => onVerTarea(aviso.tarea_id!)}
+                    className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-primary hover:underline underline-offset-2"
+                  >
+                    Ver tarea <ExternalLink className="h-3 w-3" />
+                  </button>
+                )}
               </div>
               <button
                 onClick={() => onPosponer(aviso.id)}
@@ -42,12 +53,22 @@ export default function ToastContainer({ avisos, onDescartar, onPosponer }: Toas
               </button>
             </div>
             <div className="flex items-center gap-2 mt-3 pt-2 border-t border-border-base">
-              <button
-                onClick={() => onDescartar(aviso.id)}
-                className="flex-1 text-[10px] font-bold uppercase text-white bg-danger hover:bg-danger/90 rounded-lg py-1.5 transition-colors"
-              >
-                Descartar
-              </button>
+              {aviso.tarea_id ? (
+                <button
+                  onClick={() => onCompletarTarea(aviso.tarea_id!)}
+                  className="flex-1 text-[10px] font-bold uppercase text-white bg-success hover:bg-success/90 rounded-lg py-1.5 transition-colors flex items-center justify-center gap-1"
+                >
+                  <CheckCircle2 className="h-3 w-3" />
+                  Realizada
+                </button>
+              ) : (
+                <button
+                  onClick={() => onDescartar(aviso.id)}
+                  className="flex-1 text-[10px] font-bold uppercase text-white bg-danger hover:bg-danger/90 rounded-lg py-1.5 transition-colors"
+                >
+                  Descartar
+                </button>
+              )}
               <button
                 onClick={() => onPosponer(aviso.id)}
                 className="flex-1 text-[10px] font-bold uppercase text-text-main bg-surface-hover hover:bg-surface-strong rounded-lg py-1.5 transition-colors flex items-center justify-center gap-1"

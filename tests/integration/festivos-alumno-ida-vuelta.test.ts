@@ -458,6 +458,8 @@ describe('migracion de una instalacion anterior', () => {
       .get();
     const columnas = (dbFinal.prepare('PRAGMA table_info(alumnos)').all() as Array<{ name: string }>).map(c => c.name);
     const tablaEnlaces = dbFinal.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='enlaces'").get();
+    const tablaTareas = dbFinal.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='tareas'").get();
+    const columnasAvisos = (dbFinal.prepare('PRAGMA table_info(avisos)').all() as Array<{ name: string }>).map(c => c.name);
     const version = Number(dbFinal.pragma('user_version', { simple: true }));
     dbFinal.close();
 
@@ -465,7 +467,9 @@ describe('migracion de una instalacion anterior', () => {
     // Las migraciones posteriores tambien se aplican en el mismo arranque.
     expect(columnas, 'La migracion no creo la columna comentario').toContain('comentario');
     expect(tablaEnlaces, 'La migracion no creo la tabla de enlaces').toBeTruthy();
-    expect(version).toBe(5);
+    expect(tablaTareas, 'La migracion no creo la tabla de tareas').toBeTruthy();
+    expect(columnasAvisos, 'La migracion no anadio tarea_id a avisos').toContain('tarea_id');
+    expect(version).toBe(6);
   }, 90_000);
 
   afterAll(async () => {

@@ -57,6 +57,7 @@ import {
   lockDatabase,
   MarcadorPersonalizadoDAO,
   EnlaceDAO,
+  TareasDAO,
   PanelDAO,
   PlantillaCorreoDAO,
   ProfesorDAO,
@@ -73,6 +74,7 @@ import {cvABuffer} from './src/lib/cv.ts';
 import {contentDispositionInline, nombresUnicos, normalizarAdjunto} from './src/lib/adjuntos.ts';
 import {escucharEnPrimerPuertoLibre} from './src/lib/escucharPuerto.ts';
 import {errorEnlace, normalizarUrl} from './src/lib/enlaces.ts';
+import {errorTarea} from './src/lib/tareas.ts';
 import {conservarClavesAparte, estadoEnvioEmail} from './src/lib/envioEmail.ts';
 import {fileURLToPath} from 'url';
 
@@ -1246,6 +1248,50 @@ async function startServer() {
 
   // ─── MARCADORES PERSONALIZADOS ────────────────────────
 
+  // ─── TAREAS (GF-78) ────────────────────────────────────
+  // Las realizadas no se editan (solo se pueden volver a pendiente). Tras
+  // cada cambio, el cliente vuelve a generar los avisos.
+  app.get('/api/tareas', (req, res) => {
+    const estado = req.query.estado === 'REALIZADA' ? 'REALIZADA' : 'PENDIENTE';
+    res.json(TareasDAO.listar(estado));
+  });
+  app.get('/api/tareas/:id', (req, res) => {
+    const tarea = TareasDAO.detalle(Number(req.params.id));
+    if (!tarea) return res.status(404).json({ error: 'Tarea no encontrada' });
+    res.json(tarea);
+  });
+  app.post('/api/tareas', (req, res) => {
+    const error = errorTarea(req.body);
+    if (error) return res.status(400).json({ error });
+    res.json({ id: TareasDAO.crear(req.body) });
+  });
+  app.put('/api/tareas/:id', (req, res) => {
+    const id = Number(req.params.id);
+    const tarea = TareasDAO.get(id);
+    if (!tarea) return res.status(404).json({ error: 'Tarea no encontrada' });
+    if (tarea.estado !== 'PENDIENTE') {
+      return res.status(409).json({ error: 'Una tarea realizada no se puede editar. Vuelve a ponerla como pendiente.' });
+    }
+    const error = errorTarea(req.body);
+    if (error) return res.status(400).json({ error });
+    TareasDAO.actualizar(id, req.body);
+    res.json({ success: true });
+  });
+  app.put('/api/tareas/:id/estado', (req, res) => {
+    const estado = req.body?.estado;
+    if (estado !== 'PENDIENTE' && estado !== 'REALIZADA') {
+      return res.status(400).json({ error: 'Estado no válido' });
+    }
+    if (!TareasDAO.cambiarEstado(Number(req.params.id), estado)) {
+      return res.status(404).json({ error: 'Tarea no encontrada' });
+    }
+    res.json({ success: true });
+  });
+  app.delete('/api/tareas/:id', (req, res) => {
+    if (!TareasDAO.borrar(Number(req.params.id))) return res.status(404).json({ error: 'Tarea no encontrada' });
+    res.json({ success: true });
+  });
+
   // Enlaces personalizados (Configuracion -> Enlaces). La URL se valida
   // tambien aqui: solo http/https, porque se abre fuera de la app.
   app.get('/api/enlaces', (_req, res) => res.json(EnlaceDAO.getAll()));
@@ -2068,6 +2114,9 @@ async function startServer() {
 
   app.put('/api/avisos/:id/descartar', (req, res) => {
     try {
+      if (AvisosDAO.esDeTareaPendiente(Number(req.params.id))) {
+        return res.status(409).json({ error: 'El aviso de una tarea desaparece al marcarla como realizada.' });
+      }
       AvisosDAO.descartar(Number(req.params.id));
       res.json({ success: true });
     } catch (e: any) {
