@@ -198,6 +198,36 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
       );
     `);
   },
+  // v5 -> v6: gestor de tareas (GF-78). Mismo DDL idempotente que en
+  // setupTables, y el aviso de vencimiento guarda a que tarea pertenece.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS tareas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        titulo TEXT NOT NULL,
+        descripcion TEXT NOT NULL DEFAULT '',
+        fechaVencimiento TEXT,
+        estado TEXT NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE','REALIZADA')),
+        fechaRealizada TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      CREATE TABLE IF NOT EXISTS tarea_alumnos (
+        tareaId INTEGER NOT NULL,
+        alumnoId INTEGER NOT NULL,
+        PRIMARY KEY (tareaId, alumnoId),
+        FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE,
+        FOREIGN KEY(alumnoId) REFERENCES alumnos(id) ON DELETE CASCADE
+      );
+      CREATE TABLE IF NOT EXISTS tarea_empresas (
+        tareaId INTEGER NOT NULL,
+        empresaId INTEGER NOT NULL,
+        PRIMARY KEY (tareaId, empresaId),
+        FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE,
+        FOREIGN KEY(empresaId) REFERENCES empresas(id) ON DELETE CASCADE
+      );
+    `);
+    ensureColumn(db, 'avisos', 'tarea_id', 'tarea_id INTEGER');
+  },
 ];
 
 const CURRENT_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
@@ -587,6 +617,31 @@ function setupTables() {
   `);
 
   db.exec(`
+    -- Gestor de tareas (GF-78).
+    CREATE TABLE IF NOT EXISTS tareas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      titulo TEXT NOT NULL,
+      descripcion TEXT NOT NULL DEFAULT '',
+      fechaVencimiento TEXT,
+      estado TEXT NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE','REALIZADA')),
+      fechaRealizada TEXT,
+      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS tarea_alumnos (
+      tareaId INTEGER NOT NULL,
+      alumnoId INTEGER NOT NULL,
+      PRIMARY KEY (tareaId, alumnoId),
+      FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE,
+      FOREIGN KEY(alumnoId) REFERENCES alumnos(id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS tarea_empresas (
+      tareaId INTEGER NOT NULL,
+      empresaId INTEGER NOT NULL,
+      PRIMARY KEY (tareaId, empresaId),
+      FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE,
+      FOREIGN KEY(empresaId) REFERENCES empresas(id) ON DELETE CASCADE
+    );
+
     -- Enlaces del profesor que se listan en la cabecera (GF-75).
     CREATE TABLE IF NOT EXISTS enlaces (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -605,7 +660,8 @@ function setupTables() {
       alumno_id INTEGER,
       tipo_aviso TEXT,
       pospuesto_en TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      tarea_id INTEGER
     );
   `);
 

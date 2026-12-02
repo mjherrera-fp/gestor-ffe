@@ -79,14 +79,18 @@ export default function NotificationBell({ avisos, onDescartar, onAbrirCrear }: 
                         <p className="text-xs font-bold text-text-main">{aviso.asunto}</p>
                         <p className="text-[10px] text-text-muted mt-0.5 line-clamp-2">{aviso.descripcion}</p>
                       </div>
-                      <Title text="Descartar">
-                        <button
-                          onClick={() => onDescartar(aviso.id)}
-                          className="shrink-0 p-1 rounded text-text-muted hover:text-danger hover:bg-danger-soft transition-colors"
-                        >
-                          <X className="h-3.5 w-3.5" />
-                        </button>
-                      </Title>
+                      {/* El aviso de una tarea no se descarta: se quita al
+                          marcar la tarea como realizada (GF-78). */}
+                      {!aviso.tarea_id && (
+                        <Title text="Descartar">
+                          <button
+                            onClick={() => onDescartar(aviso.id)}
+                            className="shrink-0 p-1 rounded text-text-muted hover:text-danger hover:bg-danger-soft transition-colors"
+                          >
+                            <X className="h-3.5 w-3.5" />
+                          </button>
+                        </Title>
+                      )}
                     </div>
                   </div>
                 ))}

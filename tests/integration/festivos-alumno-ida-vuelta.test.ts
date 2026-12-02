@@ -386,6 +386,27 @@ describe('comentario de un alumno', () => {
   });
 });
 
+// GF-78: el detalle de una tarea da las horas de FFE pendientes del alumno con
+// el mismo calculo que el Panel (horario de la relacion, festivos y dias
+// propios del alumno).
+describe('horas pendientes en el detalle de una tarea', () => {
+  it('coinciden con las del panel', async () => {
+    const tarea = await pedir('/api/tareas', conToken, 'POST', { titulo: 'Revisar horas', alumnoIds: [alumnoId] });
+    expect(tarea.status, `Falló la creación. Salida:
+${salida}`).toBe(200);
+    const { id } = await tarea.json();
+
+    const detalle = await (await pedir(`/api/tareas/${id}`, conToken)).json();
+    const panel = await (await pedir('/api/panel/resumen', conToken)).json();
+    const fila = panel.find((r: any) => r.alumnoId === alumnoId);
+
+    expect(detalle.alumnos[0].conRelacion).toBe(true);
+    expect(detalle.alumnos[0].totalHorasFFE).toBe(fila.totalHorasFFE);
+    expect(detalle.alumnos[0].horasRealizadas).toBe(fila.horasRealizadas);
+    expect(detalle.alumnos[0].horasPendientes).toBe(fila.horasPendientes);
+  });
+});
+
 describe('migracion de una instalacion anterior', () => {
   let hijoMigra: ChildProcess | null = null;
   let dirMigra = '';
@@ -458,6 +479,8 @@ describe('migracion de una instalacion anterior', () => {
       .get();
     const columnas = (dbFinal.prepare('PRAGMA table_info(alumnos)').all() as Array<{ name: string }>).map(c => c.name);
     const tablaEnlaces = dbFinal.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='enlaces'").get();
+    const tablaTareas = dbFinal.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='tareas'").get();
+    const columnasAvisos = (dbFinal.prepare('PRAGMA table_info(avisos)').all() as Array<{ name: string }>).map(c => c.name);
     const version = Number(dbFinal.pragma('user_version', { simple: true }));
     dbFinal.close();
 
@@ -465,7 +488,9 @@ describe('migracion de una instalacion anterior', () => {
     // Las migraciones posteriores tambien se aplican en el mismo arranque.
     expect(columnas, 'La migracion no creo la columna comentario').toContain('comentario');
     expect(tablaEnlaces, 'La migracion no creo la tabla de enlaces').toBeTruthy();
-    expect(version).toBe(5);
+    expect(tablaTareas, 'La migracion no creo la tabla de tareas').toBeTruthy();
+    expect(columnasAvisos, 'La migracion no anadio tarea_id a avisos').toContain('tarea_id');
+    expect(version).toBe(6);
   }, 90_000);
 
   afterAll(async () => {

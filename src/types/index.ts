@@ -439,6 +439,8 @@ export interface Aviso {
   tipo_aviso: string | null;
   pospuesto_en: string | null;
   created_at: string;
+  /** Aviso de vencimiento de una tarea (GF-78): no se puede descartar. */
+  tarea_id?: number | null;
 }
 
 // FFE Evaluation types

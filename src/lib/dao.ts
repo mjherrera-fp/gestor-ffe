@@ -2,6 +2,8 @@ import {db, lockDB, unlockDB} from './db.ts';
 import { safeParse } from './json.ts';
 import { contarDiasCotizacion } from './seguridadSocial.ts';
 import type { Enlace } from './enlaces.ts';
+import { localISO, normalizarDatosTarea, tareaVencida, textoAvisoTarea } from './tareas.ts';
+import type { DatosTarea, EstadoTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AsociadoResumen, AlumnoTarea, TutorTarea } from './tareas.ts';
 import {
   Alumno,
   AnulacionFFE,
@@ -1751,13 +1753,25 @@ export const AvisosDAO = {
     return db.prepare("SELECT * FROM avisos WHERE estado = 'pospuesto' ORDER BY created_at DESC").all() as Aviso[];
   },
 
-  crear: (data: { fecha_aviso: string; asunto: string; descripcion: string; origen?: string; alumno_id?: number | null; tipo_aviso?: string | null }): number => {
+  crear: (data: { fecha_aviso: string; asunto: string; descripcion: string; origen?: string; alumno_id?: number | null; tipo_aviso?: string | null; tarea_id?: number | null }): number => {
     const stmt = db.prepare(`
-      INSERT INTO avisos (fecha_aviso, asunto, descripcion, origen, estado, alumno_id, tipo_aviso)
-      VALUES (?, ?, ?, ?, 'pendiente', ?, ?)
+      INSERT INTO avisos (fecha_aviso, asunto, descripcion, origen, estado, alumno_id, tipo_aviso, tarea_id)
+      VALUES (?, ?, ?, ?, 'pendiente', ?, ?, ?)
     `);
-    const info = stmt.run(data.fecha_aviso, data.asunto, data.descripcion, data.origen || 'automatico', data.alumno_id ?? null, data.tipo_aviso ?? null);
+    const info = stmt.run(data.fecha_aviso, data.asunto, data.descripcion, data.origen || 'automatico', data.alumno_id ?? null, data.tipo_aviso ?? null, data.tarea_id ?? null);
     return Number(info.lastInsertRowid);
+  },
+
+  /**
+   * Un aviso de tarea no se puede descartar mientras la tarea siga
+   * pendiente (GF-78): solo desaparece al marcarla como realizada.
+   */
+  esDeTareaPendiente: (id: number): boolean => {
+    const row = db.prepare(`
+      SELECT 1 FROM avisos a JOIN tareas t ON t.id = a.tarea_id
+      WHERE a.id = ? AND t.estado = 'PENDIENTE'
+    `).get(id);
+    return !!row;
   },
 
   descartar: (id: number): void => {
@@ -1852,9 +1866,183 @@ export const AvisosDAO = {
       }
     }
 
+    // 5. Tareas pendientes que han llegado a su fecha (GF-78)
+    TareasDAO.generarAvisosVencidas();
+
     return AvisosDAO.getActivos();
   },
 };
+
+// ─────────────────────────────────────────
+//  TAREAS (GF-78)
+// ─────────────────────────────────────────
+
+const nombreAlumno = (a: { nombre: string; apellidos: string }) => `${a.nombre} ${a.apellidos}`.trim();
+
+export const TareasDAO = {
+  /** Pendientes por vencimiento (las sin fecha al final); realizadas, la ultima primero. */
+  listar: (estado: EstadoTarea): TareaListado[] => {
+    const orden = estado === 'PENDIENTE'
+      ? 'fechaVencimiento IS NULL, fechaVencimiento, id'
+      : 'fechaRealizada DESC, id DESC';
+    const tareas = db.prepare(`SELECT * FROM tareas WHERE estado = ? ORDER BY ${orden}`).all(estado) as Tarea[];
+    if (tareas.length === 0) return [];
+
+    const alumnos = db.prepare(`
+      SELECT ta.tareaId, a.id, a.nombre, a.apellidos FROM tarea_alumnos ta
+      JOIN alumnos a ON a.id = ta.alumnoId
+      JOIN tareas t ON t.id = ta.tareaId
+      WHERE t.estado = ? ORDER BY a.apellidos, a.nombre
+    `).all(estado) as Array<{ tareaId: number; id: number; nombre: string; apellidos: string }>;
+    const empresas = db.prepare(`
+      SELECT te.tareaId, e.id, e.nombre FROM tarea_empresas te
+      JOIN empresas e ON e.id = te.empresaId
+      JOIN tareas t ON t.id = te.tareaId
+      WHERE t.estado = ? ORDER BY e.nombre
+    `).all(estado) as Array<{ tareaId: number; id: number; nombre: string }>;
+
+    return tareas.map(t => ({
+      ...t,
+      alumnos: alumnos.filter(a => a.tareaId === t.id).map(a => ({ id: a.id, nombre: nombreAlumno(a) })),
+      empresas: empresas.filter(e => e.tareaId === t.id).map(e => ({ id: e.id, nombre: e.nombre })),
+    }));
+  },
+
+  get: (id: number): Tarea | undefined =>
+    db.prepare('SELECT * FROM tareas WHERE id = ?').get(id) as Tarea | undefined,
+
+  /** La tarea con la informacion completa de los alumnos y empresas asociados. */
+  detalle: (id: number): TareaDetalle | undefined => {
+    const tarea = TareasDAO.get(id);
+    if (!tarea) return undefined;
+
+    const filasAlumnos = db.prepare(`
+      SELECT a.id, a.nombre, a.apellidos, a.dni, a.emailEduca, a.emailPersonal, a.tlfn, a.totalHorasFFE
+      FROM tarea_alumnos ta JOIN alumnos a ON a.id = ta.alumnoId
+      WHERE ta.tareaId = ? ORDER BY a.apellidos, a.nombre
+    `).all(id) as Array<Omit<AlumnoTarea, 'horasRealizadas' | 'horasPendientes' | 'conRelacion'>>;
+
+    // Horas pendientes con el mismo calculo que el Panel: el horario de la
+    // relacion desde la fecha de inicio hasta hoy, sin festivos. Sin relacion
+    // todavia no ha hecho ninguna.
+    const hoy = new Date();
+    const alumnos: AlumnoTarea[] = filasAlumnos.map(a => {
+      const total = Number(a.totalHorasFFE) || 0;
+      const horas = AnulacionFFEDAO.preview(a.id, hoy);
+      return {
+        ...a,
+        totalHorasFFE: total,
+        horasRealizadas: horas?.horasRealizadas ?? 0,
+        horasPendientes: horas?.horasPendientes ?? total,
+        conRelacion: !!horas,
+      };
+    });
+
+    const empresasBase = db.prepare(`
+      SELECT e.id, e.nombre, e.cif, e.direccion, e.ciudad, e.email, e.tlfn, e.personaContacto, e.comentarios
+      FROM tarea_empresas te JOIN empresas e ON e.id = te.empresaId
+      WHERE te.tareaId = ? ORDER BY e.nombre
+    `).all(id) as Omit<EmpresaTarea, 'tutores' | 'alumnosAplicados' | 'alumnosElegidos'>[];
+
+    const tutoresDe = db.prepare('SELECT id, nombre, apellidos, email, tlfn FROM empresa_tutores WHERE empresaId = ? ORDER BY apellidos, nombre');
+    const interesadosDe = db.prepare(`
+      SELECT DISTINCT a.id, a.nombre, a.apellidos FROM intereses i
+      JOIN alumnos a ON a.id = i.alumnoId
+      WHERE i.empresaId = ? AND i.interesado = ? ORDER BY a.apellidos, a.nombre
+    `);
+    const resumen = (filas: unknown[]): AsociadoResumen[] =>
+      (filas as Array<{ id: number; nombre: string; apellidos: string }>).map(a => ({ id: a.id, nombre: nombreAlumno(a) }));
+
+    const empresas: EmpresaTarea[] = empresasBase.map(e => ({
+      ...e,
+      tutores: tutoresDe.all(e.id) as TutorTarea[],
+      alumnosAplicados: resumen(interesadosDe.all(e.id, 'alumno')),
+      alumnosElegidos: resumen(interesadosDe.all(e.id, 'empresa')),
+    }));
+
+    return { ...tarea, alumnos, empresas };
+  },
+
+  crear: (datos: DatosTarea): number => {
+    const d = normalizarDatosTarea(datos);
+    return db.transaction(() => {
+      const info = db.prepare('INSERT INTO tareas (titulo, descripcion, fechaVencimiento) VALUES (?, ?, ?)')
+        .run(d.titulo, d.descripcion, d.fechaVencimiento);
+      const id = Number(info.lastInsertRowid);
+      TareasDAO.guardarAsociaciones(id, d.alumnoIds, d.empresaIds);
+      return id;
+    })();
+  },
+
+  /** Solo se editan las pendientes; devuelve false si no se pudo. */
+  actualizar: (id: number, datos: DatosTarea): boolean => {
+    const d = normalizarDatosTarea(datos);
+    return db.transaction(() => {
+      const info = db.prepare(`
+        UPDATE tareas SET titulo = ?, descripcion = ?, fechaVencimiento = ?
+        WHERE id = ? AND estado = 'PENDIENTE'
+      `).run(d.titulo, d.descripcion, d.fechaVencimiento, id);
+      if (info.changes === 0) return false;
+      TareasDAO.guardarAsociaciones(id, d.alumnoIds, d.empresaIds);
+      // La fecha o el titulo pueden haber cambiado: el aviso se rehace (o
+      // desaparece si ya no vence) en la siguiente generacion.
+      TareasDAO.quitarAvisos(id);
+      return true;
+    })();
+  },
+
+  guardarAsociaciones: (id: number, alumnoIds: number[], empresaIds: number[]) => {
+    db.prepare('DELETE FROM tarea_alumnos WHERE tareaId = ?').run(id);
+    db.prepare('DELETE FROM tarea_empresas WHERE tareaId = ?').run(id);
+    const insA = db.prepare('INSERT OR IGNORE INTO tarea_alumnos (tareaId, alumnoId) SELECT ?, id FROM alumnos WHERE id = ?');
+    const insE = db.prepare('INSERT OR IGNORE INTO tarea_empresas (tareaId, empresaId) SELECT ?, id FROM empresas WHERE id = ?');
+    for (const a of alumnoIds) insA.run(id, a);
+    for (const e of empresaIds) insE.run(id, e);
+  },
+
+  cambiarEstado: (id: number, estado: EstadoTarea): boolean => {
+    return db.transaction(() => {
+      const info = db.prepare(`
+        UPDATE tareas SET estado = ?, fechaRealizada = CASE WHEN ? = 'REALIZADA' THEN datetime('now', 'localtime') ELSE NULL END
+        WHERE id = ?
+      `).run(estado, estado, id);
+      if (info.changes === 0) return false;
+      // Realizada: su aviso desaparece. Vuelta a pendiente: si ya ha
+      // vencido, el aviso se vuelve a crear en la siguiente generacion.
+      TareasDAO.quitarAvisos(id);
+      return true;
+    })();
+  },
+
+  borrar: (id: number): boolean => {
+    return db.transaction(() => {
+      TareasDAO.quitarAvisos(id);
+      return db.prepare('DELETE FROM tareas WHERE id = ?').run(id).changes > 0;
+    })();
+  },
+
+  quitarAvisos: (id: number) => {
+    db.prepare('DELETE FROM avisos WHERE tarea_id = ?').run(id);
+  },
+
+  /**
+   * Crea el aviso de cada tarea pendiente que ha llegado a su fecha y aun no
+   * lo tiene. Si el aviso esta pospuesto no se duplica.
+   */
+  generarAvisosVencidas: (hoy: string = localISO()) => {
+    const tareas = db.prepare(`
+      SELECT t.* FROM tareas t
+      WHERE t.estado = 'PENDIENTE' AND t.fechaVencimiento IS NOT NULL AND t.fechaVencimiento <= ?
+        AND NOT EXISTS (SELECT 1 FROM avisos a WHERE a.tarea_id = t.id AND a.estado IN ('pendiente', 'pospuesto'))
+    `).all(hoy) as Tarea[];
+    for (const t of tareas) {
+      if (!tareaVencida(t, hoy)) continue;
+      const { asunto, descripcion } = textoAvisoTarea(t, hoy);
+      AvisosDAO.crear({ fecha_aviso: hoy, asunto, descripcion, origen: 'automatico', tipo_aviso: 'tarea', tarea_id: t.id! });
+    }
+  },
+};
+
 
 // ─────────────────────────────────────────
 //  FFE - VALORACIONES FINALES

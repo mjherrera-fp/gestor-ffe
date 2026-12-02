@@ -403,3 +403,91 @@ describe('enlaces personalizados', () => {
     expect((await lista()).map(e => e.nombre)).toEqual(['Raíces FFE']);
   });
 });
+
+/** GF-78: gestor de tareas y sus avisos de vencimiento. */
+describe('tareas', () => {
+  const ayer = (() => {
+    const d = new Date(); d.setDate(d.getDate() - 1);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  })();
+  type Aviso = { id: number; estado: string; tarea_id: number | null; asunto: string };
+  const avisosDeTarea = async (id: number) =>
+    ((await (await pedir('/api/avisos/generate', 'POST')).json()) as Aviso[]).filter(a => a.tarea_id === id);
+  let alumnoId: number;
+  let empresaId: number;
+  let tareaId: number;
+
+  beforeAll(async () => {
+    const curso = await (await pedir('/api/cursos', 'POST', { descripcion: 'Tareas', fechaInicio: '2026-09-01', fechaFin: '2027-06-30' })).json();
+    alumnoId = (await (await pedir('/api/alumnos', 'POST', {
+      nombre: 'Ana', apellidos: 'Tarea', dni: '11111111H', numSS: '', tlfn: '600', emailEduca: 'ana@educa.madrid.org',
+      emailPersonal: '', fechaNacimiento: '2000-01-01', fechaInicio: '', fechaFin: '', cursoId: curso.id, totalHorasFFE: 370,
+    })).json()).id;
+    empresaId = (await (await pedir('/api/empresas', 'POST', {
+      nombre: 'Empresa Tarea', direccion: 'C/ Uno', ciudad: 'Madrid', cif: 'B12345678', email: 'e@test.local', tlfn: '600',
+    })).json()).id;
+    await pedir('/api/tutores-empresa', 'POST', { empresaId, nombre: 'Tutor', apellidos: 'Uno', nif: '1', email: 't@test.local', tlfn: '1' });
+    await pedir('/api/intereses', 'POST', { alumnoId, empresaId, interesado: 'alumno' });
+  });
+
+  it('valida el título y crea con asociaciones', async () => {
+    expect((await pedir('/api/tareas', 'POST', { titulo: ' ' })).status).toBe(400);
+    expect((await pedir('/api/tareas', 'POST', { titulo: 'x', fechaVencimiento: '2026-02-30' })).status).toBe(400);
+    const res = await pedir('/api/tareas', 'POST', {
+      titulo: 'Llamar a la empresa', descripcion: 'Preguntar por Ana', fechaVencimiento: ayer,
+      alumnoIds: [alumnoId], empresaIds: [empresaId, 99999],
+    });
+    expect(res.status).toBe(200);
+    tareaId = (await res.json()).id;
+    await pedir('/api/tareas', 'POST', { titulo: 'Sin asociar' });
+
+    const pendientes = await (await pedir('/api/tareas?estado=PENDIENTE')).json();
+    expect(pendientes.map((t: { titulo: string }) => t.titulo)).toEqual(['Llamar a la empresa', 'Sin asociar']);
+    expect(pendientes[0].empresas).toEqual([{ id: empresaId, nombre: 'Empresa Tarea' }]);
+  });
+
+  it('el detalle trae la empresa con tutores y alumnos que han aplicado', async () => {
+    const d = await (await pedir(`/api/tareas/${tareaId}`)).json();
+    expect(d.alumnos.map((a: { nombre: string }) => a.nombre)).toEqual(['Ana']);
+    // Sin relacion no ha hecho horas: le quedan todas.
+    expect(d.alumnos[0]).toMatchObject({ totalHorasFFE: 370, horasRealizadas: 0, horasPendientes: 370, conRelacion: false });
+    expect(d.empresas).toHaveLength(1);
+    expect(d.empresas[0].tutores.map((t: { email: string }) => t.email)).toEqual(['t@test.local']);
+    expect(d.empresas[0].alumnosAplicados).toEqual([{ id: alumnoId, nombre: 'Ana Tarea' }]);
+    expect(d.empresas[0].alumnosElegidos).toEqual([]);
+  });
+
+  it('al vencer crea un aviso que se pospone pero no se descarta', async () => {
+    const [aviso] = await avisosDeTarea(tareaId);
+    expect(aviso).toMatchObject({ estado: 'pendiente', asunto: 'Tarea: Llamar a la empresa' });
+    expect((await pedir(`/api/avisos/${aviso.id}/descartar`, 'PUT')).status).toBe(409);
+    expect((await pedir(`/api/avisos/${aviso.id}/posponer`, 'PUT')).status).toBe(200);
+    // Pospuesto no se duplica (y al arrancar vuelve a pendiente).
+    expect(await avisosDeTarea(tareaId)).toHaveLength(1);
+  });
+
+  it('realizada: desaparece el aviso y no se puede editar; vuelta a pendiente, sí', async () => {
+    expect((await pedir(`/api/tareas/${tareaId}/estado`, 'PUT', { estado: 'REALIZADA' })).status).toBe(200);
+    expect(await avisosDeTarea(tareaId)).toHaveLength(0);
+    expect((await pedir(`/api/tareas/${tareaId}`, 'PUT', { titulo: 'Otro' })).status).toBe(409);
+    const realizadas = await (await pedir('/api/tareas?estado=REALIZADA')).json();
+    expect(realizadas.map((t: { id: number }) => t.id)).toEqual([tareaId]);
+
+    expect((await pedir(`/api/tareas/${tareaId}/estado`, 'PUT', { estado: 'PENDIENTE' })).status).toBe(200);
+    // Sigue vencida: el aviso vuelve.
+    expect(await avisosDeTarea(tareaId)).toHaveLength(1);
+    expect((await pedir(`/api/tareas/${tareaId}`, 'PUT', { titulo: 'Llamar', fechaVencimiento: '2099-01-01', alumnoIds: [] })).status).toBe(200);
+    // Ya no vence: sin aviso, y sin alumnos.
+    expect(await avisosDeTarea(tareaId)).toHaveLength(0);
+    expect((await (await pedir(`/api/tareas/${tareaId}`)).json()).alumnos).toEqual([]);
+  });
+
+  it('se borra con su aviso', async () => {
+    await pedir(`/api/tareas/${tareaId}`, 'PUT', { titulo: 'Llamar', fechaVencimiento: ayer });
+    expect(await avisosDeTarea(tareaId)).toHaveLength(1);
+    expect((await pedir(`/api/tareas/${tareaId}`, 'DELETE')).status).toBe(200);
+    expect(await avisosDeTarea(tareaId)).toHaveLength(0);
+    expect((await pedir(`/api/tareas/${tareaId}`)).status).toBe(404);
+  });
+});

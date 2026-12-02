@@ -1,0 +1,285 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Building2, CalendarClock, CheckCircle2, Circle, ClipboardList, Loader2, Plus, Search, Users } from 'lucide-react';
+import { Title } from '../../components/Title.tsx';
+import { fechaCorta, localISO, tareaVencida, type EstadoTarea, type TareaDetalle, type TareaListado } from '../../lib/tareas.ts';
+import { TareaDetallePanel } from './components/TareaDetallePanel.tsx';
+import { TareaFormModal } from './components/TareaFormModal.tsx';
+import type { OpcionSelector } from './components/SelectorMultiple.tsx';
+
+interface Props {
+  cursoId: number;
+  /** Tras cada cambio: los avisos de vencimiento se vuelven a generar. */
+  onAvisosCambiados: () => void;
+  /** Tarea a abrir al entrar (desde el aviso de vencimiento). */
+  tareaInicialId?: number | null;
+}
+
+const normalizar = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+
+function Vencimiento({ tarea }: { tarea: TareaListado }) {
+  if (!tarea.fechaVencimiento) return <span className="text-[10px] text-text-muted">Sin fecha</span>;
+  const hoy = tarea.fechaVencimiento === localISO();
+  const vencida = tareaVencida(tarea);
+  const cls = tarea.estado === 'REALIZADA'
+    ? 'text-text-muted'
+    : vencida ? (hoy ? 'text-warning-strong font-bold' : 'text-danger font-bold') : 'text-text-muted';
+  return (
+    <span className={`flex items-center gap-1 text-[10px] ${cls}`}>
+      <CalendarClock className="h-3 w-3" />
+      {hoy && tarea.estado === 'PENDIENTE' ? 'Hoy' : fechaCorta(tarea.fechaVencimiento)}
+      {vencida && !hoy && ' · vencida'}
+    </span>
+  );
+}
+
+/**
+ * Gestor de tareas (GF-78): listado de pendientes (o de realizadas), el
+ * detalle de la elegida con sus alumnos y empresas, y el alta y edicion.
+ */
+export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId }: Props) {
+  const [vista, setVista] = useState<EstadoTarea>('PENDIENTE');
+  const [tareas, setTareas] = useState<TareaListado[]>([]);
+  const [cargando, setCargando] = useState(true);
+  const [busqueda, setBusqueda] = useState('');
+  const [seleccionadaId, setSeleccionadaId] = useState<number | null>(tareaInicialId ?? null);
+  const [detalle, setDetalle] = useState<TareaDetalle | null>(null);
+  const [formAbierto, setFormAbierto] = useState(false);
+  const [editando, setEditando] = useState<TareaDetalle | null>(null);
+  const [alumnos, setAlumnos] = useState<OpcionSelector[]>([]);
+  const [empresas, setEmpresas] = useState<OpcionSelector[]>([]);
+
+  const cargarTareas = useCallback(async (estado: EstadoTarea) => {
+    setCargando(true);
+    try {
+      const res = await fetch(`/api/tareas?estado=${estado}`);
+      setTareas(res.ok ? await res.json() : []);
+    } catch {
+      setTareas([]);
+    } finally {
+      setCargando(false);
+    }
+  }, []);
+
+  const cargarDetalle = useCallback(async (id: number | null) => {
+    if (!id) { setDetalle(null); return; }
+    try {
+      const res = await fetch(`/api/tareas/${id}`);
+      setDetalle(res.ok ? await res.json() : null);
+    } catch {
+      setDetalle(null);
+    }
+  }, []);
+
+  useEffect(() => { cargarTareas(vista); }, [vista, cargarTareas]);
+  useEffect(() => { cargarDetalle(seleccionadaId); }, [seleccionadaId, cargarDetalle]);
+
+  // Una tarea marcada como realizada desde su aviso (fuera de esta vista).
+  useEffect(() => {
+    const recargar = () => { cargarTareas(vista); cargarDetalle(seleccionadaId); };
+    window.addEventListener('ffe:tareas-cambiadas', recargar);
+    return () => window.removeEventListener('ffe:tareas-cambiadas', recargar);
+  }, [vista, seleccionadaId, cargarTareas, cargarDetalle]);
+
+  // Al llegar desde un aviso con la vista ya montada.
+  useEffect(() => {
+    if (tareaInicialId) { setVista('PENDIENTE'); setSeleccionadaId(tareaInicialId); }
+  }, [tareaInicialId]);
+
+  useEffect(() => {
+    fetch(`/api/alumnos?cursoId=${cursoId}`)
+      .then(r => (r.ok ? r.json() : []))
+      .then((lista: Array<{ id: number; nombre: string; apellidos: string; dni?: string }>) =>
+        setAlumnos(lista
+          .map(a => ({ id: a.id, etiqueta: `${a.nombre} ${a.apellidos}`.trim(), detalle: a.dni }))
+          .sort((x, y) => x.etiqueta.localeCompare(y.etiqueta, 'es'))))
+      .catch(() => setAlumnos([]));
+    fetch('/api/empresas')
+      .then(r => (r.ok ? r.json() : []))
+      .then((lista: Array<{ id: number; nombre: string; ciudad?: string }>) =>
+        setEmpresas(lista
+          .map(e => ({ id: e.id, etiqueta: e.nombre, detalle: e.ciudad }))
+          .sort((x, y) => x.etiqueta.localeCompare(y.etiqueta, 'es'))))
+      .catch(() => setEmpresas([]));
+  }, [cursoId]);
+
+  const filtradas = useMemo(() => {
+    const q = normalizar(busqueda.trim());
+    if (!q) return tareas;
+    return tareas.filter(t => normalizar([
+      t.titulo, t.descripcion, ...t.alumnos.map(a => a.nombre), ...t.empresas.map(e => e.nombre),
+    ].join(' ')).includes(q));
+  }, [tareas, busqueda]);
+
+  const trasCambio = async (id: number | null) => {
+    await cargarTareas(vista);
+    await cargarDetalle(id);
+    onAvisosCambiados();
+  };
+
+  const cambiarEstado = async (t: { id?: number; estado: EstadoTarea }) => {
+    const estado: EstadoTarea = t.estado === 'PENDIENTE' ? 'REALIZADA' : 'PENDIENTE';
+    await fetch(`/api/tareas/${t.id}/estado`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ estado }),
+    });
+    await trasCambio(seleccionadaId);
+  };
+
+  const borrar = async (t: TareaDetalle) => {
+    if (!window.confirm(`¿Eliminar la tarea «${t.titulo}»? No se puede deshacer.`)) return;
+    await fetch(`/api/tareas/${t.id}`, { method: 'DELETE' });
+    setSeleccionadaId(null);
+    await trasCambio(null);
+  };
+
+  const abrirNueva = () => { setEditando(null); setFormAbierto(true); };
+  const abrirEdicion = () => { if (detalle) { setEditando(detalle); setFormAbierto(true); } };
+
+  // Al editar, los alumnos asociados de otro curso siguen saliendo en la
+  // lista para que se vean (y se puedan quitar).
+  const opcionesAlumnos = useMemo(() => {
+    if (!editando) return alumnos;
+    const ids = new Set(alumnos.map(a => a.id));
+    const extra = editando.alumnos
+      .filter(a => !ids.has(a.id))
+      .map(a => ({ id: a.id, etiqueta: `${a.nombre} ${a.apellidos}`.trim(), detalle: a.dni }));
+    return [...alumnos, ...extra];
+  }, [alumnos, editando]);
+
+  const inicialForm = useMemo(() => editando ? {
+    id: editando.id!,
+    titulo: editando.titulo,
+    descripcion: editando.descripcion,
+    fechaVencimiento: editando.fechaVencimiento,
+    alumnoIds: editando.alumnos.map(a => a.id),
+    empresaIds: editando.empresas.map(e => e.id),
+  } : null, [editando]);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-text-main">Tareas</h2>
+          <p className="text-sm text-text-muted">Tareas pendientes y su vencimiento. Al llegar la fecha se crea un aviso.</p>
+        </div>
+        <button
+          onClick={abrirNueva}
+          className="bg-primary text-white px-4 py-2.5 rounded-xl font-bold text-[10px] uppercase tracking-wider hover:bg-primary/90 transition-all shadow-lg shadow-primary/20 flex items-center justify-center gap-2"
+        >
+          <Plus className="h-4 w-4" /> Nueva tarea
+        </button>
+      </div>
+
+      <div className="flex flex-col lg:flex-row gap-6 items-start">
+        {/* ── Listado ── */}
+        <div className="w-full lg:flex-1 min-w-0 bg-surface-card rounded-xl border border-border-base shadow-sm overflow-hidden">
+          <div className="p-4 border-b border-border-base flex flex-wrap gap-3 items-center">
+            <div className="flex p-1 rounded-lg bg-surface-hover shrink-0">
+              {(['PENDIENTE', 'REALIZADA'] as EstadoTarea[]).map(e => (
+                <button
+                  key={e}
+                  onClick={() => setVista(e)}
+                  className={`px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all ${vista === e ? 'bg-surface-card text-primary shadow-sm' : 'text-text-muted hover:text-text-main'}`}
+                >
+                  {e === 'PENDIENTE' ? 'Pendientes' : 'Realizadas'}
+                  {vista === e && !cargando && ` (${tareas.length})`}
+                </button>
+              ))}
+            </div>
+            <div className="flex items-center gap-2 flex-1 min-w-[12rem] px-3 py-2 rounded-lg border border-border-base">
+              <Search className="h-4 w-4 text-text-muted shrink-0" />
+              <input value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscar por título, alumno o empresa..." className="w-full bg-transparent text-sm outline-none" />
+            </div>
+          </div>
+
+          {cargando ? (
+            <div className="p-10 flex justify-center"><Loader2 className="h-5 w-5 animate-spin text-text-muted" /></div>
+          ) : filtradas.length === 0 ? (
+            <div className="p-10 text-center">
+              <ClipboardList className="h-8 w-8 text-text-muted/50 mx-auto mb-2" />
+              <p className="text-sm text-text-muted">
+                {tareas.length > 0 ? 'Ninguna tarea coincide con la búsqueda.'
+                  : vista === 'PENDIENTE' ? 'No hay tareas pendientes.' : 'Todavía no hay tareas realizadas.'}
+              </p>
+            </div>
+          ) : (
+            <ul className="divide-y divide-border-base">
+              {filtradas.map(t => {
+                const activa = t.id === seleccionadaId;
+                return (
+                  <li
+                    key={t.id}
+                    onClick={() => setSeleccionadaId(t.id!)}
+                    className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors ${activa ? 'bg-primary-light/40' : 'hover:bg-surface-hover'}`}
+                  >
+                    <Title text={t.estado === 'PENDIENTE' ? 'Marcar como realizada' : 'Volver a pendiente'}>
+                      <button
+                        onClick={e => { e.stopPropagation(); cambiarEstado(t); }}
+                        className={`mt-0.5 shrink-0 ${t.estado === 'REALIZADA' ? 'text-success' : 'text-text-muted hover:text-success'}`}
+                        aria-label={t.estado === 'PENDIENTE' ? 'Marcar como realizada' : 'Volver a pendiente'}
+                      >
+                        {t.estado === 'REALIZADA' ? <CheckCircle2 className="h-5 w-5" /> : <Circle className="h-5 w-5" />}
+                      </button>
+                    </Title>
+                    <div className="min-w-0 flex-1">
+                      <p className={`text-sm font-semibold text-text-main truncate ${t.estado === 'REALIZADA' ? 'line-through decoration-text-muted/60 text-text-muted' : ''}`}>{t.titulo}</p>
+                      {t.descripcion && <p className="text-[11px] text-text-muted line-clamp-1">{t.descripcion}</p>}
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
+                        <Vencimiento tarea={t} />
+                        {t.alumnos.length > 0 && (
+                          <span className="flex items-center gap-1 text-[10px] text-text-muted" title={t.alumnos.map(a => a.nombre).join(', ')}>
+                            <Users className="h-3 w-3" />
+                            {t.alumnos.length === 1 ? t.alumnos[0].nombre : `${t.alumnos.length} alumnos`}
+                          </span>
+                        )}
+                        {t.empresas.length > 0 && (
+                          <span className="flex items-center gap-1 text-[10px] text-text-muted" title={t.empresas.map(e => e.nombre).join(', ')}>
+                            <Building2 className="h-3 w-3" />
+                            {t.empresas.length === 1 ? t.empresas[0].nombre : `${t.empresas.length} empresas`}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </div>
+
+        {/* ── Detalle ── */}
+        <div className="w-full lg:w-96 xl:w-[28rem] lg:shrink-0 lg:sticky lg:top-0 lg:max-h-[calc(100vh-9rem)] bg-surface-card rounded-xl border border-border-base shadow-sm flex flex-col overflow-hidden">
+          {detalle ? (
+            <TareaDetallePanel
+              tarea={detalle}
+              onEditar={abrirEdicion}
+              onCambiarEstado={() => cambiarEstado(detalle)}
+              onBorrar={() => borrar(detalle)}
+            />
+          ) : (
+            <div className="p-10 text-center">
+              <ClipboardList className="h-8 w-8 text-text-muted/50 mx-auto mb-2" />
+              <p className="text-sm font-semibold text-text-main">Selecciona una tarea</p>
+              <p className="text-xs text-text-muted">Verás su descripción y la información de sus alumnos y empresas.</p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <TareaFormModal
+        open={formAbierto}
+        inicial={inicialForm}
+        alumnos={opcionesAlumnos}
+        empresas={empresas}
+        onClose={() => setFormAbierto(false)}
+        onGuardada={async (id) => {
+          setFormAbierto(false);
+          setVista('PENDIENTE');
+          setSeleccionadaId(id);
+          await trasCambio(id);
+        }}
+      />
+    </div>
+  );
+}

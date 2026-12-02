@@ -3,6 +3,7 @@ import {
   ArrowLeftRight,
   BookOpen,
   Building2,
+  ClipboardList,
   Copyright,
   FileText,
   FolderUp,
@@ -43,6 +44,7 @@ import ConveniosView from './views/convenios/ConveniosView.tsx';
 import InteresesView from './views/intereses/InteresesView.tsx';
 import RelacionesView from './views/relaciones/RelacionesView.tsx';
 import ComunicacionesDatView from './views/comunicaciones-dat/ComunicacionesDatView.tsx';
+import TareasView from './views/tareas/TareasView.tsx';
 import PanelView from './views/panel/PanelView.tsx';
 import LockView from './views/lock/LockView.tsx';
 import ConfiguracionView from './views/configuracion/ConfiguracionView.tsx';
@@ -72,6 +74,8 @@ export default function App() {
   const [showCopyright, setShowCopyright] = useState(false);
   const [showTerms, setShowTerms] = useState(false);
   const [avisos, setAvisos] = useState<Aviso[]>([]);
+  // GF-78: tarea a abrir al pulsar «Ver tarea» en su aviso de vencimiento.
+  const [tareaAbrirId, setTareaAbrirId] = useState<number | null>(null);
   const [showCreateNotification, setShowCreateNotification] = useState(false);
   const [preloadRelacion, setPreloadRelacion] = useState<{ empresaId: number; alumnoIds: number[] } | null>(null);
   const [datNecesario, setDatNecesario] = useState(true);
@@ -89,6 +93,7 @@ export default function App() {
   useEffect(() => {
     if (activeTab !== 'relaciones') setPreloadRelacion(null);
     if (activeTab !== 'historico') setHistoricoAnulacionAlumnoId(null);
+    if (activeTab !== 'tareas') setTareaAbrirId(null);
   }, [activeTab]);
 
   const generarAvisos = async () => {
@@ -104,6 +109,25 @@ export default function App() {
   const handleDescartarAviso = async (id: number) => {
     await fetch(`/api/avisos/${id}/descartar`, { method: 'PUT' });
     setAvisos(prev => prev.filter(a => a.id !== id));
+  };
+
+  // GF-78: el aviso de una tarea no se descarta; desaparece al marcarla
+  // como realizada.
+  const handleCompletarTareaAviso = async (tareaId: number) => {
+    await fetch(`/api/tareas/${tareaId}/estado`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ estado: 'REALIZADA' }),
+    });
+    setAvisos(prev => prev.filter(a => a.tarea_id !== tareaId));
+    // Si la vista de tareas esta abierta, que se entere del cambio.
+    setTareaAbrirId(null);
+    window.dispatchEvent(new Event('ffe:tareas-cambiadas'));
+  };
+
+  const handleVerTareaAviso = (tareaId: number) => {
+    setTareaAbrirId(tareaId);
+    setActiveTab('tareas');
   };
 
   const handlePosponerAviso = async (id: number) => {
@@ -231,6 +255,7 @@ export default function App() {
     { id: 'cursos', label: 'Cursos', icon: BookOpen, disabled: !tieneProfesor },
     { id: 'centros', label: 'Centros', icon: School, disabled: !tieneProfesor || !tieneCurso },
     { id: 'panel', label: 'Panel', icon: LayoutDashboard, disabled: !tieneProfesor || !tieneCurso },
+    { id: 'tareas', label: 'Tareas', icon: ClipboardList, disabled: !tieneProfesor || !tieneCurso },
     { id: 'alumnos', label: 'Alumnos', icon: Users, disabled: !tieneProfesor || !tieneCurso },
     { id: 'empresas', label: 'Empresas', icon: Building2, disabled: !tieneProfesor || !tieneCurso },
     { id: 'intereses', label: 'Intereses', icon: Link, disabled: !tieneProfesor || !tieneCurso },
@@ -646,6 +671,13 @@ export default function App() {
                 datNecesario={datNecesario}
               />
             )}
+            {activeTab === 'tareas' && activeCurso && (
+              <TareasView
+                cursoId={activeCurso.id!}
+                onAvisosCambiados={generarAvisos}
+                tareaInicialId={tareaAbrirId}
+              />
+            )}
             {activeTab === 'intereses' && activeCurso && (
               <InteresesView
                 cursoId={activeCurso.id!}
@@ -682,6 +714,8 @@ export default function App() {
         avisos={avisos}
         onDescartar={handleDescartarAviso}
         onPosponer={handlePosponerAviso}
+        onCompletarTarea={handleCompletarTareaAviso}
+        onVerTarea={handleVerTareaAviso}
       />
       <CreateNotificationModal
         open={showCreateNotification}
