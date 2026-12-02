@@ -1,4 +1,4 @@
-import { Building2, CalendarClock, CheckCircle2, Edit2, Mail, MapPin, Phone, RotateCcw, Trash2, User, UserCheck, Users } from 'lucide-react';
+import { Building2, CalendarClock, CheckCircle2, Clock, Edit2, Mail, MapPin, Phone, RotateCcw, Trash2, User, UserCheck, Users } from 'lucide-react';
 import { fechaCorta, localISO, tareaVencida, type AsociadoResumen, type EmpresaTarea, type TareaDetalle } from '../../../lib/tareas.ts';
 
 interface Props {
@@ -138,7 +138,18 @@ export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar }
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-2">
               {tarea.alumnos.map(a => (
                 <div key={a.id} className="rounded-lg border border-border-base p-3 min-w-0">
-                  <p className="text-sm font-bold text-text-main truncate">{a.nombre} {a.apellidos}</p>
+                  <div className="flex items-start justify-between gap-2">
+                    <p className="text-sm font-bold text-text-main truncate">{a.nombre} {a.apellidos}</p>
+                    <span
+                      title={a.conRelacion
+                        ? `${a.horasRealizadas} h realizadas de ${a.totalHorasFFE} h`
+                        : `Sin relación: le quedan las ${a.totalHorasFFE} h`}
+                      className={`shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${a.horasPendientes === 0 && a.totalHorasFFE > 0 ? 'bg-success-soft text-success-strong' : 'bg-info-soft text-info-strong'}`}
+                    >
+                      <Clock className="h-3 w-3" />
+                      {a.horasPendientes} h pendientes
+                    </span>
+                  </div>
                   {a.dni && <p className="text-[10px] text-text-muted">DNI: {a.dni}</p>}
                   <div className="mt-1 space-y-0.5">
                     {a.emailEduca && <Dato icono={Mail}>{a.emailEduca}</Dato>}

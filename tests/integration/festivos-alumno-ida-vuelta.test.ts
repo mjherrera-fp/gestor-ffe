@@ -386,6 +386,27 @@ describe('comentario de un alumno', () => {
   });
 });
 
+// GF-78: el detalle de una tarea da las horas de FFE pendientes del alumno con
+// el mismo calculo que el Panel (horario de la relacion, festivos y dias
+// propios del alumno).
+describe('horas pendientes en el detalle de una tarea', () => {
+  it('coinciden con las del panel', async () => {
+    const tarea = await pedir('/api/tareas', conToken, 'POST', { titulo: 'Revisar horas', alumnoIds: [alumnoId] });
+    expect(tarea.status, `Falló la creación. Salida:
+${salida}`).toBe(200);
+    const { id } = await tarea.json();
+
+    const detalle = await (await pedir(`/api/tareas/${id}`, conToken)).json();
+    const panel = await (await pedir('/api/panel/resumen', conToken)).json();
+    const fila = panel.find((r: any) => r.alumnoId === alumnoId);
+
+    expect(detalle.alumnos[0].conRelacion).toBe(true);
+    expect(detalle.alumnos[0].totalHorasFFE).toBe(fila.totalHorasFFE);
+    expect(detalle.alumnos[0].horasRealizadas).toBe(fila.horasRealizadas);
+    expect(detalle.alumnos[0].horasPendientes).toBe(fila.horasPendientes);
+  });
+});
+
 describe('migracion de una instalacion anterior', () => {
   let hijoMigra: ChildProcess | null = null;
   let dirMigra = '';

@@ -450,6 +450,8 @@ describe('tareas', () => {
   it('el detalle trae la empresa con tutores y alumnos que han aplicado', async () => {
     const d = await (await pedir(`/api/tareas/${tareaId}`)).json();
     expect(d.alumnos.map((a: { nombre: string }) => a.nombre)).toEqual(['Ana']);
+    // Sin relacion no ha hecho horas: le quedan todas.
+    expect(d.alumnos[0]).toMatchObject({ totalHorasFFE: 370, horasRealizadas: 0, horasPendientes: 370, conRelacion: false });
     expect(d.empresas).toHaveLength(1);
     expect(d.empresas[0].tutores.map((t: { email: string }) => t.email)).toEqual(['t@test.local']);
     expect(d.empresas[0].alumnosAplicados).toEqual([{ id: alumnoId, nombre: 'Ana Tarea' }]);

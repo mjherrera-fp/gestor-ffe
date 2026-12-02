@@ -45,6 +45,12 @@ export interface AlumnoTarea {
   emailEduca: string;
   emailPersonal: string;
   tlfn: string;
+  /** Horas de FFE del alumno, las hechas hasta hoy y las que le faltan. */
+  totalHorasFFE: number;
+  horasRealizadas: number;
+  horasPendientes: number;
+  /** Tiene relacion: sin ella no hay horario y aun no ha empezado. */
+  conRelacion: boolean;
 }
 
 export interface TutorTarea {

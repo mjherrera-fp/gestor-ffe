@@ -1916,11 +1916,27 @@ export const TareasDAO = {
     const tarea = TareasDAO.get(id);
     if (!tarea) return undefined;
 
-    const alumnos = db.prepare(`
-      SELECT a.id, a.nombre, a.apellidos, a.dni, a.emailEduca, a.emailPersonal, a.tlfn
+    const filasAlumnos = db.prepare(`
+      SELECT a.id, a.nombre, a.apellidos, a.dni, a.emailEduca, a.emailPersonal, a.tlfn, a.totalHorasFFE
       FROM tarea_alumnos ta JOIN alumnos a ON a.id = ta.alumnoId
       WHERE ta.tareaId = ? ORDER BY a.apellidos, a.nombre
-    `).all(id) as AlumnoTarea[];
+    `).all(id) as Array<Omit<AlumnoTarea, 'horasRealizadas' | 'horasPendientes' | 'conRelacion'>>;
+
+    // Horas pendientes con el mismo calculo que el Panel: el horario de la
+    // relacion desde la fecha de inicio hasta hoy, sin festivos. Sin relacion
+    // todavia no ha hecho ninguna.
+    const hoy = new Date();
+    const alumnos: AlumnoTarea[] = filasAlumnos.map(a => {
+      const total = Number(a.totalHorasFFE) || 0;
+      const horas = AnulacionFFEDAO.preview(a.id, hoy);
+      return {
+        ...a,
+        totalHorasFFE: total,
+        horasRealizadas: horas?.horasRealizadas ?? 0,
+        horasPendientes: horas?.horasPendientes ?? total,
+        conRelacion: !!horas,
+      };
+    });
 
     const empresasBase = db.prepare(`
       SELECT e.id, e.nombre, e.cif, e.direccion, e.ciudad, e.email, e.tlfn, e.personaContacto, e.comentarios
