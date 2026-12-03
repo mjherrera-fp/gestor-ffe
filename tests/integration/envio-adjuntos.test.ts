@@ -454,7 +454,10 @@ describe('tareas', () => {
     expect(d.alumnos[0]).toMatchObject({ totalHorasFFE: 370, horasRealizadas: 0, horasPendientes: 370, conRelacion: false });
     expect(d.empresas).toHaveLength(1);
     expect(d.empresas[0].tutores.map((t: { email: string }) => t.email)).toEqual(['t@test.local']);
-    expect(d.empresas[0].alumnosAplicados).toEqual([{ id: alumnoId, nombre: 'Ana Tarea' }]);
+    // GF-79: los que han aplicado vienen con sus datos y sus horas.
+    expect(d.empresas[0].alumnosAplicados).toEqual([expect.objectContaining({
+      id: alumnoId, nombre: 'Ana', apellidos: 'Tarea', emailEduca: 'ana@educa.madrid.org', horasPendientes: 370, conRelacion: false,
+    })]);
     expect(d.empresas[0].alumnosElegidos).toEqual([]);
   });
 
@@ -481,6 +484,44 @@ describe('tareas', () => {
     // Ya no vence: sin aviso, y sin alumnos.
     expect(await avisosDeTarea(tareaId)).toHaveLength(0);
     expect((await (await pedir(`/api/tareas/${tareaId}`)).json()).alumnos).toEqual([]);
+  });
+
+  it('prioridad fija o dinámica y el total de pendientes', async () => {
+    const enDias = (n: number) => {
+      const d = new Date(); d.setDate(d.getDate() + n);
+      const p = (x: number) => String(x).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+    };
+    const prioridadDe = async (id: number) => {
+      const t = await (await pedir(`/api/tareas/${id}`)).json();
+      return { prioridad: t.prioridad, prioridadDinamica: t.prioridadDinamica };
+    };
+    const total = async () => (await (await pedir('/api/tareas/pendientes/total')).json()).pendientes;
+    const antes = await total();
+
+    // Por defecto P2 fija; una prioridad desconocida se rechaza, y la dinamica necesita fecha.
+    const fija = (await (await pedir('/api/tareas', 'POST', { titulo: 'Fija' })).json()).id;
+    expect(await prioridadDe(fija)).toEqual({ prioridad: 'P2', prioridadDinamica: false });
+    expect((await pedir('/api/tareas', 'POST', { titulo: 'x', prioridad: 'P9' })).status).toBe(400);
+    expect((await pedir('/api/tareas', 'POST', { titulo: 'x', prioridadDinamica: true })).status).toBe(400);
+    expect(await total()).toBe(antes + 1);
+
+    // Dinamica: se calcula al guardar con los dias que faltan.
+    const din = (await (await pedir('/api/tareas', 'POST', {
+      titulo: 'Dinámica', prioridad: 'P3', prioridadDinamica: true, fechaVencimiento: enDias(2),
+    })).json()).id;
+    expect(await prioridadDe(din)).toEqual({ prioridad: 'P1', prioridadDinamica: true });
+    await pedir(`/api/tareas/${din}`, 'PUT', { titulo: 'Dinámica', prioridadDinamica: true, fechaVencimiento: enDias(5) });
+    expect((await prioridadDe(din)).prioridad).toBe('P2');
+    await pedir(`/api/tareas/${din}`, 'PUT', { titulo: 'Dinámica', prioridad: 'P1', fechaVencimiento: enDias(30) });
+    expect(await prioridadDe(din)).toEqual({ prioridad: 'P1', prioridadDinamica: false });
+
+    // Realizadas no cuentan en el total del menu.
+    await pedir(`/api/tareas/${fija}/estado`, 'PUT', { estado: 'REALIZADA' });
+    expect(await total()).toBe(antes + 1);
+    await pedir(`/api/tareas/${fija}`, 'DELETE');
+    await pedir(`/api/tareas/${din}`, 'DELETE');
+    expect(await total()).toBe(antes);
   });
 
   it('se borra con su aviso', async () => {

@@ -455,6 +455,17 @@ describe('migracion de una instalacion anterior', () => {
         apellidos TEXT NOT NULL
       );
       INSERT INTO alumnos (nombre, apellidos) VALUES ('Alumno', 'Anterior');
+      -- La tabla de tareas tal como la dejo la GF-78, sin prioridad.
+      CREATE TABLE tareas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        titulo TEXT NOT NULL,
+        descripcion TEXT NOT NULL DEFAULT '',
+        fechaVencimiento TEXT,
+        estado TEXT NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE','REALIZADA')),
+        fechaRealizada TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      );
+      INSERT INTO tareas (titulo) VALUES ('Tarea anterior');
       PRAGMA user_version = 2;
     `);
     db.close();
@@ -481,6 +492,7 @@ describe('migracion de una instalacion anterior', () => {
     const tablaEnlaces = dbFinal.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='enlaces'").get();
     const tablaTareas = dbFinal.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='tareas'").get();
     const columnasAvisos = (dbFinal.prepare('PRAGMA table_info(avisos)').all() as Array<{ name: string }>).map(c => c.name);
+    const tareaAnterior = dbFinal.prepare("SELECT prioridad, prioridadDinamica FROM tareas WHERE titulo = 'Tarea anterior'").get();
     const version = Number(dbFinal.pragma('user_version', { simple: true }));
     dbFinal.close();
 
@@ -490,7 +502,9 @@ describe('migracion de una instalacion anterior', () => {
     expect(tablaEnlaces, 'La migracion no creo la tabla de enlaces').toBeTruthy();
     expect(tablaTareas, 'La migracion no creo la tabla de tareas').toBeTruthy();
     expect(columnasAvisos, 'La migracion no anadio tarea_id a avisos').toContain('tarea_id');
-    expect(version).toBe(6);
+    // GF-79: las tareas que ya habia quedan en P2 con prioridad fija.
+    expect(tareaAnterior).toEqual({ prioridad: 'P2', prioridadDinamica: 0 });
+    expect(version).toBe(7);
   }, 90_000);
 
   afterAll(async () => {

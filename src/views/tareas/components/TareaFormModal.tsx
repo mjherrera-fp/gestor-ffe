@@ -1,7 +1,8 @@
 import React, { useEffect, useState } from 'react';
-import { X } from 'lucide-react';
+import { RefreshCw, X } from 'lucide-react';
 import { Modal } from '../../../components/ui/Modal.tsx';
-import { errorTarea, type DatosTarea } from '../../../lib/tareas.ts';
+import { calcularPrioridadDinamica, errorTarea, PRIORIDAD_POR_DEFECTO, PRIORIDADES, type DatosTarea, type PrioridadTarea } from '../../../lib/tareas.ts';
+import { COLOR_PRIORIDAD, PrioridadBadge } from './PrioridadBadge.tsx';
 import { SelectorMultiple, type OpcionSelector } from './SelectorMultiple.tsx';
 
 const inputCls = 'w-full bg-surface-card border border-border-base rounded-lg px-3 py-2 text-xs text-text-main outline-none focus:border-primary';
@@ -21,6 +22,8 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, onClose, onGu
   const [titulo, setTitulo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [fecha, setFecha] = useState('');
+  const [prioridad, setPrioridad] = useState<PrioridadTarea>(PRIORIDAD_POR_DEFECTO);
+  const [dinamica, setDinamica] = useState(false);
   const [alumnoIds, setAlumnoIds] = useState<number[]>([]);
   const [empresaIds, setEmpresaIds] = useState<number[]>([]);
   const [error, setError] = useState('');
@@ -31,6 +34,8 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, onClose, onGu
     setTitulo(inicial?.titulo ?? '');
     setDescripcion(inicial?.descripcion ?? '');
     setFecha(inicial?.fechaVencimiento ?? '');
+    setPrioridad(inicial?.prioridad ?? PRIORIDAD_POR_DEFECTO);
+    setDinamica(inicial?.prioridadDinamica ?? false);
     setAlumnoIds(inicial?.alumnoIds ?? []);
     setEmpresaIds(inicial?.empresaIds ?? []);
     setError('');
@@ -38,7 +43,7 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, onClose, onGu
 
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault();
-    const datos: DatosTarea = { titulo, descripcion, fechaVencimiento: fecha || null, alumnoIds, empresaIds };
+    const datos: DatosTarea = { titulo, descripcion, fechaVencimiento: fecha || null, prioridad, prioridadDinamica: dinamica, alumnoIds, empresaIds };
     const fallo = errorTarea(datos);
     if (fallo) { setError(fallo); return; }
     setGuardando(true);
@@ -77,6 +82,41 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, onClose, onGu
             <label className={labelCls}>Fecha de vencimiento</label>
             <input type="date" value={fecha} onChange={e => setFecha(e.target.value)} className={inputCls} />
           </div>
+        </div>
+        <div>
+          <label className={labelCls}>Prioridad</label>
+          <div className="flex flex-wrap items-center gap-2">
+            {(Object.keys(PRIORIDADES) as PrioridadTarea[]).map(p => {
+              const activa = !dinamica && prioridad === p;
+              return (
+                <button
+                  key={p}
+                  type="button"
+                  aria-pressed={activa}
+                  onClick={() => { setDinamica(false); setPrioridad(p); }}
+                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-colors ${activa ? `${COLOR_PRIORIDAD[p]} border-current` : 'border-border-base text-text-muted hover:bg-surface-hover'}`}
+                >
+                  {PRIORIDADES[p].etiqueta}
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              aria-pressed={dinamica}
+              onClick={() => setDinamica(true)}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-colors ${dinamica ? 'bg-primary-light text-primary border-current' : 'border-border-base text-text-muted hover:bg-surface-hover'}`}
+            >
+              <RefreshCw className="h-3 w-3" /> Dinámica
+            </button>
+          </div>
+          {dinamica && (
+            <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] text-text-muted">
+              Según los días que faltan para el vencimiento: 3 o menos, P1; de 4 a 7, P2; más de 7, P3. Se recalcula cada vez que se abre la aplicación.
+              {fecha
+                ? <>{' '}Ahora: <PrioridadBadge prioridad={calcularPrioridadDinamica(fecha)} dinamica /></>
+                : <span className="ml-1 text-warning-strong font-semibold">Necesita una fecha de vencimiento.</span>}
+            </p>
+          )}
         </div>
         <div>
           <label className={labelCls}>Descripción</label>

@@ -96,7 +96,18 @@ export default function App() {
     if (activeTab !== 'tareas') setTareaAbrirId(null);
   }, [activeTab]);
 
+  // GF-79: numero de tareas pendientes en el menu. Se pone al dia cada vez
+  // que se generan los avisos (al arrancar y tras cada cambio de tareas).
+  const [tareasPendientes, setTareasPendientes] = useState(0);
+  const cargarTareasPendientes = async () => {
+    try {
+      const res = await fetch('/api/tareas/pendientes/total');
+      if (res.ok) setTareasPendientes((await res.json()).pendientes ?? 0);
+    } catch { }
+  };
+
   const generarAvisos = async () => {
+    cargarTareasPendientes();
     try {
       const res = await fetch('/api/avisos/generate', { method: 'POST' });
       if (res.ok) {
@@ -120,6 +131,7 @@ export default function App() {
       body: JSON.stringify({ estado: 'REALIZADA' }),
     });
     setAvisos(prev => prev.filter(a => a.tarea_id !== tareaId));
+    cargarTareasPendientes();
     // Si la vista de tareas esta abierta, que se entere del cambio.
     setTareaAbrirId(null);
     window.dispatchEvent(new Event('ffe:tareas-cambiadas'));
@@ -466,6 +478,15 @@ export default function App() {
             >
               <item.icon className="h-5 w-5" />
               <span>{item.label}</span>
+              {item.id === 'tareas' && tareasPendientes > 0 && !item.disabled && (
+                <span
+                  className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-danger text-white text-[10px] font-bold flex items-center justify-center"
+                  title={`${tareasPendientes} tarea${tareasPendientes === 1 ? '' : 's'} pendiente${tareasPendientes === 1 ? '' : 's'}`}
+                  aria-label={`${tareasPendientes} pendientes`}
+                >
+                  {tareasPendientes > 99 ? '99+' : tareasPendientes}
+                </span>
+              )}
             </button>
           ))}
         </nav>

@@ -228,6 +228,12 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
     `);
     ensureColumn(db, 'avisos', 'tarea_id', 'tarea_id INTEGER');
   },
+  // v6 -> v7: prioridad de las tareas (GF-79). Las que ya existen quedan
+  // en P2 con prioridad fija.
+  (db) => {
+    ensureColumn(db, 'tareas', 'prioridad', "prioridad TEXT NOT NULL DEFAULT 'P2'");
+    ensureColumn(db, 'tareas', 'prioridadDinamica', 'prioridadDinamica INTEGER NOT NULL DEFAULT 0');
+  },
 ];
 
 const CURRENT_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
@@ -625,7 +631,9 @@ function setupTables() {
       fechaVencimiento TEXT,
       estado TEXT NOT NULL DEFAULT 'PENDIENTE' CHECK (estado IN ('PENDIENTE','REALIZADA')),
       fechaRealizada TEXT,
-      created_at TEXT NOT NULL DEFAULT (datetime('now'))
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      prioridad TEXT NOT NULL DEFAULT 'P2',
+      prioridadDinamica INTEGER NOT NULL DEFAULT 0
     );
     CREATE TABLE IF NOT EXISTS tarea_alumnos (
       tareaId INTEGER NOT NULL,

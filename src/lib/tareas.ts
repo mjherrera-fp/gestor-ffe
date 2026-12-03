@@ -9,6 +9,19 @@
 
 export type EstadoTarea = 'PENDIENTE' | 'REALIZADA';
 
+/** P1 alta (rojo), P2 media (amarillo), P3 baja (verde). GF-79 */
+export type PrioridadTarea = 'P1' | 'P2' | 'P3';
+
+export const PRIORIDADES: Record<PrioridadTarea, { etiqueta: string; corta: string }> = {
+  P1: { etiqueta: 'P1 - Alta', corta: 'P1' },
+  P2: { etiqueta: 'P2 - Media', corta: 'P2' },
+  P3: { etiqueta: 'P3 - Baja', corta: 'P3' },
+};
+
+export const PRIORIDAD_POR_DEFECTO: PrioridadTarea = 'P2';
+
+export const esPrioridad = (v: unknown): v is PrioridadTarea => v === 'P1' || v === 'P2' || v === 'P3';
+
 export interface Tarea {
   id?: number;
   titulo: string;
@@ -16,6 +29,9 @@ export interface Tarea {
   /** YYYY-MM-DD, o null si no vence. */
   fechaVencimiento: string | null;
   estado: EstadoTarea;
+  prioridad: PrioridadTarea;
+  /** La prioridad se calcula con los dias que faltan para el vencimiento. */
+  prioridadDinamica: boolean;
   fechaRealizada?: string | null;
   created_at?: string;
 }
@@ -25,6 +41,8 @@ export interface DatosTarea {
   titulo: string;
   descripcion?: string;
   fechaVencimiento?: string | null;
+  prioridad?: PrioridadTarea;
+  prioridadDinamica?: boolean;
   alumnoIds?: number[];
   empresaIds?: number[];
 }
@@ -73,9 +91,9 @@ export interface EmpresaTarea {
   comentarios: string | null;
   tutores: TutorTarea[];
   /** Alumnos que han aplicado a la empresa (interés del alumno / CV enviado). */
-  alumnosAplicados: AsociadoResumen[];
+  alumnosAplicados: AlumnoTarea[];
   /** Alumnos elegidos por la empresa (interés de la empresa). */
-  alumnosElegidos: AsociadoResumen[];
+  alumnosElegidos: AlumnoTarea[];
 }
 
 /** El detalle: la tarea y toda la informacion de sus asociaciones. */
@@ -110,6 +128,8 @@ export function normalizarDatosTarea(datos: Partial<DatosTarea> | null | undefin
     titulo: String(datos?.titulo ?? '').trim(),
     descripcion: String(datos?.descripcion ?? '').trim(),
     fechaVencimiento: fecha || null,
+    prioridad: esPrioridad(datos?.prioridad) ? datos.prioridad : PRIORIDAD_POR_DEFECTO,
+    prioridadDinamica: datos?.prioridadDinamica === true,
     alumnoIds: ids(datos?.alumnoIds),
     empresaIds: ids(datos?.empresaIds),
   };
@@ -121,7 +141,37 @@ export function errorTarea(datos: Partial<DatosTarea> | null | undefined): strin
   if (!d.titulo) return 'El título es obligatorio.';
   if (d.titulo.length > 200) return 'El título no puede tener más de 200 caracteres.';
   if (d.fechaVencimiento && !esFechaValida(d.fechaVencimiento)) return 'La fecha de vencimiento no es válida.';
+  if (datos?.prioridad !== undefined && !esPrioridad(datos.prioridad)) return 'La prioridad no es válida.';
+  if (d.prioridadDinamica && !d.fechaVencimiento) return 'La prioridad dinámica necesita una fecha de vencimiento.';
   return null;
+}
+
+/** Dias de hoy a la fecha (negativo si ya ha pasado). */
+export function diasHasta(fecha: string, hoy: string = localISO()): number {
+  const aDia = (f: string) => {
+    const [a, m, d] = f.split('-').map(Number);
+    return Date.UTC(a, m - 1, d) / 86_400_000;
+  };
+  return Math.round(aDia(fecha) - aDia(hoy));
+}
+
+/**
+ * Prioridad dinamica segun lo que falta para el vencimiento: 3 dias o menos
+ * (o ya vencida), P1; de 4 a 7 dias, P2; mas de 7 dias, P3.
+ */
+export function calcularPrioridadDinamica(fechaVencimiento: string, hoy: string = localISO()): PrioridadTarea {
+  const dias = diasHasta(fechaVencimiento, hoy);
+  if (dias <= 3) return 'P1';
+  if (dias <= 7) return 'P2';
+  return 'P3';
+}
+
+/** La prioridad que se guarda: la elegida, o la calculada si es dinamica. */
+export function prioridadEfectiva(
+  d: Pick<Required<DatosTarea>, 'prioridad' | 'prioridadDinamica' | 'fechaVencimiento'>,
+  hoy: string = localISO(),
+): PrioridadTarea {
+  return d.prioridadDinamica && d.fechaVencimiento ? calcularPrioridadDinamica(d.fechaVencimiento, hoy) : d.prioridad;
 }
 
 /** Ha llegado su fecha: pendiente y con vencimiento hoy o antes. */
