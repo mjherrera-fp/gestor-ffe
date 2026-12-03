@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { errorTarea, fechaCorta, localISO, normalizarDatosTarea, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
+import { calcularPrioridadDinamica, diasHasta, errorTarea, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
 
 describe('errorTarea', () => {
   it('exige título', () => {
@@ -18,7 +18,7 @@ describe('errorTarea', () => {
 describe('normalizarDatosTarea', () => {
   it('limpia textos y deja ids únicos y válidos', () => {
     expect(normalizarDatosTarea({ titulo: ' A ', alumnoIds: [3, 3, '4' as unknown as number, -1, 0], empresaIds: undefined }))
-      .toEqual({ titulo: 'A', descripcion: '', fechaVencimiento: null, alumnoIds: [3, 4], empresaIds: [] });
+      .toEqual({ titulo: 'A', descripcion: '', fechaVencimiento: null, prioridad: 'P2', prioridadDinamica: false, alumnoIds: [3, 4], empresaIds: [] });
   });
 });
 
@@ -43,5 +43,38 @@ describe('textos', () => {
 
   it('localISO usa la fecha local', () => {
     expect(localISO(new Date(2026, 0, 5, 0, 30))).toBe('2026-01-05');
+  });
+});
+
+describe('prioridad (GF-79)', () => {
+  it('valida la prioridad y exige fecha si es dinámica', () => {
+    expect(errorTarea({ titulo: 'x', prioridad: 'P1' })).toBeNull();
+    expect(errorTarea({ titulo: 'x', prioridad: 'P4' as never })).toMatch(/prioridad no es válida/);
+    expect(errorTarea({ titulo: 'x', prioridadDinamica: true })).toMatch(/necesita una fecha/);
+    expect(errorTarea({ titulo: 'x', prioridadDinamica: true, fechaVencimiento: '2026-12-10' })).toBeNull();
+  });
+
+  it('días hasta la fecha, también al cambiar de mes y de hora', () => {
+    expect(diasHasta('2026-12-03', '2026-12-03')).toBe(0);
+    expect(diasHasta('2027-01-02', '2026-12-30')).toBe(3);
+    expect(diasHasta('2026-03-30', '2026-03-28')).toBe(2);
+    expect(diasHasta('2026-12-01', '2026-12-03')).toBe(-2);
+  });
+
+  it('dinámica: 3 días o menos P1, de 4 a 7 P2, más de 7 P3', () => {
+    const hoy = '2026-12-03';
+    expect(calcularPrioridadDinamica('2026-11-20', hoy)).toBe('P1');
+    expect(calcularPrioridadDinamica('2026-12-03', hoy)).toBe('P1');
+    expect(calcularPrioridadDinamica('2026-12-06', hoy)).toBe('P1');
+    expect(calcularPrioridadDinamica('2026-12-07', hoy)).toBe('P2');
+    expect(calcularPrioridadDinamica('2026-12-10', hoy)).toBe('P2');
+    expect(calcularPrioridadDinamica('2026-12-11', hoy)).toBe('P3');
+  });
+
+  it('la efectiva es la elegida salvo que sea dinámica', () => {
+    const hoy = '2026-12-03';
+    expect(prioridadEfectiva({ prioridad: 'P3', prioridadDinamica: false, fechaVencimiento: '2026-12-04' }, hoy)).toBe('P3');
+    expect(prioridadEfectiva({ prioridad: 'P3', prioridadDinamica: true, fechaVencimiento: '2026-12-04' }, hoy)).toBe('P1');
+    expect(prioridadEfectiva({ prioridad: 'P2', prioridadDinamica: true, fechaVencimiento: null }, hoy)).toBe('P2');
   });
 });

@@ -4,6 +4,7 @@ import { Title } from '../../components/Title.tsx';
 import { fechaCorta, localISO, tareaVencida, type EstadoTarea, type TareaDetalle, type TareaListado } from '../../lib/tareas.ts';
 import { TareaDetallePanel } from './components/TareaDetallePanel.tsx';
 import { TareaFormModal } from './components/TareaFormModal.tsx';
+import { PrioridadBadge } from './components/PrioridadBadge.tsx';
 import type { OpcionSelector } from './components/SelectorMultiple.tsx';
 
 interface Props {
@@ -17,15 +18,15 @@ interface Props {
 const normalizar = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 function Vencimiento({ tarea }: { tarea: TareaListado }) {
-  if (!tarea.fechaVencimiento) return <span className="text-[10px] text-text-muted">Sin fecha</span>;
+  if (!tarea.fechaVencimiento) return <span className="text-xs text-text-muted">Sin fecha</span>;
   const hoy = tarea.fechaVencimiento === localISO();
   const vencida = tareaVencida(tarea);
   const cls = tarea.estado === 'REALIZADA'
     ? 'text-text-muted'
     : vencida ? (hoy ? 'text-warning-strong font-bold' : 'text-danger font-bold') : 'text-text-muted';
   return (
-    <span className={`flex items-center gap-1 text-[10px] ${cls}`}>
-      <CalendarClock className="h-3 w-3" />
+    <span className={`flex items-center gap-1 text-xs ${cls}`}>
+      <CalendarClock className="h-3.5 w-3.5" />
       {hoy && tarea.estado === 'PENDIENTE' ? 'Hoy' : fechaCorta(tarea.fechaVencimiento)}
       {vencida && !hoy && ' · vencida'}
     </span>
@@ -152,6 +153,8 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
     titulo: editando.titulo,
     descripcion: editando.descripcion,
     fechaVencimiento: editando.fechaVencimiento,
+    prioridad: editando.prioridad,
+    prioridadDinamica: editando.prioridadDinamica,
     alumnoIds: editando.alumnos.map(a => a.id),
     empresaIds: editando.empresas.map(e => e.id),
   } : null, [editando]);
@@ -180,7 +183,7 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
                 <button
                   key={e}
                   onClick={() => setVista(e)}
-                  className={`px-3 py-1.5 rounded-md text-[10px] font-bold uppercase tracking-wider transition-all ${vista === e ? 'bg-surface-card text-primary shadow-sm' : 'text-text-muted hover:text-text-main'}`}
+                  className={`px-3 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-wider transition-all ${vista === e ? 'bg-surface-card text-primary shadow-sm' : 'text-text-muted hover:text-text-main'}`}
                 >
                   {e === 'PENDIENTE' ? 'Pendientes' : 'Realizadas'}
                   {vista === e && !cargando && ` (${tareas.length})`}
@@ -223,19 +226,22 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
                       </button>
                     </Title>
                     <div className="min-w-0 flex-1">
-                      <p className={`text-sm font-semibold text-text-main truncate ${t.estado === 'REALIZADA' ? 'line-through decoration-text-muted/60 text-text-muted' : ''}`}>{t.titulo}</p>
-                      {t.descripcion && <p className="text-[11px] text-text-muted line-clamp-1">{t.descripcion}</p>}
+                      <div className="flex items-start justify-between gap-2">
+                        <p className={`text-[15px] font-semibold text-text-main truncate ${t.estado === 'REALIZADA' ? 'line-through decoration-text-muted/60 text-text-muted' : ''}`}>{t.titulo}</p>
+                        <PrioridadBadge prioridad={t.prioridad} dinamica={t.prioridadDinamica} />
+                      </div>
+                      {t.descripcion && <p className="text-[13px] text-text-muted line-clamp-1">{t.descripcion}</p>}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
                         <Vencimiento tarea={t} />
                         {t.alumnos.length > 0 && (
-                          <span className="flex items-center gap-1 text-[10px] text-text-muted" title={t.alumnos.map(a => a.nombre).join(', ')}>
-                            <Users className="h-3 w-3" />
+                          <span className="flex items-center gap-1 text-xs text-text-muted" title={t.alumnos.map(a => a.nombre).join(', ')}>
+                            <Users className="h-3.5 w-3.5" />
                             {t.alumnos.length === 1 ? t.alumnos[0].nombre : `${t.alumnos.length} alumnos`}
                           </span>
                         )}
                         {t.empresas.length > 0 && (
-                          <span className="flex items-center gap-1 text-[10px] text-text-muted" title={t.empresas.map(e => e.nombre).join(', ')}>
-                            <Building2 className="h-3 w-3" />
+                          <span className="flex items-center gap-1 text-xs text-text-muted" title={t.empresas.map(e => e.nombre).join(', ')}>
+                            <Building2 className="h-3.5 w-3.5" />
                             {t.empresas.length === 1 ? t.empresas[0].nombre : `${t.empresas.length} empresas`}
                           </span>
                         )}
@@ -249,7 +255,7 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
         </div>
 
         {/* ── Detalle ── */}
-        <div className="w-full lg:w-96 xl:w-[28rem] lg:shrink-0 lg:sticky lg:top-0 lg:max-h-[calc(100vh-9rem)] bg-surface-card rounded-xl border border-border-base shadow-sm flex flex-col overflow-hidden">
+        <div className="w-full lg:w-[26rem] xl:w-[32rem] lg:shrink-0 lg:sticky lg:top-0 lg:max-h-[calc(100vh-9rem)] bg-surface-card rounded-xl border border-border-base shadow-sm flex flex-col overflow-hidden">
           {detalle ? (
             <TareaDetallePanel
               tarea={detalle}

@@ -2,8 +2,8 @@ import {db, lockDB, unlockDB} from './db.ts';
 import { safeParse } from './json.ts';
 import { contarDiasCotizacion } from './seguridadSocial.ts';
 import type { Enlace } from './enlaces.ts';
-import { localISO, normalizarDatosTarea, tareaVencida, textoAvisoTarea } from './tareas.ts';
-import type { DatosTarea, EstadoTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AsociadoResumen, AlumnoTarea, TutorTarea } from './tareas.ts';
+import { calcularPrioridadDinamica, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from './tareas.ts';
+import type { DatosTarea, EstadoTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
 import {
   Alumno,
   AnulacionFFE,
@@ -1866,7 +1866,9 @@ export const AvisosDAO = {
       }
     }
 
-    // 5. Tareas pendientes que han llegado a su fecha (GF-78)
+    // 5. Tareas pendientes: prioridad dinamica al dia (GF-79) y avisos de
+    // las que han llegado a su fecha (GF-78)
+    TareasDAO.recalcularPrioridades();
     TareasDAO.generarAvisosVencidas();
 
     return AvisosDAO.getActivos();
@@ -1879,13 +1881,39 @@ export const AvisosDAO = {
 
 const nombreAlumno = (a: { nombre: string; apellidos: string }) => `${a.nombre} ${a.apellidos}`.trim();
 
+type FilaAlumnoTarea = Omit<AlumnoTarea, 'horasRealizadas' | 'horasPendientes' | 'conRelacion'>;
+
+/**
+ * Horas pendientes con el mismo calculo que el Panel: el horario de la
+ * relacion desde la fecha de inicio hasta hoy, sin festivos. Sin relacion
+ * todavia no ha hecho ninguna.
+ */
+function alumnosConHoras(filas: FilaAlumnoTarea[], hoy: Date = new Date()): AlumnoTarea[] {
+  return filas.map(a => {
+    const total = Number(a.totalHorasFFE) || 0;
+    const horas = AnulacionFFEDAO.preview(a.id, hoy);
+    return {
+      ...a,
+      totalHorasFFE: total,
+      horasRealizadas: horas?.horasRealizadas ?? 0,
+      horasPendientes: horas?.horasPendientes ?? total,
+      conRelacion: !!horas,
+    };
+  });
+}
+
+/** SQLite guarda prioridadDinamica como 0/1. */
+const filaTarea = (t: Tarea | undefined): Tarea | undefined =>
+  t && { ...t, prioridadDinamica: !!t.prioridadDinamica };
+
 export const TareasDAO = {
   /** Pendientes por vencimiento (las sin fecha al final); realizadas, la ultima primero. */
   listar: (estado: EstadoTarea): TareaListado[] => {
     const orden = estado === 'PENDIENTE'
       ? 'fechaVencimiento IS NULL, fechaVencimiento, id'
       : 'fechaRealizada DESC, id DESC';
-    const tareas = db.prepare(`SELECT * FROM tareas WHERE estado = ? ORDER BY ${orden}`).all(estado) as Tarea[];
+    const tareas = (db.prepare(`SELECT * FROM tareas WHERE estado = ? ORDER BY ${orden}`).all(estado) as Tarea[])
+      .map(t => filaTarea(t)!);
     if (tareas.length === 0) return [];
 
     const alumnos = db.prepare(`
@@ -1909,34 +1937,22 @@ export const TareasDAO = {
   },
 
   get: (id: number): Tarea | undefined =>
-    db.prepare('SELECT * FROM tareas WHERE id = ?').get(id) as Tarea | undefined,
+    filaTarea(db.prepare('SELECT * FROM tareas WHERE id = ?').get(id) as Tarea | undefined),
+
+  contarPendientes: (): number =>
+    (db.prepare("SELECT COUNT(*) AS n FROM tareas WHERE estado = 'PENDIENTE'").get() as { n: number }).n,
 
   /** La tarea con la informacion completa de los alumnos y empresas asociados. */
   detalle: (id: number): TareaDetalle | undefined => {
     const tarea = TareasDAO.get(id);
     if (!tarea) return undefined;
 
-    const filasAlumnos = db.prepare(`
-      SELECT a.id, a.nombre, a.apellidos, a.dni, a.emailEduca, a.emailPersonal, a.tlfn, a.totalHorasFFE
+    const camposAlumno = 'a.id, a.nombre, a.apellidos, a.dni, a.emailEduca, a.emailPersonal, a.tlfn, a.totalHorasFFE';
+    const alumnos = alumnosConHoras(db.prepare(`
+      SELECT ${camposAlumno}
       FROM tarea_alumnos ta JOIN alumnos a ON a.id = ta.alumnoId
       WHERE ta.tareaId = ? ORDER BY a.apellidos, a.nombre
-    `).all(id) as Array<Omit<AlumnoTarea, 'horasRealizadas' | 'horasPendientes' | 'conRelacion'>>;
-
-    // Horas pendientes con el mismo calculo que el Panel: el horario de la
-    // relacion desde la fecha de inicio hasta hoy, sin festivos. Sin relacion
-    // todavia no ha hecho ninguna.
-    const hoy = new Date();
-    const alumnos: AlumnoTarea[] = filasAlumnos.map(a => {
-      const total = Number(a.totalHorasFFE) || 0;
-      const horas = AnulacionFFEDAO.preview(a.id, hoy);
-      return {
-        ...a,
-        totalHorasFFE: total,
-        horasRealizadas: horas?.horasRealizadas ?? 0,
-        horasPendientes: horas?.horasPendientes ?? total,
-        conRelacion: !!horas,
-      };
-    });
+    `).all(id) as FilaAlumnoTarea[]);
 
     const empresasBase = db.prepare(`
       SELECT e.id, e.nombre, e.cif, e.direccion, e.ciudad, e.email, e.tlfn, e.personaContacto, e.comentarios
@@ -1946,18 +1962,16 @@ export const TareasDAO = {
 
     const tutoresDe = db.prepare('SELECT id, nombre, apellidos, email, tlfn FROM empresa_tutores WHERE empresaId = ? ORDER BY apellidos, nombre');
     const interesadosDe = db.prepare(`
-      SELECT DISTINCT a.id, a.nombre, a.apellidos FROM intereses i
-      JOIN alumnos a ON a.id = i.alumnoId
-      WHERE i.empresaId = ? AND i.interesado = ? ORDER BY a.apellidos, a.nombre
+      SELECT ${camposAlumno} FROM alumnos a
+      WHERE a.id IN (SELECT i.alumnoId FROM intereses i WHERE i.empresaId = ? AND i.interesado = ?)
+      ORDER BY a.apellidos, a.nombre
     `);
-    const resumen = (filas: unknown[]): AsociadoResumen[] =>
-      (filas as Array<{ id: number; nombre: string; apellidos: string }>).map(a => ({ id: a.id, nombre: nombreAlumno(a) }));
 
     const empresas: EmpresaTarea[] = empresasBase.map(e => ({
       ...e,
       tutores: tutoresDe.all(e.id) as TutorTarea[],
-      alumnosAplicados: resumen(interesadosDe.all(e.id, 'alumno')),
-      alumnosElegidos: resumen(interesadosDe.all(e.id, 'empresa')),
+      alumnosAplicados: alumnosConHoras(interesadosDe.all(e.id, 'alumno') as FilaAlumnoTarea[]),
+      alumnosElegidos: alumnosConHoras(interesadosDe.all(e.id, 'empresa') as FilaAlumnoTarea[]),
     }));
 
     return { ...tarea, alumnos, empresas };
@@ -1966,8 +1980,8 @@ export const TareasDAO = {
   crear: (datos: DatosTarea): number => {
     const d = normalizarDatosTarea(datos);
     return db.transaction(() => {
-      const info = db.prepare('INSERT INTO tareas (titulo, descripcion, fechaVencimiento) VALUES (?, ?, ?)')
-        .run(d.titulo, d.descripcion, d.fechaVencimiento);
+      const info = db.prepare('INSERT INTO tareas (titulo, descripcion, fechaVencimiento, prioridad, prioridadDinamica) VALUES (?, ?, ?, ?, ?)')
+        .run(d.titulo, d.descripcion, d.fechaVencimiento, prioridadEfectiva(d), d.prioridadDinamica ? 1 : 0);
       const id = Number(info.lastInsertRowid);
       TareasDAO.guardarAsociaciones(id, d.alumnoIds, d.empresaIds);
       return id;
@@ -1979,9 +1993,9 @@ export const TareasDAO = {
     const d = normalizarDatosTarea(datos);
     return db.transaction(() => {
       const info = db.prepare(`
-        UPDATE tareas SET titulo = ?, descripcion = ?, fechaVencimiento = ?
+        UPDATE tareas SET titulo = ?, descripcion = ?, fechaVencimiento = ?, prioridad = ?, prioridadDinamica = ?
         WHERE id = ? AND estado = 'PENDIENTE'
-      `).run(d.titulo, d.descripcion, d.fechaVencimiento, id);
+      `).run(d.titulo, d.descripcion, d.fechaVencimiento, prioridadEfectiva(d), d.prioridadDinamica ? 1 : 0, id);
       if (info.changes === 0) return false;
       TareasDAO.guardarAsociaciones(id, d.alumnoIds, d.empresaIds);
       // La fecha o el titulo pueden haber cambiado: el aviso se rehace (o
@@ -2008,8 +2022,10 @@ export const TareasDAO = {
       `).run(estado, estado, id);
       if (info.changes === 0) return false;
       // Realizada: su aviso desaparece. Vuelta a pendiente: si ya ha
-      // vencido, el aviso se vuelve a crear en la siguiente generacion.
+      // vencido, el aviso se vuelve a crear en la siguiente generacion, y la
+      // prioridad dinamica se pone al dia.
       TareasDAO.quitarAvisos(id);
+      if (estado === 'PENDIENTE') TareasDAO.recalcularPrioridades();
       return true;
     })();
   },
@@ -2018,6 +2034,24 @@ export const TareasDAO = {
     return db.transaction(() => {
       TareasDAO.quitarAvisos(id);
       return db.prepare('DELETE FROM tareas WHERE id = ?').run(id).changes > 0;
+    })();
+  },
+
+  /**
+   * Pone al dia la prioridad de las pendientes con prioridad dinamica. Se
+   * llama al arrancar la aplicacion (con la generacion de avisos).
+   */
+  recalcularPrioridades: (hoy: string = localISO()) => {
+    const tareas = db.prepare(`
+      SELECT id, prioridad, fechaVencimiento FROM tareas
+      WHERE estado = 'PENDIENTE' AND prioridadDinamica = 1 AND fechaVencimiento IS NOT NULL
+    `).all() as Array<{ id: number; prioridad: string; fechaVencimiento: string }>;
+    const upd = db.prepare('UPDATE tareas SET prioridad = ? WHERE id = ?');
+    db.transaction(() => {
+      for (const t of tareas) {
+        const p = calcularPrioridadDinamica(t.fechaVencimiento, hoy);
+        if (p !== t.prioridad) upd.run(p, t.id);
+      }
     })();
   },
 

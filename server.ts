@@ -1255,6 +1255,10 @@ async function startServer() {
     const estado = req.query.estado === 'REALIZADA' ? 'REALIZADA' : 'PENDIENTE';
     res.json(TareasDAO.listar(estado));
   });
+  // GF-79: el contador del menu.
+  app.get('/api/tareas/pendientes/total', (_req, res) => {
+    res.json({ pendientes: TareasDAO.contarPendientes() });
+  });
   app.get('/api/tareas/:id', (req, res) => {
     const tarea = TareasDAO.detalle(Number(req.params.id));
     if (!tarea) return res.status(404).json({ error: 'Tarea no encontrada' });
