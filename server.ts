@@ -118,6 +118,20 @@ async function buildRawEmail(mailOptions: any): Promise<Buffer> {
   return info.message as Buffer;
 }
 
+/** Fichero con el puerto del servidor de desarrollo, para main.js. */
+const FICHERO_PUERTO_DEV = '.ffe-dev-port';
+
+function escribirPuertoDev(puerto: number): void {
+  try {
+    // Se escribe aparte y se renombra: quien espera el fichero nunca lo ve a medias.
+    const destino = path.join(process.cwd(), FICHERO_PUERTO_DEV);
+    fs.writeFileSync(`${destino}.tmp`, String(puerto), 'utf8');
+    fs.renameSync(`${destino}.tmp`, destino);
+  } catch (e) {
+    console.warn('No se pudo guardar el puerto de desarrollo:', e);
+  }
+}
+
 async function startServer() {
   const app = express();
   const isProd = process.env.NODE_ENV === 'production';
@@ -3410,6 +3424,11 @@ async function startServer() {
         if (process.send) {
           process.send({ type: 'ffe-server-ready', port: puertoReal });
         }
+        // En desarrollo Electron va en otro proceso (lo lanza 'concurrently')
+        // y no recibe el mensaje: se le deja el puerto en un fichero
+        // git-ignored, que es lo que espera 'dev:electron:wait'. Hace falta
+        // porque Windows puede tener reservado el 3100 y los siguientes.
+        if (!isProd) escribirPuertoDev(puertoReal);
       },
       alFallar: (err: any) => {
         console.error('Error al iniciar el servidor: ' + err?.message);

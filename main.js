@@ -28,6 +28,16 @@ const serverPort = Number(process.env.PORT) || (app.isPackaged ? 3000 : 3100);
 // listenOnFirstFreePort en server.ts) y lo avisa por IPC.
 let ventanaUrl = `http://localhost:${serverPort}`;
 
+// En desarrollo el servidor va en otro proceso y deja su puerto real en este
+// fichero ('dev:electron:wait' espera a que exista). Windows puede tener
+// reservado el 3100 y los siguientes, y entonces el servidor escucha en otro.
+if (!app.isPackaged && !process.env.PORT) {
+  try {
+    const puertoDev = Number(fs.readFileSync(path.join(__dirname, '.ffe-dev-port'), 'utf8').trim());
+    if (Number.isInteger(puertoDev) && puertoDev > 0) ventanaUrl = `http://localhost:${puertoDev}`;
+  } catch { /* sin fichero: el de por defecto */ }
+}
+
 // Puerto que el servidor ha comunicado por IPC al quedarse escuchando. Se
 // espera a conocerlo antes de dar el arranque por bueno: sondear el puerto de
 // por defecto solo fallaría cuando ese lo tenga otro programa.
@@ -50,7 +60,7 @@ let puertoInformado = null;
 // impide el acceso desde el navegador.
 // ─────────────────────────────────────────────────────────────────────
 // En desarrollo el servidor puede arrancar antes que Electron (de hecho
-// 'dev:electron:wait' espera a que el puerto 3100 responda), así que el
+// 'dev:electron:wait' espera a que el servidor publique su puerto), así que el
 // servidor crea el fichero con SU token. Si generáramos el nuestro sin más,
 // el renderer enviaría un token que el servidor no conoce y toda la API
 // devolvería 401: por eso aquí se ADOPTA el que ya haya en el fichero.

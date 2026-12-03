@@ -22,3 +22,5 @@ prompt.ia
 .vscode/
 src/lib/update-secret.js
 .ffe-session-token
+.ffe-dev-port
+.ffe-dev-port.tmp
