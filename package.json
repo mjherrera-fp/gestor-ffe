@@ -7,10 +7,10 @@
   "scripts": {
     "rebuild:node": "npx rimraf node_modules/better-sqlite3-multiple-ciphers/build && node node_modules/node-gyp/bin/node-gyp.js rebuild --release --directory node_modules/better-sqlite3-multiple-ciphers",
     "rebuild:electron": "npx @electron/rebuild -f -w better-sqlite3-multiple-ciphers",
-    "dev": "npm run rebuild:node && concurrently --raw --kill-others \"npm run dev:server\" \"npm run dev:electron:wait\"",
+    "dev": "npm run rebuild:node && node -e \"require('fs').rmSync('.ffe-dev-port',{force:true})\" && concurrently --raw --kill-others \"npm run dev:server\" \"npm run dev:electron:wait\"",
     "dev:server": "tsx watch --ignore \"**/*.sqlite\" --ignore \"**/*.sqlite-*\" --ignore \"**/*.db\" --ignore \"**/*.db-*\" --ignore \"uploads/**\" server.ts",
     "dev:electron": "electron .",
-    "dev:electron:wait": "wait-on tcp:127.0.0.1:3100 && npm run dev:electron",
+    "dev:electron:wait": "wait-on file:.ffe-dev-port && npm run dev:electron",
     "build": "vite build",
     "build:server": "esbuild server.ts --bundle --platform=node --format=esm --packages=external --outfile=dist-server/server.js",
     "preview": "vite preview",
