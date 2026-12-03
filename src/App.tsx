@@ -480,7 +480,7 @@ export default function App() {
               <span>{item.label}</span>
               {item.id === 'tareas' && tareasPendientes > 0 && !item.disabled && (
                 <span
-                  className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-danger text-white text-[10px] font-bold flex items-center justify-center"
+                  className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center"
                   title={`${tareasPendientes} tarea${tareasPendientes === 1 ? '' : 's'} pendiente${tareasPendientes === 1 ? '' : 's'}`}
                   aria-label={`${tareasPendientes} pendientes`}
                 >
