@@ -33,6 +33,12 @@ contextBridge.exposeInMainWorld('calendar', {
   },
 });
 
+contextBridge.exposeInMainWorld('documentos', {
+  mostrarEnCarpeta(ruta) {
+    return ipcRenderer.invoke('docs-mostrar-en-carpeta', ruta);
+  },
+});
+
 contextBridge.exposeInMainWorld('biometric', {
   status() {
     return ipcRenderer.invoke('biometric-status');

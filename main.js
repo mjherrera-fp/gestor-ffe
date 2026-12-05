@@ -169,15 +169,20 @@ function createWindow() {
   });
 }
 
+// Carpeta junto al ejecutable donde viven la BD, uploads/ y docs/. En
+// desarrollo el servidor arranca desde la raíz del proyecto.
+function getBaseDir() {
+  return app.isPackaged
+    ? (process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(process.execPath))
+    : (process.env.PORTABLE_EXECUTABLE_DIR || __dirname);
+}
+
 function startServer() {
   const isDev = !app.isPackaged;
 
   if (isDev) return;
 
-  // --- AÑADIR ESTO: Calcular la ruta del ejecutable ---
-  const baseDir = app.isPackaged
-    ? (process.env.PORTABLE_EXECUTABLE_DIR || path.dirname(process.execPath))
-    : __dirname;
+  const baseDir = getBaseDir();
 
   const serverPath = path.join(__dirname, 'dist-server', 'server.js');
 
@@ -360,6 +365,30 @@ app.on('before-quit', () => {
       const err = await shell.openPath(filePath);
       if (err) return { ok: false, error: err };
       return { ok: true, path: filePath };
+    } catch (e) {
+      return { ok: false, error: String(e) };
+    }
+  });
+
+  // GF-83: abre en el explorador la carpeta de un documento generado (con el
+  // archivo seleccionado) o una carpeta. Solo dentro de docs/: la ruta llega
+  // del renderer y no debe servir para abrir cualquier cosa del disco.
+  ipcMain.handle('docs-mostrar-en-carpeta', async (_event, ruta) => {
+    try {
+      if (typeof ruta !== 'string' || !ruta) return { ok: false, error: 'Ruta no válida' };
+      const docsDir = path.resolve(getBaseDir(), 'docs');
+      const destino = path.resolve(ruta);
+      const relativa = path.relative(docsDir, destino);
+      if (relativa.startsWith('..') || path.isAbsolute(relativa)) {
+        return { ok: false, error: 'La ruta no está dentro de la carpeta docs/' };
+      }
+      if (!fs.existsSync(destino)) return { ok: false, error: 'El documento ya no existe' };
+      if (fs.statSync(destino).isDirectory()) {
+        const err = await shell.openPath(destino);
+        return err ? { ok: false, error: err } : { ok: true };
+      }
+      shell.showItemInFolder(destino);
+      return { ok: true };
     } catch (e) {
       return { ok: false, error: String(e) };
     }
