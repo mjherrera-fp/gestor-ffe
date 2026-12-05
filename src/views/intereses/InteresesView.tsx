@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { useIntereses, CVAttachment } from './hooks/useIntereses.ts';
 import { AlumnosSidebar }            from './components/AlumnosSidebar.tsx';
 import { InteresesGrid }             from './components/InteresesGrid.tsx';
+import { SinConvenioModal }          from './components/SinConvenioModal.tsx';
 import { EmailModal }                from '../../components/EmailModal.tsx';
 import { EmailAttachment }           from '../../types/email.ts';
 import { interpolarCuerpo, applyCustomMarkers } from '../../../templates/emails/emailTemplates.ts';
@@ -12,9 +13,11 @@ interface Props {
   cursoId: number;
   detalleAcademicoId?: number;
   onCreateRelacion?: (empresaId: number, alumnoIds: number[]) => void;
+  /** GF-89: abre el alta de convenio con la empresa ya elegida. */
+  onCreateConvenio?: (empresaId: number) => void;
 }
 
-export default function InteresesView({ cursoId, detalleAcademicoId, onCreateRelacion }: Props) {
+export default function InteresesView({ cursoId, detalleAcademicoId, onCreateRelacion, onCreateConvenio }: Props) {
   const emailHabilitado = useEmailHabilitado();
   const ctx = useIntereses(cursoId, detalleAcademicoId);
 
@@ -144,11 +147,32 @@ export default function InteresesView({ cursoId, detalleAcademicoId, onCreateRel
 
   // ── Navegar a crear relación desde un match ──
 
-  const handleCreateRelacion = (empresaId: number) => {
+  // GF-89: sin convenio con la empresa la relación no se puede guardar, así que
+  // se avisa y se ofrece crear el convenio en lugar de abrir el formulario.
+  const [sinConvenio, setSinConvenio] = useState<{ empresaId: number; nombre: string } | null>(null);
+
+  const handleCreateRelacion = async (empresaId: number) => {
     const alumnoIds = ctx.selectedAlumnoIds.length > 0
       ? ctx.selectedAlumnoIds
       : (ctx.selectedAlumno?.id ? [ctx.selectedAlumno.id] : []);
     if (alumnoIds.length === 0) return;
+
+    // Se pregunta al servidor en el momento: el convenio puede haberse creado
+    // en otra pantalla después de cargar esta.
+    let tieneConvenio = true;
+    try {
+      const res = await fetch(`/api/convenios?cursoId=${cursoId}`);
+      if (res.ok) {
+        const convenios: { empresaId: number }[] = await res.json();
+        tieneConvenio = convenios.some(c => c.empresaId === empresaId);
+      }
+    } catch { /* si falla la consulta, se sigue como antes */ }
+
+    if (!tieneConvenio) {
+      const empresa = ctx.empresas.find(e => e.id === empresaId);
+      setSinConvenio({ empresaId, nombre: empresa?.nombre || 'La empresa' });
+      return;
+    }
     onCreateRelacion?.(empresaId, alumnoIds);
   };
 
@@ -191,6 +215,16 @@ export default function InteresesView({ cursoId, detalleAcademicoId, onCreateRel
           onCreateRelacion={handleCreateRelacion}
         />
       </div>
+
+      <SinConvenioModal
+        empresaNombre={sinConvenio?.nombre ?? null}
+        onCancelar={() => setSinConvenio(null)}
+        onCrearConvenio={() => {
+          const empresaId = sinConvenio!.empresaId;
+          setSinConvenio(null);
+          onCreateConvenio?.(empresaId);
+        }}
+      />
 
       {/* ── Modal de email para Envío de CV ── */}
       <EmailModal

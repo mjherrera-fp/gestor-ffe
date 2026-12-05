@@ -15,11 +15,13 @@ interface Props {
   centroId?: number;
     detalleAcademicoId?: number;
   onGoToConfig?: () => void;
+  /** GF-89: abre el alta de convenio con esta empresa ya elegida. */
+  preloadEmpresaId?: number | null;
 }
 
-export default function ConveniosView({cursoId, centroId, detalleAcademicoId, onGoToConfig}: Props) {
+export default function ConveniosView({cursoId, centroId, detalleAcademicoId, onGoToConfig, preloadEmpresaId}: Props) {
   const emailHabilitado = useEmailHabilitado();
-  const ctx = useConvenios(cursoId, centroId);
+  const ctx = useConvenios(cursoId, centroId, preloadEmpresaId);
   const [calendarioConvenio, setCalendarioConvenio] = useState<ConvenioExtendido | null>(null);
 
   return (
@@ -32,7 +34,7 @@ export default function ConveniosView({cursoId, centroId, detalleAcademicoId, on
         onSelectConvenio={ctx.setSelectedConvenio}
         onEdit={ctx.handleEdit}
         onDeleteRequest={ctx.setShowDeleteConfirm}
-        onNew={ctx.handleOpenNew}
+        onNew={() => ctx.handleOpenNew()}
         onCalendar={setCalendarioConvenio}
         listSearchTerm={ctx.listSearchTerm}
         onListSearchChange={ctx.setListSearchTerm}

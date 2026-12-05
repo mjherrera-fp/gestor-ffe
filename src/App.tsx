@@ -78,6 +78,8 @@ export default function App() {
   const [tareaAbrirId, setTareaAbrirId] = useState<number | null>(null);
   const [showCreateNotification, setShowCreateNotification] = useState(false);
   const [preloadRelacion, setPreloadRelacion] = useState<{ empresaId: number; alumnoIds: number[] } | null>(null);
+  // GF-89: empresa con la que abrir el alta de convenio desde un match sin convenio.
+  const [preloadConvenioEmpresaId, setPreloadConvenioEmpresaId] = useState<number | null>(null);
   const [datNecesario, setDatNecesario] = useState(true);
   const [historicoAnulacionAlumnoId, setHistoricoAnulacionAlumnoId] = useState<number | null>(null);
 
@@ -92,6 +94,7 @@ export default function App() {
   // Limpiar preload de relación al salir de la pestaña "relaciones"
   useEffect(() => {
     if (activeTab !== 'relaciones') setPreloadRelacion(null);
+    if (activeTab !== 'convenios') setPreloadConvenioEmpresaId(null);
     if (activeTab !== 'historico') setHistoricoAnulacionAlumnoId(null);
     if (activeTab !== 'tareas') setTareaAbrirId(null);
     // GF-81: guardar un convenio o una relacion puede crear o cerrar su tarea
@@ -711,6 +714,10 @@ export default function App() {
                   setPreloadRelacion({ empresaId, alumnoIds });
                   setActiveTab('relaciones');
                 }}
+                onCreateConvenio={(empresaId) => {
+                  setPreloadConvenioEmpresaId(empresaId);
+                  setActiveTab('convenios');
+                }}
               />
             )}
             {activeTab === 'convenios' && activeCurso && (
@@ -719,6 +726,7 @@ export default function App() {
                 centroId={activeDetalle?.centroId}
                 detalleAcademicoId={activeDetalle?.id}
                 onGoToConfig={() => { setConfigTab('correo'); setActiveTab('configuracion'); }}
+                preloadEmpresaId={preloadConvenioEmpresaId}
               />
             )}
           {activeTab === 'relaciones' && activeCurso && (
