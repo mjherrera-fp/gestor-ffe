@@ -812,3 +812,137 @@ describe('subtareas', () => {
     expect((await pedir(`/api/subtareas/${primera.id}`, 'PUT', { titulo: 'x' })).status).toBe(404);
   });
 });
+
+/** GF-84: tareas automaticas al hacer match alumno-empresa. */
+describe('tareas automáticas al hacer match', () => {
+  type T = { id: number; titulo: string; descripcion: string; estado: string; fechaVencimiento: string; prioridadDinamica: boolean; origenTipo: string | null; origenId: number | null };
+  const todas = async (): Promise<T[]> => [
+    ...await (await pedir('/api/tareas?estado=PENDIENTE')).json(),
+    ...await (await pedir('/api/tareas?estado=REALIZADA')).json(),
+  ];
+  const deOrigen = async (tipo: string, id: number) => (await todas()).filter(t => t.origenTipo === tipo && t.origenId === id);
+  const alumnosDe = async (tareaId: number) =>
+    (await (await pedir(`/api/tareas/${tareaId}`)).json()).alumnos.map((a: { id: number }) => a.id).sort();
+  const interes = (alumnoId: number, empresaId: number, interesado: 'alumno' | 'empresa', metodo = 'POST') =>
+    pedir('/api/intereses', metodo, { alumnoId, empresaId, interesado });
+  const match = async (alumnoId: number, empresaId: number) => {
+    await interes(alumnoId, empresaId, 'alumno');
+    await interes(alumnoId, empresaId, 'empresa');
+  };
+  const horario = Object.fromEntries(['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']
+    .map(d => [d, { inicio: '', fin: '', horas: 0 }]));
+
+  let cursoId: number;
+  let n = 0;
+  const nuevaEmpresa = async (nombre: string) => {
+    n++;
+    const empresaId = (await (await pedir('/api/empresas', 'POST', {
+      nombre, direccion: 'C/ Match', ciudad: 'Madrid', cif: `B7000000${n}`, email: `m${n}@test.local`, tlfn: `603${n}`,
+    })).json()).id as number;
+    const tutorId = (await (await pedir('/api/tutores-empresa', 'POST', { empresaId, nombre: 'Tutor', apellidos: nombre, nif: `M${n}`, email: `tm${n}@test.local`, tlfn: `3${n}` })).json()).id as number;
+    return { empresaId, tutorId };
+  };
+  const nuevoAlumno = async (nombre: string) => {
+    n++;
+    return (await (await pedir('/api/alumnos', 'POST', {
+      nombre, apellidos: 'Match', dni: `7${String(n).padStart(7, '0')}X`, numSS: '', tlfn: `604${n}`, emailEduca: `al${n}@educa.madrid.org`,
+      emailPersonal: `al${n}@test.local`, fechaNacimiento: '2000-01-01', fechaInicio: '', fechaFin: '', cursoId, totalHorasFFE: 370,
+    })).json()).id as number;
+  };
+  const nuevoConvenio = async (empresaId: number, estado = 'COMPLETADO') =>
+    (await (await pedir('/api/convenios', 'POST', { convenio: { empresaId, cursoId, numConvenio: `CV-M${n}`, fechaConvenio: '2026-09-01', estado } })).json()).id as number;
+
+  beforeAll(async () => {
+    cursoId = (await (await pedir('/api/cursos', 'POST', { descripcion: 'Match', fechaInicio: '2026-09-01', fechaFin: '2027-06-30' })).json()).id;
+  });
+
+  it('sin convenio: el match crea la tarea de convenio, sin duplicarla, y al crear el convenio pasa a ser la suya', async () => {
+    const { empresaId } = await nuevaEmpresa('Empresa Sin Convenio');
+    const ana = await nuevoAlumno('Ana');
+    const luis = await nuevoAlumno('Luis');
+
+    // Solo un interes no es match.
+    await interes(ana, empresaId, 'alumno');
+    expect(await deOrigen('match_convenio', empresaId)).toEqual([]);
+    await interes(ana, empresaId, 'empresa');
+    const [t] = await deOrigen('match_convenio', empresaId);
+    expect(t).toMatchObject({
+      titulo: 'Gestionar convenio de la empresa Empresa Sin Convenio',
+      descripcion: 'Gestionar el convenio con la empresa Empresa Sin Convenio, que ha hecho match con Ana Match',
+      estado: 'PENDIENTE', prioridadDinamica: true,
+    });
+
+    // Otro match con la misma empresa: misma tarea, con los dos alumnos.
+    await match(luis, empresaId);
+    expect(await deOrigen('match_convenio', empresaId)).toHaveLength(1);
+    expect(await alumnosDe(t.id)).toEqual([ana, luis].sort());
+
+    // Repetir el interes no duplica.
+    await interes(ana, empresaId, 'empresa');
+    expect(await deOrigen('match_convenio', empresaId)).toHaveLength(1);
+
+    // Al crear el convenio no hay otra tarea: la de match pasa a ser la del convenio.
+    const convenioId = await nuevoConvenio(empresaId, 'PENDIENTE_ENVIAR');
+    expect(await deOrigen('match_convenio', empresaId)).toEqual([]);
+    const delConvenio = await deOrigen('convenio', convenioId);
+    expect(delConvenio).toHaveLength(1);
+    expect(delConvenio[0].id).toBe(t.id);
+    expect(delConvenio[0].titulo).toContain('Gestionar convenio CV-M');
+  });
+
+  it('con convenio: el match crea la tarea de relación y al crear la relación pasa a ser la suya', async () => {
+    const { empresaId, tutorId } = await nuevaEmpresa('Empresa Con Convenio');
+    const convenioId = await nuevoConvenio(empresaId);
+    const eva = await nuevoAlumno('Eva');
+
+    await match(eva, empresaId);
+    expect(await deOrigen('match_convenio', empresaId)).toEqual([]);
+    const [t] = await deOrigen('match_relacion', convenioId);
+    expect(t.titulo).toMatch(/^Gestionar relación del convenio CV-M\d+ de la empresa Empresa Con Convenio$/);
+    expect(t.descripcion).toBe('Gestionar para la empresa Empresa Con Convenio la relación de Eva Match, que ha hecho match con ella');
+
+    const relacionId = (await (await pedir('/api/relaciones-alumnos', 'POST', {
+      convenioId, tutorEmpresaId: tutorId, numRelacion: 'R-84', estado: 'PENDIENTE_ENVIAR_EMPRESA', horario,
+      alumnos: [{ id: eva, totalHorasFFE: 370, fechaInicio: '2026-10-01', fechaFin: '2026-12-20', festivosPersonalizados: [] }],
+    })).json()).id;
+    expect(await deOrigen('match_relacion', convenioId)).toEqual([]);
+    const [rel] = await deOrigen('relacion', relacionId);
+    expect(rel.id).toBe(t.id);
+    expect(rel.titulo).toContain('Gestionar relación R-84 en estado');
+
+    // Ya en una relacion, un nuevo match no crea nada.
+    await interes(eva, empresaId, 'empresa', 'DELETE');
+    await interes(eva, empresaId, 'empresa');
+    expect(await deOrigen('match_relacion', convenioId)).toEqual([]);
+  });
+
+  it('con una tarea de relación pendiente en el convenio no se crea otra por el match', async () => {
+    const { empresaId, tutorId } = await nuevaEmpresa('Empresa Relación Pendiente');
+    const convenioId = await nuevoConvenio(empresaId);
+    const pepa = await nuevoAlumno('Pepa');
+    const rosa = await nuevoAlumno('Rosa');
+    const relacionId = (await (await pedir('/api/relaciones-alumnos', 'POST', {
+      convenioId, tutorEmpresaId: tutorId, numRelacion: 'R-84b', estado: 'PENDIENTE_ENVIAR_EMPRESA', horario,
+      alumnos: [{ id: pepa, totalHorasFFE: 370, fechaInicio: '2026-10-01', fechaFin: '2026-12-20', festivosPersonalizados: [] }],
+    })).json()).id;
+    expect(await deOrigen('relacion', relacionId)).toHaveLength(1);
+
+    await match(rosa, empresaId);
+    expect(await deOrigen('match_relacion', convenioId)).toEqual([]);
+  });
+
+  it('al deshacer el match el alumno sale de la tarea, y si no queda nadie se borra', async () => {
+    const { empresaId } = await nuevaEmpresa('Empresa Deshacer');
+    const leo = await nuevoAlumno('Leo');
+    const mar = await nuevoAlumno('Mar');
+    await match(leo, empresaId);
+    await match(mar, empresaId);
+    const [t] = await deOrigen('match_convenio', empresaId);
+
+    await interes(leo, empresaId, 'alumno', 'DELETE');
+    expect(await alumnosDe(t.id)).toEqual([mar]);
+    await interes(mar, empresaId, 'empresa', 'DELETE');
+    expect(await deOrigen('match_convenio', empresaId)).toEqual([]);
+    expect((await todas()).some(x => x.id === t.id)).toBe(false);
+  });
+});
