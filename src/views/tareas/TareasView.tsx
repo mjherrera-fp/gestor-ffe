@@ -264,7 +264,7 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
         </div>
 
         {/* ── Detalle ── */}
-        <div className="w-full lg:w-[26rem] xl:w-[32rem] lg:shrink-0 lg:sticky lg:top-0 lg:max-h-[calc(100vh-9rem)] bg-surface-card rounded-xl border border-border-base shadow-sm flex flex-col overflow-hidden">
+        <div className="w-full lg:w-[26rem] xl:w-[32rem] lg:shrink-0 lg:sticky lg:top-0 lg:max-h-[calc(100vh-14rem)] bg-surface-card rounded-xl border border-border-base shadow-sm flex flex-col overflow-hidden">
           {detalle ? (
             <TareaDetallePanel
               tarea={detalle}
