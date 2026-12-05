@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2, CalendarClock, CheckCircle2, Circle, ClipboardList, ListChecks, Loader2, Plus, Search, Users } from 'lucide-react';
 import { Title } from '../../components/Title.tsx';
+import { ConfirmarEliminarModal } from '../../components/ConfirmarEliminarModal.tsx';
 import { fechaCorta, localISO, tareaVencida, type EstadoTarea, type TareaDetalle, type TareaListado } from '../../lib/tareas.ts';
 import { TareaDetallePanel } from './components/TareaDetallePanel.tsx';
 import { TareaFormModal } from './components/TareaFormModal.tsx';
@@ -46,6 +47,7 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
   const [detalle, setDetalle] = useState<TareaDetalle | null>(null);
   const [formAbierto, setFormAbierto] = useState(false);
   const [editando, setEditando] = useState<TareaDetalle | null>(null);
+  const [aEliminar, setAEliminar] = useState<TareaDetalle | null>(null);
   const [alumnos, setAlumnos] = useState<OpcionSelector[]>([]);
   const [empresas, setEmpresas] = useState<OpcionSelector[]>([]);
 
@@ -127,8 +129,9 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
     await trasCambio(seleccionadaId);
   };
 
+  // GF-86: se confirma con el mismo modal que el resto de la aplicacion.
   const borrar = async (t: TareaDetalle) => {
-    if (!window.confirm(`¿Eliminar la tarea «${t.titulo}»? No se puede deshacer.`)) return;
+    setAEliminar(null);
     await fetch(`/api/tareas/${t.id}`, { method: 'DELETE' });
     setSeleccionadaId(null);
     await trasCambio(null);
@@ -271,7 +274,7 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
               onEditar={abrirEdicion}
               onCambiarEstado={() => cambiarEstado(detalle)}
               onSubtareasCambiadas={() => { cargarTareas(vista); cargarDetalle(seleccionadaId); }}
-              onBorrar={() => borrar(detalle)}
+              onBorrar={() => setAEliminar(detalle)}
             />
           ) : (
             <div className="p-10 text-center">
@@ -282,6 +285,13 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
           )}
         </div>
       </div>
+
+      <ConfirmarEliminarModal
+        open={aEliminar !== null}
+        mensaje={<>Esta acción eliminará la tarea «{aEliminar?.titulo}», con sus subtareas, de forma permanente y no se puede deshacer.</>}
+        onCancelar={() => setAEliminar(null)}
+        onConfirmar={() => { if (aEliminar) borrar(aEliminar); }}
+      />
 
       <TareaFormModal
         open={formAbierto}

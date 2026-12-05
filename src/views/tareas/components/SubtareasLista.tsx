@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Edit2, GripVertical, ListChecks, Plus, Trash2, X } from 'lucide-react';
 import { errorSubtarea, moverSubtarea, ordenarSubtareas, type Subtarea } from '../../../lib/tareas.ts';
+import { ConfirmarEliminarModal } from '../../../components/ConfirmarEliminarModal.tsx';
 
 interface Props {
   tareaId: number;
@@ -106,6 +107,7 @@ export function SubtareasLista({ tareaId, subtareas, soloLectura, onCambio }: Pr
 
   const [editandoId, setEditandoId] = useState<number | null>(null);
   const [arrastrandoId, setArrastrandoId] = useState<number | null>(null);
+  const [aEliminar, setAEliminar] = useState<Subtarea | null>(null);
   const [error, setError] = useState('');
   const ordenAntes = useRef<Subtarea[] | null>(null);
 
@@ -135,8 +137,9 @@ export function SubtareasLista({ tareaId, subtareas, soloLectura, onCambio }: Pr
     await tras(await enviar(`/api/subtareas/${s.id}/hecha`, 'PUT', { hecha: !s.hecha }));
   };
 
+  // GF-86: se confirma con el mismo modal que el resto de la aplicacion.
   const borrar = async (s: Subtarea) => {
-    if (!window.confirm(`¿Eliminar la subtarea «${s.titulo}»?`)) return;
+    setAEliminar(null);
     setLista(prev => prev.filter(x => x.id !== s.id));
     await tras(await enviar(`/api/subtareas/${s.id}`, 'DELETE'));
   };
@@ -251,7 +254,7 @@ export function SubtareasLista({ tareaId, subtareas, soloLectura, onCambio }: Pr
                     <button onClick={() => setEditandoId(s.id)} aria-label={`Editar «${s.titulo}»`} className="p-1 rounded text-text-muted hover:text-primary hover:bg-surface-hover">
                       <Edit2 className="h-3.5 w-3.5" />
                     </button>
-                    <button onClick={() => borrar(s)} aria-label={`Eliminar «${s.titulo}»`} className="p-1 rounded text-text-muted hover:text-danger hover:bg-danger-soft">
+                    <button onClick={() => setAEliminar(s)} aria-label={`Eliminar «${s.titulo}»`} className="p-1 rounded text-text-muted hover:text-danger hover:bg-danger-soft">
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
                   </div>
@@ -266,6 +269,13 @@ export function SubtareasLista({ tareaId, subtareas, soloLectura, onCambio }: Pr
         <FormSubtarea key={`nueva-${tareaId}`} textoBoton="Añadir" onGuardar={crear} />
       )}
       {error && <p className="text-xs text-danger">{error}</p>}
+
+      <ConfirmarEliminarModal
+        open={aEliminar !== null}
+        mensaje={<>Esta acción eliminará la subtarea «{aEliminar?.titulo}» de forma permanente y no se puede deshacer.</>}
+        onCancelar={() => setAEliminar(null)}
+        onConfirmar={() => { if (aEliminar) borrar(aEliminar); }}
+      />
     </section>
   );
 }
