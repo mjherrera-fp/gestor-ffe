@@ -290,33 +290,42 @@ export function tareaDeConvenio(c: { numConvenio: string; estado: string; empres
 
 const nombreAlumno = (a: { nombre: string; apellidos: string }) => `${a.nombre} ${a.apellidos}`.trim();
 
-/** Tarea de match sin convenio (GF-84): hay que hacer el convenio con la empresa. */
-export function tareaDeMatchConvenio(
-  empresa: { id: number; nombre: string },
-  alumno: { id: number; nombre: string; apellidos: string },
-): DatosTareaAutomatica {
+/** "Ana", "Ana y Luis", "Ana, Luis y Eva". */
+export function listaNombres(nombres: string[]): string {
+  if (nombres.length <= 1) return nombres[0] ?? '';
+  return `${nombres.slice(0, -1).join(', ')} y ${nombres[nombres.length - 1]}`;
+}
+
+type AlumnoMatch = { id: number; nombre: string; apellidos: string };
+
+/**
+ * Tarea de match sin convenio (GF-84): hay que hacer el convenio con la
+ * empresa. La descripcion nombra a todos los alumnos del match (GF-87).
+ */
+export function tareaDeMatchConvenio(empresa: { id: number; nombre: string }, alumnos: AlumnoMatch[]): DatosTareaAutomatica {
   return {
     titulo: `Gestionar convenio de la empresa ${empresa.nombre}`,
-    descripcion: `Gestionar el convenio con la empresa ${empresa.nombre}, que ha hecho match con ${nombreAlumno(alumno)}`,
+    descripcion: `Gestionar el convenio con la empresa ${empresa.nombre}, que ha hecho match con ${listaNombres(alumnos.map(nombreAlumno))}`,
     estado: ESTADO_MATCH,
     completado: false,
-    alumnoIds: [alumno.id],
+    alumnoIds: alumnos.map(a => a.id),
     empresaIds: [empresa.id],
   };
 }
 
-/** Tarea de match con convenio (GF-84): hay que hacer la relacion del alumno. */
+/** Tarea de match con convenio (GF-84): hay que hacer la relacion de los alumnos. */
 export function tareaDeMatchRelacion(
   convenio: { numConvenio: string },
   empresa: { id: number; nombre: string },
-  alumno: { id: number; nombre: string; apellidos: string },
+  alumnos: AlumnoMatch[],
 ): DatosTareaAutomatica {
+  const verbo = alumnos.length > 1 ? 'han' : 'ha';
   return {
     titulo: `Gestionar relación del convenio ${sinNumero(convenio.numConvenio)} de la empresa ${empresa.nombre}`,
-    descripcion: `Gestionar para la empresa ${empresa.nombre} la relación de ${nombreAlumno(alumno)}, que ha hecho match con ella`,
+    descripcion: `Gestionar para la empresa ${empresa.nombre} la relación de ${listaNombres(alumnos.map(nombreAlumno))}, que ${verbo} hecho match con ella`,
     estado: ESTADO_MATCH,
     completado: false,
-    alumnoIds: [alumno.id],
+    alumnoIds: alumnos.map(a => a.id),
     empresaIds: [empresa.id],
   };
 }

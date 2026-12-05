@@ -2180,6 +2180,50 @@ export const TareasDAO = {
     `).get(tipo, origenId) as Tarea | undefined;
   },
 
+  /** Alumnos de una tarea de match, en el orden en que se anadieron. */
+  alumnosDeTareaMatch: (tareaId: number) => {
+    return db.prepare(`
+      SELECT a.id, a.nombre, a.apellidos, a.relacionId FROM tarea_alumnos ta JOIN alumnos a ON a.id = ta.alumnoId
+      WHERE ta.tareaId = ? ORDER BY ta.rowid
+    `).all(tareaId) as Array<{ id: number; nombre: string; apellidos: string; relacionId: number | null }>;
+  },
+
+  /** Titulo, descripcion y asociaciones de una tarea de match con estos alumnos. */
+  datosMatch: (tarea: Tarea, alumnos: Array<{ id: number; nombre: string; apellidos: string }>): DatosTareaAutomatica | null => {
+    if (tarea.origenTipo === 'match_convenio') {
+      const empresa = EmpresaDAO.getById(tarea.origenId!);
+      return empresa ? tareaDeMatchConvenio({ id: empresa.id!, nombre: empresa.nombre }, alumnos) : null;
+    }
+    if (tarea.origenTipo === 'match_relacion') {
+      const convenio = ConvenioDAO.getById(tarea.origenId!);
+      const empresa = convenio ? EmpresaDAO.getById(convenio.empresaId) : undefined;
+      return convenio && empresa ? tareaDeMatchRelacion(convenio, { id: empresa.id!, nombre: empresa.nombre }, alumnos) : null;
+    }
+    return null;
+  },
+
+  /**
+   * Cambia los alumnos de una tarea de match y rehace su descripcion para que
+   * los nombre a todos (GF-87). Solo si el profesor no la ha cambiado: si es la
+   * que se genero para los alumnos de antes, o la de solo el primero (la que
+   * ponia la GF-84 aunque hubiera mas).
+   */
+  cambiarAlumnosMatch: (tareaId: number, cambio: () => void) => {
+    const tarea = db.prepare('SELECT * FROM tareas WHERE id = ?').get(tareaId) as Tarea | undefined;
+    if (!tarea) return;
+    const antes = TareasDAO.alumnosDeTareaMatch(tareaId);
+    const generadas = [antes, antes.slice(0, 1)]
+      .filter(lista => lista.length > 0)
+      .map(lista => TareasDAO.datosMatch(tarea, lista)?.descripcion);
+    cambio();
+    const despues = TareasDAO.alumnosDeTareaMatch(tareaId);
+    if (despues.length === 0 || !generadas.includes(tarea.descripcion ?? '')) return;
+    const datos = TareasDAO.datosMatch(tarea, despues);
+    if (datos && datos.descripcion !== tarea.descripcion) {
+      db.prepare('UPDATE tareas SET descripcion = ? WHERE id = ?').run(datos.descripcion, tareaId);
+    }
+  },
+
   /**
    * Al hacer match: sin convenio, la tarea de convenio; con convenio, la de
    * relacion. No se duplican: si ya hay una pendiente para esa empresa (o ese
@@ -2204,16 +2248,18 @@ export const TareasDAO = {
       if (!convenio) {
         tipo = 'match_convenio';
         origenId = empresaId;
-        datos = tareaDeMatchConvenio(e, alumno);
+        datos = tareaDeMatchConvenio(e, [alumno]);
       } else {
         tipo = 'match_relacion';
         origenId = convenio.id!;
-        datos = tareaDeMatchRelacion(convenio, e, alumno);
+        datos = tareaDeMatchRelacion(convenio, e, [alumno]);
       }
 
       const existente = TareasDAO.tareaMatchPendiente(tipo, origenId);
       if (existente) {
-        db.prepare('INSERT OR IGNORE INTO tarea_alumnos (tareaId, alumnoId) VALUES (?, ?)').run(existente.id, alumnoId);
+        TareasDAO.cambiarAlumnosMatch(existente.id!, () => {
+          db.prepare('INSERT OR IGNORE INTO tarea_alumnos (tareaId, alumnoId) VALUES (?, ?)').run(existente.id, alumnoId);
+        });
         return;
       }
       if (convenio) {
@@ -2248,14 +2294,11 @@ export const TareasDAO = {
         )
       `).all(empresaId, empresaId) as Array<{ id: number }>;
       for (const { id } of tareas) {
-        const alumnos = db.prepare(`
-          SELECT a.id, a.relacionId FROM tarea_alumnos ta JOIN alumnos a ON a.id = ta.alumnoId WHERE ta.tareaId = ?
-        `).all(id) as Array<{ id: number; relacionId: number | null }>;
-        for (const a of alumnos) {
-          if (a.relacionId || !TareasDAO.hayMatch(a.id, empresaId)) {
-            db.prepare('DELETE FROM tarea_alumnos WHERE tareaId = ? AND alumnoId = ?').run(id, a.id);
-          }
-        }
+        const salen = TareasDAO.alumnosDeTareaMatch(id).filter(a => a.relacionId || !TareasDAO.hayMatch(a.id, empresaId));
+        if (salen.length === 0) continue;
+        TareasDAO.cambiarAlumnosMatch(id, () => {
+          for (const a of salen) db.prepare('DELETE FROM tarea_alumnos WHERE tareaId = ? AND alumnoId = ?').run(id, a.id);
+        });
         const quedan = db.prepare('SELECT COUNT(*) AS n FROM tarea_alumnos WHERE tareaId = ?').get(id) as { n: number };
         if (quedan.n === 0) TareasDAO.borrar(id);
       }

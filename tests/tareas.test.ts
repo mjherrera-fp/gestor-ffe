@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, errorTarea, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
+import { calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, listaNombres, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, errorTarea, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
 
 describe('errorTarea', () => {
   it('exige título', () => {
@@ -168,7 +168,7 @@ describe('tareas de match (GF-84)', () => {
   const alumno = { id: 7, nombre: 'Ana', apellidos: 'López' };
 
   it('sin convenio: tarea de convenio con el alumno y la empresa', () => {
-    expect(tareaDeMatchConvenio(empresa, alumno)).toEqual({
+    expect(tareaDeMatchConvenio(empresa, [alumno])).toEqual({
       titulo: 'Gestionar convenio de la empresa Acme',
       descripcion: 'Gestionar el convenio con la empresa Acme, que ha hecho match con Ana López',
       estado: 'MATCH', completado: false, alumnoIds: [7], empresaIds: [3],
@@ -176,9 +176,31 @@ describe('tareas de match (GF-84)', () => {
   });
 
   it('con convenio: tarea de relación del convenio', () => {
-    const t = tareaDeMatchRelacion({ numConvenio: 'CV-1' }, empresa, alumno);
+    const t = tareaDeMatchRelacion({ numConvenio: 'CV-1' }, empresa, [alumno]);
     expect(t.titulo).toBe('Gestionar relación del convenio CV-1 de la empresa Acme');
     expect(t.descripcion).toBe('Gestionar para la empresa Acme la relación de Ana López, que ha hecho match con ella');
-    expect(tareaDeMatchRelacion({ numConvenio: '' }, empresa, alumno).titulo).toContain('(sin número)');
+    expect(tareaDeMatchRelacion({ numConvenio: '' }, empresa, [alumno]).titulo).toContain('(sin número)');
+  });
+});
+
+describe('tareas de match con varios alumnos (GF-87)', () => {
+  const empresa = { id: 3, nombre: 'Acme' };
+  const ana = { id: 7, nombre: 'Ana', apellidos: 'López' };
+  const luis = { id: 8, nombre: 'Luis', apellidos: 'Gil' };
+  const eva = { id: 9, nombre: 'Eva', apellidos: 'Sanz' };
+
+  it('listaNombres une con comas y una «y» al final', () => {
+    expect(listaNombres([])).toBe('');
+    expect(listaNombres(['Ana'])).toBe('Ana');
+    expect(listaNombres(['Ana', 'Luis'])).toBe('Ana y Luis');
+    expect(listaNombres(['Ana', 'Luis', 'Eva'])).toBe('Ana, Luis y Eva');
+  });
+
+  it('la descripción nombra a todos los alumnos del match', () => {
+    const c = tareaDeMatchConvenio(empresa, [ana, luis, eva]);
+    expect(c.descripcion).toBe('Gestionar el convenio con la empresa Acme, que ha hecho match con Ana López, Luis Gil y Eva Sanz');
+    expect(c.alumnoIds).toEqual([7, 8, 9]);
+    const r = tareaDeMatchRelacion({ numConvenio: 'CV-1' }, empresa, [ana, luis]);
+    expect(r.descripcion).toBe('Gestionar para la empresa Acme la relación de Ana López y Luis Gil, que han hecho match con ella');
   });
 });

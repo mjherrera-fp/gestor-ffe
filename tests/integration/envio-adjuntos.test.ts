@@ -872,10 +872,13 @@ describe('tareas automáticas al hacer match', () => {
       estado: 'PENDIENTE', prioridadDinamica: true,
     });
 
-    // Otro match con la misma empresa: misma tarea, con los dos alumnos.
+    // Otro match con la misma empresa: misma tarea, con los dos alumnos, y la
+    // descripcion los nombra a los dos (GF-87).
     await match(luis, empresaId);
     expect(await deOrigen('match_convenio', empresaId)).toHaveLength(1);
     expect(await alumnosDe(t.id)).toEqual([ana, luis].sort());
+    expect((await deOrigen('match_convenio', empresaId))[0].descripcion)
+      .toBe('Gestionar el convenio con la empresa Empresa Sin Convenio, que ha hecho match con Ana Match y Luis Match');
 
     // Repetir el interes no duplica.
     await interes(ana, empresaId, 'empresa');
@@ -931,6 +934,24 @@ describe('tareas automáticas al hacer match', () => {
     expect(await deOrigen('match_relacion', convenioId)).toEqual([]);
   });
 
+  it('si el profesor ha cambiado la descripción, un nuevo match no la toca (GF-87)', async () => {
+    const { empresaId } = await nuevaEmpresa('Empresa Editada');
+    const sol = await nuevoAlumno('Sol');
+    const tom = await nuevoAlumno('Tom');
+    await match(sol, empresaId);
+    const [t] = await deOrigen('match_convenio', empresaId);
+    const detalle = await (await pedir(`/api/tareas/${t.id}`)).json();
+    await pedir(`/api/tareas/${t.id}`, 'PUT', {
+      titulo: detalle.titulo, descripcion: 'Mi propia descripción', fechaVencimiento: detalle.fechaVencimiento,
+      prioridad: detalle.prioridad, prioridadDinamica: detalle.prioridadDinamica,
+      alumnoIds: detalle.alumnos.map((a: { id: number }) => a.id), empresaIds: detalle.empresas.map((e: { id: number }) => e.id),
+    });
+    await match(tom, empresaId);
+    const [tras] = await deOrigen('match_convenio', empresaId);
+    expect(tras.descripcion).toBe('Mi propia descripción');
+    expect(await alumnosDe(t.id)).toEqual([sol, tom].sort());
+  });
+
   it('al deshacer el match el alumno sale de la tarea, y si no queda nadie se borra', async () => {
     const { empresaId } = await nuevaEmpresa('Empresa Deshacer');
     const leo = await nuevoAlumno('Leo');
@@ -939,8 +960,10 @@ describe('tareas automáticas al hacer match', () => {
     await match(mar, empresaId);
     const [t] = await deOrigen('match_convenio', empresaId);
 
+    expect((await deOrigen('match_convenio', empresaId))[0].descripcion).toContain('con Leo Match y Mar Match');
     await interes(leo, empresaId, 'alumno', 'DELETE');
     expect(await alumnosDe(t.id)).toEqual([mar]);
+    expect((await deOrigen('match_convenio', empresaId))[0].descripcion).toMatch(/con Mar Match$/);
     await interes(mar, empresaId, 'empresa', 'DELETE');
     expect(await deOrigen('match_convenio', empresaId)).toEqual([]);
     expect((await todas()).some(x => x.id === t.id)).toBe(false);
