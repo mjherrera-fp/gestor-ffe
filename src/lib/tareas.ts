@@ -7,12 +7,29 @@
  * descartar: desaparece cuando la tarea se marca como realizada.
  */
 
-import { ConvenioEstadoLabels, RelacionEstadoLabels, type ConvenioEstado, type RelacionEstado } from '../types/index.ts';
+import {
+  ConvenioEstadoLabels, PlanFormativoEstadoLabels, RelacionEstadoLabels, SeguimientoEstadoLabels, ValoracionEstadoLabels,
+  type ConvenioEstado, type PlanFormativoEstado, type RelacionEstado, type SeguimientoEstado, type ValoracionEstado,
+} from '../types/index.ts';
 
 export type EstadoTarea = 'PENDIENTE' | 'REALIZADA';
 
-/** De donde sale una tarea automatica (GF-81). */
-export type OrigenTarea = 'convenio' | 'relacion';
+/**
+ * De donde sale una tarea automatica (GF-81). Las de plan formativo,
+ * seguimiento y valoracion son de cada alumno: su origenId es el del alumno.
+ */
+export type DocumentoAlumno = 'plan_formativo' | 'seguimiento' | 'valoracion';
+export type OrigenTarea = 'convenio' | 'relacion' | DocumentoAlumno;
+
+export const DOCUMENTOS_ALUMNO: DocumentoAlumno[] = ['plan_formativo', 'seguimiento', 'valoracion'];
+
+export const NOMBRE_ORIGEN: Record<OrigenTarea, string> = {
+  convenio: 'Convenio',
+  relacion: 'Relación',
+  plan_formativo: 'Plan formativo',
+  seguimiento: 'Seguimiento',
+  valoracion: 'Valoración',
+};
 
 /** P1 alta (rojo), P2 media (amarillo), P3 baja (verde). GF-79 */
 export type PrioridadTarea = 'P1' | 'P2' | 'P3';
@@ -261,5 +278,53 @@ export function tareaDeRelacion(
     completado: r.estado === 'COMPLETADO',
     alumnoIds: alumnos.map(a => a.id),
     empresaIds: empresa ? [empresa.id] : [],
+  };
+}
+
+/** YYYY-MM-DD `meses` meses despues (el 31 de enero + 1 mes es el 28 de febrero). */
+export function sumarMeses(fecha: string, meses: number): string {
+  const [a, m, d] = fecha.split('-').map(Number);
+  const ultimo = new Date(a, m - 1 + meses + 1, 0).getDate();
+  return localISO(new Date(a, m - 1 + meses, Math.min(d, ultimo)));
+}
+
+/** Seguimiento y valoracion: a un mes o menos del fin de la relacion del alumno. */
+export function enPlazoSeguimiento(fechaFin: string | null | undefined, hoy: string = localISO()): boolean {
+  return !!fechaFin && fechaFin <= sumarMeses(hoy, 1);
+}
+
+/** Lo que hace falta del alumno y su relacion para sus tareas de documentos. */
+export interface AlumnoDocumentos {
+  alumnoId: number;
+  nombre: string;
+  apellidos: string;
+  fechaFin: string | null;
+  estadoPlanFormativo: string;
+  estadoSeguimiento: string;
+  estadoValoracion: string;
+  numRelacion: string;
+  empresaId: number;
+  empresaNombre: string;
+}
+
+/** Tarea automatica del plan formativo, el seguimiento o la valoracion de un alumno. */
+export function tareaDeDocumento(doc: DocumentoAlumno, a: AlumnoDocumentos): DatosTareaAutomatica {
+  const alumno = `${a.nombre} ${a.apellidos}`.trim();
+  const relacion = sinNumero(a.numRelacion);
+  const [nombre, estado, etiqueta, completado] =
+    doc === 'plan_formativo'
+      ? ['el plan formativo', a.estadoPlanFormativo, PlanFormativoEstadoLabels[a.estadoPlanFormativo as PlanFormativoEstado], a.estadoPlanFormativo === 'COMPLETADO']
+      : doc === 'seguimiento'
+        ? ['el seguimiento', a.estadoSeguimiento, SeguimientoEstadoLabels[a.estadoSeguimiento as SeguimientoEstado], a.estadoSeguimiento === 'RECIBIDO']
+        : ['la valoración', a.estadoValoracion, ValoracionEstadoLabels[a.estadoValoracion as ValoracionEstado], a.estadoValoracion === 'RECIBIDO'];
+  const titulo = { plan_formativo: 'plan formativo', seguimiento: 'seguimiento', valoracion: 'valoración' }[doc];
+  const fin = doc !== 'plan_formativo' && a.fechaFin ? `, que termina el ${fechaCorta(a.fechaFin)}` : '';
+  return {
+    titulo: `Gestionar ${titulo} de ${alumno} en estado ${etiqueta ?? estado} de la empresa ${a.empresaNombre}`,
+    descripcion: `Gestionar para la empresa ${a.empresaNombre} ${nombre} de ${alumno} (relación ${relacion}${fin})`,
+    estado,
+    completado,
+    alumnoIds: [a.alumnoId],
+    empresaIds: [a.empresaId],
   };
 }

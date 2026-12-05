@@ -2,8 +2,8 @@ import {db, lockDB, unlockDB} from './db.ts';
 import { safeParse } from './json.ts';
 import { contarDiasCotizacion } from './seguridadSocial.ts';
 import type { Enlace } from './enlaces.ts';
-import { calcularPrioridadDinamica, localISO, normalizarDatosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, tareaDeConvenio, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
-import type { DatosTarea, DatosTareaAutomatica, EstadoTarea, OrigenTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
+import { calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, tareaDeConvenio, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
+import type { AlumnoDocumentos, DatosTarea, DatosTareaAutomatica, DocumentoAlumno, EstadoTarea, OrigenTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
 import {
   Alumno,
   AnulacionFFE,
@@ -1869,6 +1869,7 @@ export const AvisosDAO = {
     // 5. Tareas pendientes: prioridad dinamica al dia (GF-79) y avisos de
     // las que han llegado a su fecha (GF-78)
     TareasDAO.recalcularPrioridades();
+    TareasDAO.generarTareasSeguimiento();
     TareasDAO.generarAvisosVencidas();
 
     return AvisosDAO.getActivos();
@@ -2021,6 +2022,13 @@ export const TareasDAO = {
         WHERE id = ?
       `).run(estado, estado, id);
       if (info.changes === 0) return false;
+      // GF-81: terminada la tarea de una relacion, llegan las del plan
+      // formativo de sus alumnos.
+      const t = TareasDAO.get(id);
+      if (estado === 'REALIZADA' && t?.origenTipo === 'relacion' && t.origenId) {
+        const alumnos = db.prepare('SELECT id FROM alumnos WHERE relacionId = ?').all(t.origenId) as Array<{ id: number }>;
+        for (const a of alumnos) TareasDAO.sincronizarDocumentosAlumno(a.id, { plan_formativo: true });
+      }
       // Realizada: su aviso desaparece. Vuelta a pendiente: si ya ha
       // vencido, el aviso se vuelve a crear en la siguiente generacion, y la
       // prioridad dinamica se pone al dia.
@@ -2131,6 +2139,69 @@ export const TareasDAO = {
     const alumnos = (r.alumnos ?? []).map(a => ({ id: a.id!, nombre: a.nombre, apellidos: a.apellidos }));
     TareasDAO.sincronizarAutomatica('relacion', relacionId,
       tareaDeRelacion(r, r.empresa ? { id: r.empresa.id!, nombre: r.empresa.nombre } : null, alumnos), crearSiNoExiste);
+    // Las de los documentos de cada alumno: el plan formativo cuando la
+    // relacion se completa; seguimiento y valoracion si su fin esta a un mes.
+    for (const a of alumnos) {
+      TareasDAO.sincronizarDocumentosAlumno(a.id, { plan_formativo: true, seguimiento: true, valoracion: true });
+    }
+  },
+
+  /** La relacion esta completada, o su tarea se ha marcado como realizada. */
+  relacionFinalizada: (relacionId: number): boolean => {
+    const r = db.prepare('SELECT estado FROM relaciones WHERE id = ?').get(relacionId) as { estado: string } | undefined;
+    if (!r) return false;
+    if (r.estado === 'COMPLETADO') return true;
+    return !!db.prepare("SELECT 1 FROM tareas WHERE origenTipo = 'relacion' AND origenId = ? AND estado = 'REALIZADA'").get(relacionId);
+  },
+
+  /**
+   * Tareas del plan formativo, el seguimiento y la valoracion de un alumno.
+   * `crear` dice cuales se pueden crear si no existen; aun asi, el plan
+   * formativo solo se crea con la relacion finalizada, y el seguimiento y la
+   * valoracion a un mes o menos del fin. Las que ya existen siguen el estado
+   * del documento. Sin relacion (ha salido de ella, anulacion o borrado), se
+   * quitan las pendientes.
+   */
+  sincronizarDocumentosAlumno: (alumnoId: number, crear: Partial<Record<DocumentoAlumno, boolean>>, hoy: string = localISO()) => {
+    const a = db.prepare(`
+      SELECT a.id AS alumnoId, a.nombre, a.apellidos, a.fechaFin, a.relacionId,
+        a.estadoPlanFormativo, a.estadoSeguimiento, a.estadoValoracion,
+        r.numRelacion, e.id AS empresaId, e.nombre AS empresaNombre
+      FROM alumnos a
+      JOIN relaciones r ON r.id = a.relacionId
+      JOIN convenios c ON c.id = r.convenioId
+      JOIN empresas e ON e.id = c.empresaId
+      WHERE a.id = ?
+    `).get(alumnoId) as (AlumnoDocumentos & { relacionId: number }) | undefined;
+
+    if (!a) {
+      for (const doc of DOCUMENTOS_ALUMNO) TareasDAO.quitarAutomaticas(doc, alumnoId);
+      return;
+    }
+    const puede: Record<DocumentoAlumno, boolean> = {
+      plan_formativo: !!crear.plan_formativo && TareasDAO.relacionFinalizada(a.relacionId),
+      seguimiento: !!crear.seguimiento && enPlazoSeguimiento(a.fechaFin, hoy),
+      valoracion: !!crear.valoracion && enPlazoSeguimiento(a.fechaFin, hoy),
+    };
+    for (const doc of DOCUMENTOS_ALUMNO) {
+      TareasDAO.sincronizarAutomatica(doc, alumnoId, tareaDeDocumento(doc, a), puede[doc], hoy);
+    }
+  },
+
+  /**
+   * Al arrancar: seguimiento y valoracion de los alumnos a los que les queda
+   * un mes o menos. Solo los que aun no han terminado, para no llenar de
+   * tareas los cursos pasados.
+   */
+  generarTareasSeguimiento: (hoy: string = localISO()) => {
+    const alumnos = db.prepare(`
+      SELECT id FROM alumnos
+      WHERE relacionId IS NOT NULL AND fechaFin IS NOT NULL AND fechaFin >= ? AND fechaFin <= ?
+        AND (estadoSeguimiento <> 'RECIBIDO' OR estadoValoracion <> 'RECIBIDO')
+    `).all(hoy, sumarMeses(hoy, 1)) as Array<{ id: number }>;
+    for (const { id } of alumnos) {
+      TareasDAO.sincronizarDocumentosAlumno(id, { seguimiento: true, valoracion: true }, hoy);
+    }
   },
 
   quitarAvisos: (id: number) => {

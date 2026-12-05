@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calcularPrioridadDinamica, diasHasta, sumarDias, tareaDeConvenio, tareaDeRelacion, errorTarea, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
+import { calcularPrioridadDinamica, diasHasta, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, tareaDeRelacion, errorTarea, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
 
 describe('errorTarea', () => {
   it('exige título', () => {
@@ -102,6 +102,40 @@ describe('tareas automáticas (GF-81)', () => {
       titulo: 'Gestionar relación R-2 en estado Pendiente enviar a empresa de la empresa TK',
       descripcion: 'Gestionar para la empresa TK la relación R-2 de Ana López, Luis Gil',
       estado: 'PENDIENTE_ENVIAR_EMPRESA', completado: false, alumnoIds: [1, 2], empresaIds: [4],
+    });
+  });
+});
+
+describe('tareas de documentos del alumno (GF-81)', () => {
+  it('sumarMeses ajusta el fin de mes', () => {
+    expect(sumarMeses('2026-12-05', 1)).toBe('2027-01-05');
+    expect(sumarMeses('2027-01-31', 1)).toBe('2027-02-28');
+  });
+
+  it('seguimiento en plazo a un mes o menos del fin', () => {
+    expect(enPlazoSeguimiento('2027-01-05', '2026-12-05')).toBe(true);
+    expect(enPlazoSeguimiento('2027-01-06', '2026-12-05')).toBe(false);
+    expect(enPlazoSeguimiento('2026-11-01', '2026-12-05')).toBe(true);
+    expect(enPlazoSeguimiento(null, '2026-12-05')).toBe(false);
+  });
+
+  it('textos de plan, seguimiento y valoración', () => {
+    const a = {
+      alumnoId: 7, nombre: 'Ana', apellidos: 'López', fechaFin: '2027-01-20', numRelacion: 'R-1', empresaId: 3, empresaNombre: 'TK',
+      estadoPlanFormativo: 'PENDIENTE_FIRMA_TUTOR', estadoSeguimiento: 'ENVIADO_A_EMPRESA', estadoValoracion: 'RECIBIDO',
+    };
+    expect(tareaDeDocumento('plan_formativo', a)).toEqual({
+      titulo: 'Gestionar plan formativo de Ana López en estado Pendiente firma tutor de la empresa TK',
+      descripcion: 'Gestionar para la empresa TK el plan formativo de Ana López (relación R-1)',
+      estado: 'PENDIENTE_FIRMA_TUTOR', completado: false, alumnoIds: [7], empresaIds: [3],
+    });
+    expect(tareaDeDocumento('seguimiento', a)).toMatchObject({
+      titulo: 'Gestionar seguimiento de Ana López en estado Enviado a empresa de la empresa TK',
+      descripcion: 'Gestionar para la empresa TK el seguimiento de Ana López (relación R-1, que termina el 20/01/2027)',
+      completado: false,
+    });
+    expect(tareaDeDocumento('valoracion', a)).toMatchObject({
+      titulo: 'Gestionar valoración de Ana López en estado Recibido de empresa de la empresa TK', completado: true,
     });
   });
 });
