@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Building2, CalendarClock, CheckCircle2, Clock, Edit2, Mail, MapPin, Phone, RotateCcw, Trash2, User, UserCheck, Users } from 'lucide-react';
 import { fechaCorta, localISO, tareaVencida, type AlumnoTarea, type EmpresaTarea, type TareaDetalle } from '../../../lib/tareas.ts';
-import { PrioridadBadge } from './PrioridadBadge.tsx';
+import { OrigenBadge, PrioridadBadge } from './PrioridadBadge.tsx';
 
 interface Props {
   tarea: TareaDetalle;
@@ -167,6 +167,7 @@ export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar }
               ? `${hoy ? 'Vence hoy' : pasada ? 'Venció el' : 'Vence el'}${hoy ? '' : ` ${fechaCorta(tarea.fechaVencimiento)}`}`
               : 'Sin fecha de vencimiento'}
           </span>
+          <OrigenBadge origen={tarea.origenTipo} />
           {realizada && tarea.fechaRealizada && (
             <span className="flex items-center gap-1 text-text-muted">
               <CheckCircle2 className="h-3.5 w-3.5" /> Realizada el {fechaCorta(tarea.fechaRealizada.slice(0, 10))}

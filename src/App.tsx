@@ -94,6 +94,9 @@ export default function App() {
     if (activeTab !== 'relaciones') setPreloadRelacion(null);
     if (activeTab !== 'historico') setHistoricoAnulacionAlumnoId(null);
     if (activeTab !== 'tareas') setTareaAbrirId(null);
+    // GF-81: guardar un convenio o una relacion puede crear o cerrar su tarea
+    // automatica; el contador del menu se pone al dia al cambiar de seccion.
+    cargarTareasPendientes();
   }, [activeTab]);
 
   // GF-79: numero de tareas pendientes en el menu. Se pone al dia cada vez

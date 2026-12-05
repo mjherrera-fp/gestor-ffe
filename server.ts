@@ -118,6 +118,18 @@ async function buildRawEmail(mailOptions: any): Promise<Buffer> {
   return info.message as Buffer;
 }
 
+/**
+ * GF-81: la tarea automatica de un convenio o relacion acompana al guardado,
+ * pero si falla no debe tumbarlo: el convenio ya esta guardado.
+ */
+function sincronizarTareaAutomatica(accion: () => void): void {
+  try {
+    accion();
+  } catch (e) {
+    console.error('No se pudo actualizar la tarea automática:', e);
+  }
+}
+
 /** Fichero con el puerto del servidor de desarrollo, para main.js. */
 const FICHERO_PUERTO_DEV = '.ffe-dev-port';
 
@@ -917,12 +929,21 @@ async function startServer() {
       });
       return res.status(409).json({ error: `Ya existe${dups.length > 1 ? 'n' : ''} alumno${dups.length > 1 ? 's' : ''} con los mismos datos: ${fields.join('; ')}` });
     }
+    const anterior = AlumnoDAO.getById(id);
     AlumnoDAO.update(id, req.body);
+    // GF-81: si cambia el estado de un documento, su tarea le sigue (o se crea).
+    sincronizarTareaAutomatica(() => TareasDAO.sincronizarDocumentosAlumno(id, {
+      plan_formativo: !!anterior && anterior.estadoPlanFormativo !== req.body.estadoPlanFormativo,
+      seguimiento: !!anterior && anterior.estadoSeguimiento !== req.body.estadoSeguimiento,
+      valoracion: !!anterior && anterior.estadoValoracion !== req.body.estadoValoracion,
+    }));
     res.json({ success: true });
   });
   app.put('/api/alumnos/:id/estado-plan-formativo', (req, res) => {
     const old = AlumnoDAO.getById(Number(req.params.id));
     AlumnoDAO.updateEstadoPlanFormativo(Number(req.params.id), req.body.estadoPlanFormativo);
+    sincronizarTareaAutomatica(() => TareasDAO.sincronizarDocumentosAlumno(Number(req.params.id),
+      { plan_formativo: !!old && old.estadoPlanFormativo !== req.body.estadoPlanFormativo }));
     try {
       if (old) HistoricoDAO.logCambioEstado('plan_formativo', old.estadoPlanFormativo, req.body.estadoPlanFormativo, Number(req.params.id));
     } catch {}
@@ -931,6 +952,8 @@ async function startServer() {
   app.put('/api/alumnos/:id/estado-seguimiento', (req, res) => {
     const old = AlumnoDAO.getById(Number(req.params.id));
     AlumnoDAO.updateEstadoSeguimiento(Number(req.params.id), req.body.estadoSeguimiento);
+    sincronizarTareaAutomatica(() => TareasDAO.sincronizarDocumentosAlumno(Number(req.params.id),
+      { seguimiento: !!old && old.estadoSeguimiento !== req.body.estadoSeguimiento }));
     try {
       if (old) HistoricoDAO.logCambioEstado('seguimiento', old.estadoSeguimiento, req.body.estadoSeguimiento, Number(req.params.id));
     } catch {}
@@ -939,6 +962,8 @@ async function startServer() {
   app.put('/api/alumnos/:id/estado-valoracion', (req, res) => {
     const old = AlumnoDAO.getById(Number(req.params.id));
     AlumnoDAO.updateEstadoValoracion(Number(req.params.id), req.body.estadoValoracion);
+    sincronizarTareaAutomatica(() => TareasDAO.sincronizarDocumentosAlumno(Number(req.params.id),
+      { valoracion: !!old && old.estadoValoracion !== req.body.estadoValoracion }));
     try {
       if (old) HistoricoDAO.logCambioEstado('valoracion', old.estadoValoracion, req.body.estadoValoracion, Number(req.params.id));
     } catch {}
@@ -946,6 +971,7 @@ async function startServer() {
   });
   app.delete('/api/alumnos/:id', (req, res) => {
     AlumnoDAO.delete(Number(req.params.id));
+    sincronizarTareaAutomatica(() => TareasDAO.sincronizarDocumentosAlumno(Number(req.params.id), {}));
     res.json({ success: true });
   });
 
@@ -975,6 +1001,8 @@ async function startServer() {
     }
     const result = AnulacionFFEDAO.anular(alumnoId, fechaAnulacion, motivo);
     if (!result.ok) return res.status(400).json({ error: result.error });
+    // Sin relacion, sus tareas de documentos pendientes se van.
+    sincronizarTareaAutomatica(() => TareasDAO.sincronizarDocumentosAlumno(alumnoId, {}));
     try { HistoricoDAO.logOperacionRelacion('ANULAR_FFE', result.relacionId, result.referencia || `Alumno ${alumnoId}`); } catch {}
     res.json({ success: true, horasRealizadas: result.horasRealizadas, totalHorasNuevo: result.totalHorasNuevo });
   });
@@ -1476,6 +1504,7 @@ async function startServer() {
     if (!convenio.empresaId) return res.status(400).json({ error: 'La empresa supervisora es obligatoria.' });
     const id = ConvenioDAO.create(convenio);
     try { HistoricoDAO.logOperacionConvenio('CREATE', id as number, convenio.numConvenio); } catch {}
+    sincronizarTareaAutomatica(() => TareasDAO.sincronizarConvenio(Number(id), true));
     res.json({ id });
   });
 
@@ -1484,6 +1513,8 @@ async function startServer() {
     if (!convenio.empresaId) return res.status(400).json({ error: 'La empresa supervisora es obligatoria.' });
     const old = ConvenioDAO.getById(Number(req.params.id));
     ConvenioDAO.update(Number(req.params.id), convenio);
+    // Al cambiar de estado se crea la tarea si no la tenia (o se borro).
+    sincronizarTareaAutomatica(() => TareasDAO.sincronizarConvenio(Number(req.params.id), !!old && old.estado !== convenio.estado));
     try {
       HistoricoDAO.logOperacionConvenio('UPDATE', Number(req.params.id), convenio.numConvenio);
       if (old && old.estado !== convenio.estado) {
@@ -1495,6 +1526,7 @@ async function startServer() {
   app.delete('/api/convenios/:id', (req, res) => {
     const old = ConvenioDAO.getById(Number(req.params.id));
     ConvenioDAO.delete(Number(req.params.id));
+    sincronizarTareaAutomatica(() => TareasDAO.quitarAutomaticas('convenio', Number(req.params.id)));
     try { HistoricoDAO.logOperacionConvenio('DELETE', Number(req.params.id), old?.numConvenio); } catch {}
     res.json({ success: true });
   });
@@ -2037,6 +2069,7 @@ async function startServer() {
       }
       const id = RelacionAlumnoDAO.create(req.body);
       try { HistoricoDAO.logOperacionRelacion('CREATE', id as number, req.body.numRelacion); } catch {}
+      sincronizarTareaAutomatica(() => TareasDAO.sincronizarRelacion(Number(id), true));
       res.json({ id });
     } catch (error) {
       console.error(error);
@@ -2047,6 +2080,12 @@ async function startServer() {
     try {
       const old = RelacionAlumnoDAO.getById(Number(req.params.id));
       RelacionAlumnoDAO.update(Number(req.params.id), req.body);
+      sincronizarTareaAutomatica(() => TareasDAO.sincronizarRelacion(Number(req.params.id), !!old && old.estado !== req.body.estado));
+      // Los alumnos que han salido de la relacion pierden sus tareas de documentos.
+      const siguen = new Set((req.body.alumnos ?? []).map((a: { id: number }) => a.id));
+      for (const a of old?.alumnos ?? []) {
+        if (!siguen.has(a.id)) sincronizarTareaAutomatica(() => TareasDAO.sincronizarDocumentosAlumno(a.id!, {}));
+      }
       try {
         HistoricoDAO.logOperacionRelacion('UPDATE', Number(req.params.id), req.body.numRelacion);
         if (old && old.estado !== req.body.estado) {
@@ -2063,6 +2102,10 @@ async function startServer() {
     try {
       const old = RelacionAlumnoDAO.getById(Number(req.params.id));
       RelacionAlumnoDAO.delete(Number(req.params.id));
+      sincronizarTareaAutomatica(() => TareasDAO.quitarAutomaticas('relacion', Number(req.params.id)));
+      for (const a of old?.alumnos ?? []) {
+        sincronizarTareaAutomatica(() => TareasDAO.sincronizarDocumentosAlumno(a.id!, {}));
+      }
       try { HistoricoDAO.logOperacionRelacion('DELETE', Number(req.params.id), old?.numRelacion); } catch {}
       res.json({ success: true });
     } catch (error) {

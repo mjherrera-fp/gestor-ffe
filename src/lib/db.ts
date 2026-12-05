@@ -234,6 +234,13 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
     ensureColumn(db, 'tareas', 'prioridad', "prioridad TEXT NOT NULL DEFAULT 'P2'");
     ensureColumn(db, 'tareas', 'prioridadDinamica', 'prioridadDinamica INTEGER NOT NULL DEFAULT 0');
   },
+  // v7 -> v8: tareas automaticas de convenios y relaciones (GF-81).
+  (db) => {
+    ensureColumn(db, 'tareas', 'origenTipo', 'origenTipo TEXT');
+    ensureColumn(db, 'tareas', 'origenId', 'origenId INTEGER');
+    ensureColumn(db, 'tareas', 'origenEstado', 'origenEstado TEXT');
+    db.exec('CREATE INDEX IF NOT EXISTS idx_tareas_origen ON tareas (origenTipo, origenId)');
+  },
 ];
 
 const CURRENT_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
@@ -633,7 +640,10 @@ function setupTables() {
       fechaRealizada TEXT,
       created_at TEXT NOT NULL DEFAULT (datetime('now')),
       prioridad TEXT NOT NULL DEFAULT 'P2',
-      prioridadDinamica INTEGER NOT NULL DEFAULT 0
+      prioridadDinamica INTEGER NOT NULL DEFAULT 0,
+      origenTipo TEXT,
+      origenId INTEGER,
+      origenEstado TEXT
     );
     CREATE TABLE IF NOT EXISTS tarea_alumnos (
       tareaId INTEGER NOT NULL,

@@ -7,7 +7,29 @@
  * descartar: desaparece cuando la tarea se marca como realizada.
  */
 
+import {
+  ConvenioEstadoLabels, PlanFormativoEstadoLabels, RelacionEstadoLabels, SeguimientoEstadoLabels, ValoracionEstadoLabels,
+  type ConvenioEstado, type PlanFormativoEstado, type RelacionEstado, type SeguimientoEstado, type ValoracionEstado,
+} from '../types/index.ts';
+
 export type EstadoTarea = 'PENDIENTE' | 'REALIZADA';
+
+/**
+ * De donde sale una tarea automatica (GF-81). Las de plan formativo,
+ * seguimiento y valoracion son de cada alumno: su origenId es el del alumno.
+ */
+export type DocumentoAlumno = 'plan_formativo' | 'seguimiento' | 'valoracion';
+export type OrigenTarea = 'convenio' | 'relacion' | DocumentoAlumno;
+
+export const DOCUMENTOS_ALUMNO: DocumentoAlumno[] = ['plan_formativo', 'seguimiento', 'valoracion'];
+
+export const NOMBRE_ORIGEN: Record<OrigenTarea, string> = {
+  convenio: 'Convenio',
+  relacion: 'Relación',
+  plan_formativo: 'Plan formativo',
+  seguimiento: 'Seguimiento',
+  valoracion: 'Valoración',
+};
 
 /** P1 alta (rojo), P2 media (amarillo), P3 baja (verde). GF-79 */
 export type PrioridadTarea = 'P1' | 'P2' | 'P3';
@@ -34,6 +56,10 @@ export interface Tarea {
   prioridadDinamica: boolean;
   fechaRealizada?: string | null;
   created_at?: string;
+  /** Tareas automaticas: el convenio o la relacion que la crea y su estado. */
+  origenTipo?: OrigenTarea | null;
+  origenId?: number | null;
+  origenEstado?: string | null;
 }
 
 /** Lo que llega del formulario al crear o editar. */
@@ -197,5 +223,108 @@ export function textoAvisoTarea(t: Pick<Tarea, 'titulo' | 'descripcion' | 'fecha
     descripcion: resumen
       ? `${vence}. ${resumen.length > 160 ? `${resumen.slice(0, 157)}...` : resumen}`
       : `${vence}.`,
+  };
+}
+
+/** YYYY-MM-DD dentro de `dias` dias. */
+export function sumarDias(fecha: string, dias: number): string {
+  const [a, m, d] = fecha.split('-').map(Number);
+  return localISO(new Date(a, m - 1, d + dias));
+}
+
+/** Plazo de una tarea automatica, contado desde que cambia el estado. */
+export const PLAZO_TAREA_AUTOMATICA_DIAS = 7;
+
+/** Lo que la tarea automatica copia de su convenio o relacion. */
+export interface DatosTareaAutomatica {
+  titulo: string;
+  descripcion: string;
+  estado: string;
+  completado: boolean;
+  alumnoIds: number[];
+  empresaIds: number[];
+}
+
+const sinNumero = (n: string | null | undefined) => (n ?? '').trim() || '(sin número)';
+
+/** Tarea automatica de un convenio (GF-81). */
+export function tareaDeConvenio(c: { numConvenio: string; estado: string; empresaId: number }, empresa: string): DatosTareaAutomatica {
+  const num = sinNumero(c.numConvenio);
+  const estado = ConvenioEstadoLabels[c.estado as ConvenioEstado] ?? c.estado;
+  return {
+    titulo: `Gestionar convenio ${num} en estado ${estado} de la empresa ${empresa}`,
+    descripcion: `Gestionar para la empresa ${empresa} el convenio ${num}`,
+    estado: c.estado,
+    completado: c.estado === 'COMPLETADO',
+    alumnoIds: [],
+    empresaIds: [c.empresaId],
+  };
+}
+
+/** Tarea automatica de una relacion (GF-81), con sus alumnos. */
+export function tareaDeRelacion(
+  r: { numRelacion: string; estado: string },
+  empresa: { id: number; nombre: string } | null,
+  alumnos: Array<{ id: number; nombre: string; apellidos: string }>,
+): DatosTareaAutomatica {
+  const num = sinNumero(r.numRelacion);
+  const estado = RelacionEstadoLabels[r.estado as RelacionEstado] ?? r.estado;
+  const nombres = alumnos.map(a => `${a.nombre} ${a.apellidos}`.trim()).join(', ');
+  const nombreEmpresa = empresa?.nombre ?? '';
+  return {
+    titulo: `Gestionar relación ${num} en estado ${estado} de la empresa ${nombreEmpresa}`,
+    descripcion: `Gestionar para la empresa ${nombreEmpresa} la relación ${num}${nombres ? ` de ${nombres}` : ''}`,
+    estado: r.estado,
+    completado: r.estado === 'COMPLETADO',
+    alumnoIds: alumnos.map(a => a.id),
+    empresaIds: empresa ? [empresa.id] : [],
+  };
+}
+
+/** YYYY-MM-DD `meses` meses despues (el 31 de enero + 1 mes es el 28 de febrero). */
+export function sumarMeses(fecha: string, meses: number): string {
+  const [a, m, d] = fecha.split('-').map(Number);
+  const ultimo = new Date(a, m - 1 + meses + 1, 0).getDate();
+  return localISO(new Date(a, m - 1 + meses, Math.min(d, ultimo)));
+}
+
+/** Seguimiento y valoracion: a un mes o menos del fin de la relacion del alumno. */
+export function enPlazoSeguimiento(fechaFin: string | null | undefined, hoy: string = localISO()): boolean {
+  return !!fechaFin && fechaFin <= sumarMeses(hoy, 1);
+}
+
+/** Lo que hace falta del alumno y su relacion para sus tareas de documentos. */
+export interface AlumnoDocumentos {
+  alumnoId: number;
+  nombre: string;
+  apellidos: string;
+  fechaFin: string | null;
+  estadoPlanFormativo: string;
+  estadoSeguimiento: string;
+  estadoValoracion: string;
+  numRelacion: string;
+  empresaId: number;
+  empresaNombre: string;
+}
+
+/** Tarea automatica del plan formativo, el seguimiento o la valoracion de un alumno. */
+export function tareaDeDocumento(doc: DocumentoAlumno, a: AlumnoDocumentos): DatosTareaAutomatica {
+  const alumno = `${a.nombre} ${a.apellidos}`.trim();
+  const relacion = sinNumero(a.numRelacion);
+  const [nombre, estado, etiqueta, completado] =
+    doc === 'plan_formativo'
+      ? ['el plan formativo', a.estadoPlanFormativo, PlanFormativoEstadoLabels[a.estadoPlanFormativo as PlanFormativoEstado], a.estadoPlanFormativo === 'COMPLETADO']
+      : doc === 'seguimiento'
+        ? ['el seguimiento', a.estadoSeguimiento, SeguimientoEstadoLabels[a.estadoSeguimiento as SeguimientoEstado], a.estadoSeguimiento === 'RECIBIDO']
+        : ['la valoración', a.estadoValoracion, ValoracionEstadoLabels[a.estadoValoracion as ValoracionEstado], a.estadoValoracion === 'RECIBIDO'];
+  const titulo = { plan_formativo: 'plan formativo', seguimiento: 'seguimiento', valoracion: 'valoración' }[doc];
+  const fin = doc !== 'plan_formativo' && a.fechaFin ? `, que termina el ${fechaCorta(a.fechaFin)}` : '';
+  return {
+    titulo: `Gestionar ${titulo} de ${alumno} en estado ${etiqueta ?? estado} de la empresa ${a.empresaNombre}`,
+    descripcion: `Gestionar para la empresa ${a.empresaNombre} ${nombre} de ${alumno} (relación ${relacion}${fin})`,
+    estado,
+    completado,
+    alumnoIds: [a.alumnoId],
+    empresaIds: [a.empresaId],
   };
 }
