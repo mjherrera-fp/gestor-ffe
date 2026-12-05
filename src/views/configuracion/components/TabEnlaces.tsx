@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowDown, ArrowUp, Check, Edit2, ExternalLink, Link2, Loader2, Plus, Trash2, X } from 'lucide-react';
 import { Title } from '../../../components/Title.tsx';
+import { ConfirmarEliminarModal } from '../../../components/ConfirmarEliminarModal.tsx';
 import { errorEnlace, type Enlace } from '../../../lib/enlaces.ts';
 import { avisarEnlacesCambiados, useEnlaces } from '../../../hooks/useEnlaces.ts';
 
@@ -17,6 +18,7 @@ export function TabEnlaces() {
   const [editando, setEditando] = useState<number | null>(null);
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
+  const [aEliminar, setAEliminar] = useState<Enlace | null>(null);
 
   const limpiar = () => { setNombre(''); setUrl(''); setEditando(null); setError(''); };
 
@@ -49,8 +51,9 @@ export function TabEnlaces() {
 
   const editar = (e: Enlace) => { setEditando(e.id!); setNombre(e.nombre); setUrl(e.url); setError(''); };
 
+  // GF-86: se confirma con el mismo modal que el resto de la aplicacion.
   const borrar = async (e: Enlace) => {
-    if (!window.confirm(`¿Eliminar el enlace «${e.nombre}»?`)) return;
+    setAEliminar(null);
     await fetch(`/api/enlaces/${e.id}`, { method: 'DELETE' });
     if (editando === e.id) limpiar();
     await tras();
@@ -151,7 +154,7 @@ export function TabEnlaces() {
                     </button>
                   </Title>
                   <Title text="Eliminar">
-                    <button type="button" onClick={() => borrar(e)} className="p-1.5 text-text-muted hover:text-danger rounded-lg transition-colors">
+                    <button type="button" onClick={() => setAEliminar(e)} className="p-1.5 text-text-muted hover:text-danger rounded-lg transition-colors">
                       <Trash2 className="h-4 w-4" />
                     </button>
                   </Title>
@@ -161,6 +164,13 @@ export function TabEnlaces() {
           )}
         </div>
       </div>
+
+      <ConfirmarEliminarModal
+        open={aEliminar !== null}
+        mensaje={<>Esta acción eliminará el enlace «{aEliminar?.nombre}» de forma permanente y no se puede deshacer.</>}
+        onCancelar={() => setAEliminar(null)}
+        onConfirmar={() => { if (aEliminar) borrar(aEliminar); }}
+      />
     </div>
   );
 }

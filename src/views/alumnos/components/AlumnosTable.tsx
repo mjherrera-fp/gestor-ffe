@@ -132,11 +132,6 @@ export function AlumnosTable({ alumnos, onEdit, onDelete, onAcademicDetail, onEm
     } finally { setSavingFFEMotivo(false); }
   };
 
-  const handleDeleteCV = async (alumno: Alumno) => {
-    if (!window.confirm('¿Eliminar el CV de este alumno?')) return;
-    await onFileDelete(alumno.id!);
-  };
-
   const modalAlumno = ffeModalAlumnoId ? alumnos.find(a => a.id === ffeModalAlumnoId) : null;
   return (<>
     <div className="bg-surface-card rounded-4xl border border-border-base shadow-sm overflow-hidden relative">

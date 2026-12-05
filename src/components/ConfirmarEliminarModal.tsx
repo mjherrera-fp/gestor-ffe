@@ -1,5 +1,6 @@
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { useEscape, usePreventBodyScroll } from './ui/Modal.tsx';
 import { Trash2, X } from 'lucide-react';
 
 interface Props {
@@ -15,12 +16,20 @@ interface Props {
  * relaciones (GF-86), en lugar del window.confirm del navegador.
  */
 export function ConfirmarEliminarModal({ open, titulo = '¿Estás seguro?', mensaje, onCancelar, onConfirmar }: Props) {
+  // Comparte la pila de modales: Escape cierra solo este aunque se abra encima
+  // de otro (el visor del CV, por ejemplo).
+  useEscape(open, onCancelar);
+  usePreventBodyScroll(open);
+
+  // El foco empieza en Cancelar (Intro no borra por descuido). Se pone a mano
+  // y no con autoFocus: si el modal se abre sobre el visor de un PDF, el iframe
+  // se queda el foco y Escape no llegaria a la pagina.
+  const cancelar = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     if (!open) return;
-    const alPulsar = (e: KeyboardEvent) => { if (e.key === 'Escape') onCancelar(); };
-    window.addEventListener('keydown', alPulsar);
-    return () => window.removeEventListener('keydown', alPulsar);
-  }, [open, onCancelar]);
+    const id = requestAnimationFrame(() => cancelar.current?.focus());
+    return () => cancelAnimationFrame(id);
+  }, [open]);
 
   if (!open) return null;
   // En un portal: dentro de un panel sticky o con scroll, el fondo no taparia
@@ -49,8 +58,8 @@ export function ConfirmarEliminarModal({ open, titulo = '¿Estás seguro?', mens
           <p className="text-sm text-text-muted font-medium mb-8 break-words">{mensaje}</p>
           <div className="flex gap-3">
             <button
+              ref={cancelar}
               onClick={onCancelar}
-              autoFocus
               className="flex-1 py-3 text-sm font-bold text-text-muted hover:bg-surface-hover rounded-xl border border-border-base transition-all"
             >
               Cancelar
