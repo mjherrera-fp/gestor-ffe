@@ -39,13 +39,13 @@ export function SelectorMultiple({ titulo, opciones, seleccion, onChange, vacio 
 
   return (
     <div>
-      <label className="text-[9px] font-bold text-text-muted uppercase mb-1 block">
+      <label className="text-[11px] font-bold text-text-muted uppercase mb-1 block">
         {titulo} {seleccion.length > 0 && <span className="text-primary">({seleccion.length})</span>}
       </label>
       {seleccionadas.length > 0 && (
         <div className="flex flex-wrap gap-1 mb-2">
           {seleccionadas.map(o => (
-            <span key={o.id} className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full bg-primary-light text-primary text-[10px] font-semibold">
+            <span key={o.id} className="inline-flex items-center gap-1 pl-2 pr-1 py-0.5 rounded-full bg-primary-light text-primary text-xs font-semibold">
               {o.etiqueta}
               <button type="button" onClick={() => alternar(o.id)} className="p-0.5 rounded-full hover:bg-primary/15" aria-label={`Quitar ${o.etiqueta}`}>
                 <X className="h-3 w-3" />
@@ -61,13 +61,13 @@ export function SelectorMultiple({ titulo, opciones, seleccion, onChange, vacio 
             value={busqueda}
             onChange={e => setBusqueda(e.target.value)}
             placeholder="Buscar..."
-            className="w-full bg-transparent text-xs outline-none py-1"
+            className="w-full bg-transparent text-sm outline-none py-1"
           />
           <LimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
         </div>
         <ul className="max-h-40 overflow-y-auto">
           {filtradas.length === 0 ? (
-            <li className="px-3 py-3 text-[11px] text-text-muted italic">{opciones.length === 0 ? vacio : 'Sin resultados'}</li>
+            <li className="px-3 py-3 text-xs text-text-muted italic">{opciones.length === 0 ? vacio : 'Sin resultados'}</li>
           ) : filtradas.map(o => {
             const activa = elegidos.has(o.id);
             return (
@@ -75,13 +75,13 @@ export function SelectorMultiple({ titulo, opciones, seleccion, onChange, vacio 
                 <button
                   type="button"
                   onClick={() => alternar(o.id)}
-                  className={`w-full flex items-center gap-2 px-3 py-1.5 text-left text-xs transition-colors ${activa ? 'bg-primary-light/40' : 'hover:bg-surface-hover'}`}
+                  className={`w-full flex items-center gap-2 px-3 py-1.5 text-left text-sm transition-colors ${activa ? 'bg-primary-light/40' : 'hover:bg-surface-hover'}`}
                 >
                   <span className={`h-4 w-4 shrink-0 rounded border flex items-center justify-center ${activa ? 'bg-primary border-primary text-white' : 'border-text-muted/50'}`}>
                     {activa && <Check className="h-3 w-3" />}
                   </span>
                   <span className="min-w-0 flex-1 truncate text-text-main">{o.etiqueta}</span>
-                  {o.detalle && <span className="text-[10px] text-text-muted truncate max-w-[40%]">{o.detalle}</span>}
+                  {o.detalle && <span className="text-xs text-text-muted truncate max-w-[40%]">{o.detalle}</span>}
                 </button>
               </li>
             );

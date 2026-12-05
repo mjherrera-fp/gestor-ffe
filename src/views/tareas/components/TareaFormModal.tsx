@@ -5,8 +5,8 @@ import { calcularPrioridadDinamica, errorTarea, PRIORIDAD_POR_DEFECTO, PRIORIDAD
 import { COLOR_PRIORIDAD, PrioridadBadge } from './PrioridadBadge.tsx';
 import { SelectorMultiple, type OpcionSelector } from './SelectorMultiple.tsx';
 
-const inputCls = 'w-full bg-surface-card border border-border-base rounded-lg px-3 py-2 text-xs text-text-main outline-none focus:border-primary';
-const labelCls = 'text-[9px] font-bold text-text-muted uppercase mb-1 block';
+const inputCls = 'w-full bg-surface-card border border-border-base rounded-lg px-3 py-2 text-sm text-text-main outline-none focus:border-primary';
+const labelCls = 'text-[11px] font-bold text-text-muted uppercase mb-1 block';
 
 interface Props {
   open: boolean;
@@ -66,9 +66,9 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, onClose, onGu
   return (
     <Modal open={open} onClose={onClose} maxWidth="2xl" backdropClass="bg-overlay backdrop-blur-sm">
       <div className="flex items-center justify-between px-6 py-4 border-b border-border-base shrink-0">
-        <h3 className="text-sm font-bold text-text-main">{inicial ? 'Editar tarea' : 'Nueva tarea'}</h3>
+        <h3 className="text-lg font-bold text-text-main">{inicial ? 'Editar tarea' : 'Nueva tarea'}</h3>
         <button onClick={onClose} className="p-1 rounded-lg text-text-muted hover:text-text-main hover:bg-surface-hover transition-colors" aria-label="Cerrar">
-          <X className="h-4 w-4" />
+          <X className="h-5 w-5" />
         </button>
       </div>
 
@@ -94,7 +94,7 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, onClose, onGu
                   type="button"
                   aria-pressed={activa}
                   onClick={() => { setDinamica(false); setPrioridad(p); }}
-                  className={`px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-colors ${activa ? `${COLOR_PRIORIDAD[p]} border-current` : 'border-border-base text-text-muted hover:bg-surface-hover'}`}
+                  className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${activa ? `${COLOR_PRIORIDAD[p]} border-current` : 'border-border-base text-text-muted hover:bg-surface-hover'}`}
                 >
                   {PRIORIDADES[p].etiqueta}
                 </button>
@@ -104,13 +104,13 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, onClose, onGu
               type="button"
               aria-pressed={dinamica}
               onClick={() => setDinamica(true)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[11px] font-bold border transition-colors ${dinamica ? 'bg-primary-light text-primary border-current' : 'border-border-base text-text-muted hover:bg-surface-hover'}`}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold border transition-colors ${dinamica ? 'bg-primary-light text-primary border-current' : 'border-border-base text-text-muted hover:bg-surface-hover'}`}
             >
-              <RefreshCw className="h-3 w-3" /> Dinámica
+              <RefreshCw className="h-3.5 w-3.5" /> Dinámica
             </button>
           </div>
           {dinamica && (
-            <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] text-text-muted">
+            <p className="mt-1.5 flex flex-wrap items-center gap-1.5 text-xs text-text-muted">
               Según los días que faltan para el vencimiento: 3 o menos, P1; de 4 a 7, P2; más de 7, P3. Se recalcula cada vez que se abre la aplicación.
               {fecha
                 ? <>{' '}Ahora: <PrioridadBadge prioridad={calcularPrioridadDinamica(fecha)} dinamica /></>
@@ -139,17 +139,17 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, onClose, onGu
             vacio="No hay empresas"
           />
         </div>
-        <p className="text-[10px] text-text-muted">
+        <p className="text-xs text-text-muted">
           La tarea puede no estar asociada a nada. Al llegar la fecha de vencimiento se crea un aviso, que se puede posponer y desaparece al marcar la tarea como realizada.
         </p>
 
-        {error && <p className="text-xs font-medium text-danger">{error}</p>}
+        {error && <p className="text-sm font-medium text-danger">{error}</p>}
 
         <div className="flex items-center gap-2 pt-2">
-          <button type="button" onClick={onClose} className="flex-1 text-[10px] font-bold uppercase text-text-muted bg-surface-hover hover:bg-surface-strong rounded-lg py-2 transition-colors">
+          <button type="button" onClick={onClose} className="flex-1 text-xs font-bold uppercase text-text-muted bg-surface-hover hover:bg-surface-strong rounded-lg py-2.5 transition-colors">
             Cancelar
           </button>
-          <button type="submit" disabled={guardando} className="flex-1 text-[10px] font-bold uppercase text-white bg-primary hover:bg-primary/90 rounded-lg py-2 transition-colors disabled:opacity-50">
+          <button type="submit" disabled={guardando} className="flex-1 text-xs font-bold uppercase text-white bg-primary hover:bg-primary/90 rounded-lg py-2.5 transition-colors disabled:opacity-50">
             {guardando ? 'Guardando...' : inicial ? 'Guardar cambios' : 'Crear tarea'}
           </button>
         </div>
