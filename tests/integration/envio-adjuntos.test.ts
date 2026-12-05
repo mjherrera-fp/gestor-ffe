@@ -749,3 +749,66 @@ describe('tareas automáticas de los documentos de cada alumno', () => {
     expect((await todas()).find(t => t.id === docs.seguimiento.id)).toMatchObject({ estado: 'REALIZADA', origenTipo: null });
   });
 });
+
+/** GF-82: subtareas. */
+describe('subtareas', () => {
+  type S = { id: number; titulo: string; descripcion: string; hecha: boolean };
+  let tareaId: number;
+  const subtareas = async (): Promise<S[]> => (await (await pedir(`/api/tareas/${tareaId}`)).json()).subtareas;
+  const titulos = async () => (await subtareas()).map(s => `${s.titulo}${s.hecha ? ' ✓' : ''}`);
+  const crear = async (titulo: string, descripcion = '') =>
+    (await (await pedir(`/api/tareas/${tareaId}/subtareas`, 'POST', { titulo, descripcion })).json()).id as number;
+
+  beforeAll(async () => {
+    tareaId = (await (await pedir('/api/tareas', 'POST', { titulo: 'Con subtareas' })).json()).id;
+  });
+
+  it('se crean en orden y se valida el título', async () => {
+    expect((await pedir(`/api/tareas/${tareaId}/subtareas`, 'POST', { titulo: ' ' })).status).toBe(400);
+    expect((await pedir('/api/tareas/999999/subtareas', 'POST', { titulo: 'x' })).status).toBe(404);
+    await crear('A', 'Primera');
+    await crear('B');
+    await crear('C');
+    expect(await titulos()).toEqual(['A', 'B', 'C']);
+    expect((await subtareas())[0].descripcion).toBe('Primera');
+  });
+
+  it('la hecha pasa al final y tachada; la reabierta, al final de las pendientes', async () => {
+    const [a] = await subtareas();
+    await pedir(`/api/subtareas/${a.id}/hecha`, 'PUT', { hecha: true });
+    expect(await titulos()).toEqual(['B', 'C', 'A ✓']);
+    const b = (await subtareas())[0];
+    await pedir(`/api/subtareas/${b.id}/hecha`, 'PUT', { hecha: true });
+    expect(await titulos()).toEqual(['C', 'A ✓', 'B ✓']);
+    await pedir(`/api/subtareas/${a.id}/hecha`, 'PUT', { hecha: false });
+    expect(await titulos()).toEqual(['C', 'A', 'B ✓']);
+    expect((await pedir(`/api/subtareas/${a.id}/hecha`, 'PUT', { hecha: 'si' })).status).toBe(400);
+  });
+
+  it('se reordenan, se editan y se borran; el listado muestra el progreso', async () => {
+    await crear('D');
+    const [c, a, d, b] = await subtareas();
+    expect([c, a, d, b].map(x => x.titulo)).toEqual(['C', 'A', 'D', 'B']);
+    await pedir(`/api/tareas/${tareaId}/subtareas/orden`, 'PUT', { ids: [d.id, c.id, a.id, b.id] });
+    expect(await titulos()).toEqual(['D', 'C', 'A', 'B ✓']);
+
+    await pedir(`/api/subtareas/${c.id}`, 'PUT', { titulo: 'C bis', descripcion: 'Nota' });
+    expect((await subtareas())[1]).toMatchObject({ titulo: 'C bis', descripcion: 'Nota' });
+    await pedir(`/api/subtareas/${d.id}`, 'DELETE');
+    expect(await titulos()).toEqual(['C bis', 'A', 'B ✓']);
+
+    const fila = (await (await pedir('/api/tareas?estado=PENDIENTE')).json()).find((t: { id: number }) => t.id === tareaId);
+    expect(fila).toMatchObject({ subtareasTotal: 3, subtareasHechas: 1 });
+  });
+
+  it('con la tarea realizada no se tocan; al borrar la tarea se van', async () => {
+    const [primera] = await subtareas();
+    await pedir(`/api/tareas/${tareaId}/estado`, 'PUT', { estado: 'REALIZADA' });
+    expect((await pedir(`/api/tareas/${tareaId}/subtareas`, 'POST', { titulo: 'x' })).status).toBe(409);
+    expect((await pedir(`/api/subtareas/${primera.id}/hecha`, 'PUT', { hecha: true })).status).toBe(409);
+    expect((await pedir(`/api/subtareas/${primera.id}`, 'DELETE')).status).toBe(409);
+
+    await pedir(`/api/tareas/${tareaId}`, 'DELETE');
+    expect((await pedir(`/api/subtareas/${primera.id}`, 'PUT', { titulo: 'x' })).status).toBe(404);
+  });
+});

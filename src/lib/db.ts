@@ -241,6 +241,22 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
     ensureColumn(db, 'tareas', 'origenEstado', 'origenEstado TEXT');
     db.exec('CREATE INDEX IF NOT EXISTS idx_tareas_origen ON tareas (origenTipo, origenId)');
   },
+  // v8 -> v9: subtareas (GF-82). Mismo DDL idempotente que en setupTables.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS tarea_subtareas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        tareaId INTEGER NOT NULL,
+        titulo TEXT NOT NULL,
+        descripcion TEXT NOT NULL DEFAULT '',
+        hecha INTEGER NOT NULL DEFAULT 0,
+        orden INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE
+      );
+      CREATE INDEX IF NOT EXISTS idx_subtareas_tarea ON tarea_subtareas (tareaId);
+    `);
+  },
 ];
 
 const CURRENT_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
@@ -659,6 +675,18 @@ function setupTables() {
       FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE,
       FOREIGN KEY(empresaId) REFERENCES empresas(id) ON DELETE CASCADE
     );
+    -- Subtareas de las tareas (GF-82).
+    CREATE TABLE IF NOT EXISTS tarea_subtareas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      tareaId INTEGER NOT NULL,
+      titulo TEXT NOT NULL,
+      descripcion TEXT NOT NULL DEFAULT '',
+      hecha INTEGER NOT NULL DEFAULT 0,
+      orden INTEGER NOT NULL DEFAULT 0,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_subtareas_tarea ON tarea_subtareas (tareaId);
 
     -- Enlaces del profesor que se listan en la cabecera (GF-75).
     CREATE TABLE IF NOT EXISTS enlaces (

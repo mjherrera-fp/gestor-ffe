@@ -2,12 +2,15 @@ import { useEffect, useState } from 'react';
 import { Building2, CalendarClock, CheckCircle2, Clock, Edit2, Mail, MapPin, Phone, RotateCcw, Trash2, User, UserCheck, Users } from 'lucide-react';
 import { fechaCorta, localISO, tareaVencida, type AlumnoTarea, type EmpresaTarea, type TareaDetalle } from '../../../lib/tareas.ts';
 import { OrigenBadge, PrioridadBadge } from './PrioridadBadge.tsx';
+import { SubtareasLista } from './SubtareasLista.tsx';
 
 interface Props {
   tarea: TareaDetalle;
   onEditar: () => void;
   onCambiarEstado: () => void;
   onBorrar: () => void;
+  /** Tras crear, marcar, ordenar o borrar una subtarea. */
+  onSubtareasCambiadas: () => void;
 }
 
 function Dato({ icono: Icono, children }: { icono: typeof Mail; children: React.ReactNode }) {
@@ -135,7 +138,7 @@ function TarjetaEmpresa({ empresa }: { empresa: EmpresaTarea }) {
 type PestanaDetalle = 'alumnos' | 'empresas';
 
 /** Detalle de una tarea: sus datos y la informacion de lo que tiene asociado. */
-export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar }: Props) {
+export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar, onSubtareasCambiadas }: Props) {
   const realizada = tarea.estado === 'REALIZADA';
   const vencida = tareaVencida(tarea);
   const hoy = tarea.fechaVencimiento === localISO();
@@ -195,6 +198,10 @@ export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar }
           </button>
         </div>
         {realizada && <p className="text-[11px] text-text-muted">Una tarea realizada no se puede editar. Vuelve a ponerla como pendiente para cambiarla.</p>}
+      </div>
+
+      <div className="p-5 border-b border-border-base">
+        <SubtareasLista tareaId={tarea.id!} subtareas={tarea.subtareas ?? []} soloLectura={realizada} onCambio={onSubtareasCambiadas} />
       </div>
 
       {sinAsociaciones ? (

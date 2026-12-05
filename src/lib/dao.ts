@@ -2,8 +2,8 @@ import {db, lockDB, unlockDB} from './db.ts';
 import { safeParse } from './json.ts';
 import { contarDiasCotizacion } from './seguridadSocial.ts';
 import type { Enlace } from './enlaces.ts';
-import { calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, tareaDeConvenio, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
-import type { AlumnoDocumentos, DatosTarea, DatosTareaAutomatica, DocumentoAlumno, EstadoTarea, OrigenTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
+import { calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, ordenarSubtareas, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, tareaDeConvenio, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
+import type { AlumnoDocumentos, Subtarea, DatosTarea, DatosTareaAutomatica, DocumentoAlumno, EstadoTarea, OrigenTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
 import {
   Alumno,
   AnulacionFFE,
@@ -1930,10 +1930,17 @@ export const TareasDAO = {
       WHERE t.estado = ? ORDER BY e.nombre
     `).all(estado) as Array<{ tareaId: number; id: number; nombre: string }>;
 
+    const progreso = new Map((db.prepare(`
+      SELECT s.tareaId, COUNT(*) AS total, SUM(s.hecha) AS hechas FROM tarea_subtareas s
+      JOIN tareas t ON t.id = s.tareaId WHERE t.estado = ? GROUP BY s.tareaId
+    `).all(estado) as Array<{ tareaId: number; total: number; hechas: number }>).map(p => [p.tareaId, p]));
+
     return tareas.map(t => ({
       ...t,
       alumnos: alumnos.filter(a => a.tareaId === t.id).map(a => ({ id: a.id, nombre: nombreAlumno(a) })),
       empresas: empresas.filter(e => e.tareaId === t.id).map(e => ({ id: e.id, nombre: e.nombre })),
+      subtareasTotal: progreso.get(t.id!)?.total ?? 0,
+      subtareasHechas: progreso.get(t.id!)?.hechas ?? 0,
     }));
   },
 
@@ -1975,7 +1982,7 @@ export const TareasDAO = {
       alumnosElegidos: alumnosConHoras(interesadosDe.all(e.id, 'empresa') as FilaAlumnoTarea[]),
     }));
 
-    return { ...tarea, alumnos, empresas };
+    return { ...tarea, alumnos, empresas, subtareas: SubtareasDAO.listar(id) };
   },
 
   crear: (datos: DatosTarea): number => {
@@ -2041,6 +2048,7 @@ export const TareasDAO = {
   borrar: (id: number): boolean => {
     return db.transaction(() => {
       TareasDAO.quitarAvisos(id);
+      db.prepare('DELETE FROM tarea_subtareas WHERE tareaId = ?').run(id);
       return db.prepare('DELETE FROM tareas WHERE id = ?').run(id).changes > 0;
     })();
   },
@@ -2226,6 +2234,65 @@ export const TareasDAO = {
   },
 };
 
+
+// ─────────────────────────────────────────
+//  SUBTAREAS (GF-82)
+// ─────────────────────────────────────────
+
+const filaSubtarea = (s: Subtarea): Subtarea => ({ ...s, hecha: !!s.hecha });
+
+export const SubtareasDAO = {
+  /** Las pendientes en su orden y las hechas al final. */
+  listar: (tareaId: number): Subtarea[] => ordenarSubtareas(
+    (db.prepare('SELECT id, tareaId, titulo, descripcion, hecha, orden FROM tarea_subtareas WHERE tareaId = ?')
+      .all(tareaId) as Subtarea[]).map(filaSubtarea),
+  ),
+
+  get: (id: number): Subtarea | undefined => {
+    const s = db.prepare('SELECT id, tareaId, titulo, descripcion, hecha, orden FROM tarea_subtareas WHERE id = ?').get(id) as Subtarea | undefined;
+    return s && filaSubtarea(s);
+  },
+
+  /** Siguiente orden: al final de todas. */
+  siguienteOrden: (tareaId: number): number =>
+    (db.prepare('SELECT COALESCE(MAX(orden), -1) + 1 AS n FROM tarea_subtareas WHERE tareaId = ?').get(tareaId) as { n: number }).n,
+
+  crear: (tareaId: number, titulo: string, descripcion: string): number => {
+    const info = db.prepare('INSERT INTO tarea_subtareas (tareaId, titulo, descripcion, orden) VALUES (?, ?, ?, ?)')
+      .run(tareaId, titulo.trim(), descripcion.trim(), SubtareasDAO.siguienteOrden(tareaId));
+    return Number(info.lastInsertRowid);
+  },
+
+  actualizar: (id: number, titulo: string, descripcion: string) => {
+    db.prepare('UPDATE tarea_subtareas SET titulo = ?, descripcion = ? WHERE id = ?').run(titulo.trim(), descripcion.trim(), id);
+  },
+
+  /**
+   * Hecha o no. En los dos casos pasa al final de su grupo: la que se
+   * completa va detras de todas, y la que se reabre, detras de las pendientes.
+   */
+  marcar: (id: number, hecha: boolean) => {
+    const s = SubtareasDAO.get(id);
+    if (!s || s.hecha === hecha) return;
+    db.prepare('UPDATE tarea_subtareas SET hecha = ?, orden = ? WHERE id = ?')
+      .run(hecha ? 1 : 0, SubtareasDAO.siguienteOrden(s.tareaId), id);
+  },
+
+  /** Nuevo orden (arrastrar y soltar): los ids en orden; los que falten quedan detras. */
+  reordenar: (tareaId: number, ids: number[]) => {
+    db.transaction(() => {
+      const upd = db.prepare('UPDATE tarea_subtareas SET orden = ? WHERE id = ? AND tareaId = ?');
+      ids.forEach((id, i) => upd.run(i, id, tareaId));
+      const resto = db.prepare('SELECT id FROM tarea_subtareas WHERE tareaId = ? ORDER BY orden, id').all(tareaId) as Array<{ id: number }>;
+      let n = ids.length;
+      for (const { id } of resto) if (!ids.includes(id)) upd.run(n++, id, tareaId);
+    })();
+  },
+
+  borrar: (id: number) => {
+    db.prepare('DELETE FROM tarea_subtareas WHERE id = ?').run(id);
+  },
+};
 
 // ─────────────────────────────────────────
 //  FFE - VALORACIONES FINALES

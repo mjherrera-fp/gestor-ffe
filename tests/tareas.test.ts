@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calcularPrioridadDinamica, diasHasta, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, tareaDeRelacion, errorTarea, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
+import { calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, tareaDeRelacion, errorTarea, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
 
 describe('errorTarea', () => {
   it('exige título', () => {
@@ -137,5 +137,28 @@ describe('tareas de documentos del alumno (GF-81)', () => {
     expect(tareaDeDocumento('valoracion', a)).toMatchObject({
       titulo: 'Gestionar valoración de Ana López en estado Recibido de empresa de la empresa TK', completado: true,
     });
+  });
+});
+
+describe('subtareas (GF-82)', () => {
+  it('pendientes en su orden y hechas al final', () => {
+    const s = [
+      { id: 1, orden: 2, hecha: false }, { id: 2, orden: 0, hecha: true },
+      { id: 3, orden: 1, hecha: false }, { id: 4, orden: 5, hecha: true },
+    ];
+    expect(ordenarSubtareas(s).map(x => x.id)).toEqual([3, 1, 2, 4]);
+  });
+
+  it('mover arrastrando', () => {
+    expect(moverSubtarea([1, 2, 3, 4], 4, 1)).toEqual([4, 1, 2, 3]);
+    expect(moverSubtarea([1, 2, 3, 4], 1, 3)).toEqual([2, 3, 1, 4]);
+    expect(moverSubtarea([1, 2, 3], 2, 2)).toEqual([1, 2, 3]);
+    expect(moverSubtarea([1, 2, 3], 9, 2)).toEqual([1, 2, 3]);
+  });
+
+  it('título obligatorio', () => {
+    expect(errorSubtarea({ titulo: ' ' })).toMatch(/obligatorio/);
+    expect(errorSubtarea({ titulo: 'x'.repeat(201) })).toMatch(/200/);
+    expect(errorSubtarea({ titulo: 'Llamar' })).toBeNull();
   });
 });

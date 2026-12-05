@@ -58,6 +58,7 @@ import {
   MarcadorPersonalizadoDAO,
   EnlaceDAO,
   TareasDAO,
+  SubtareasDAO,
   PanelDAO,
   PlantillaCorreoDAO,
   ProfesorDAO,
@@ -74,7 +75,7 @@ import {cvABuffer} from './src/lib/cv.ts';
 import {contentDispositionInline, nombresUnicos, normalizarAdjunto} from './src/lib/adjuntos.ts';
 import {escucharEnPrimerPuertoLibre} from './src/lib/escucharPuerto.ts';
 import {errorEnlace, normalizarUrl} from './src/lib/enlaces.ts';
-import {errorTarea} from './src/lib/tareas.ts';
+import {errorSubtarea, errorTarea} from './src/lib/tareas.ts';
 import {conservarClavesAparte, estadoEnvioEmail} from './src/lib/envioEmail.ts';
 import {fileURLToPath} from 'url';
 
@@ -1335,6 +1336,60 @@ async function startServer() {
   });
   app.delete('/api/tareas/:id', (req, res) => {
     if (!TareasDAO.borrar(Number(req.params.id))) return res.status(404).json({ error: 'Tarea no encontrada' });
+    res.json({ success: true });
+  });
+
+  // ─── SUBTAREAS (GF-82) ─────────────────────────────────
+  // Como la tarea: con la tarea realizada no se tocan.
+  const tareaEditable = (tareaId: number, res: express.Response): boolean => {
+    const tarea = TareasDAO.get(tareaId);
+    if (!tarea) { res.status(404).json({ error: 'Tarea no encontrada' }); return false; }
+    if (tarea.estado !== 'PENDIENTE') {
+      res.status(409).json({ error: 'Una tarea realizada no se puede editar. Vuelve a ponerla como pendiente.' });
+      return false;
+    }
+    return true;
+  };
+  const subtareaEditable = (id: number, res: express.Response) => {
+    const sub = SubtareasDAO.get(id);
+    if (!sub) { res.status(404).json({ error: 'Subtarea no encontrada' }); return undefined; }
+    return tareaEditable(sub.tareaId, res) ? sub : undefined;
+  };
+
+  app.post('/api/tareas/:id/subtareas', (req, res) => {
+    const tareaId = Number(req.params.id);
+    if (!tareaEditable(tareaId, res)) return;
+    const error = errorSubtarea(req.body);
+    if (error) return res.status(400).json({ error });
+    res.json({ id: SubtareasDAO.crear(tareaId, String(req.body.titulo), String(req.body.descripcion ?? '')) });
+  });
+  app.put('/api/tareas/:id/subtareas/orden', (req, res) => {
+    const tareaId = Number(req.params.id);
+    if (!tareaEditable(tareaId, res)) return;
+    const ids = Array.isArray(req.body?.ids) ? req.body.ids.map(Number).filter(Number.isInteger) : null;
+    if (!ids) return res.status(400).json({ error: 'Orden no válido' });
+    SubtareasDAO.reordenar(tareaId, ids);
+    res.json({ success: true });
+  });
+  app.put('/api/subtareas/:id', (req, res) => {
+    const sub = subtareaEditable(Number(req.params.id), res);
+    if (!sub) return;
+    const error = errorSubtarea(req.body);
+    if (error) return res.status(400).json({ error });
+    SubtareasDAO.actualizar(sub.id, String(req.body.titulo), String(req.body.descripcion ?? ''));
+    res.json({ success: true });
+  });
+  app.put('/api/subtareas/:id/hecha', (req, res) => {
+    const sub = subtareaEditable(Number(req.params.id), res);
+    if (!sub) return;
+    if (typeof req.body?.hecha !== 'boolean') return res.status(400).json({ error: 'Valor no válido' });
+    SubtareasDAO.marcar(sub.id, req.body.hecha);
+    res.json({ success: true });
+  });
+  app.delete('/api/subtareas/:id', (req, res) => {
+    const sub = subtareaEditable(Number(req.params.id), res);
+    if (!sub) return;
+    SubtareasDAO.borrar(sub.id);
     res.json({ success: true });
   });
 

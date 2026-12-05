@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Building2, CalendarClock, CheckCircle2, Circle, ClipboardList, Loader2, Plus, Search, Users } from 'lucide-react';
+import { Building2, CalendarClock, CheckCircle2, Circle, ClipboardList, ListChecks, Loader2, Plus, Search, Users } from 'lucide-react';
 import { Title } from '../../components/Title.tsx';
 import { fechaCorta, localISO, tareaVencida, type EstadoTarea, type TareaDetalle, type TareaListado } from '../../lib/tareas.ts';
 import { TareaDetallePanel } from './components/TareaDetallePanel.tsx';
@@ -234,6 +234,14 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
                         <Vencimiento tarea={t} />
                         <OrigenBadge origen={t.origenTipo} />
+                        {t.subtareasTotal > 0 && (
+                          <span
+                            className={`flex items-center gap-1 text-xs font-semibold ${t.subtareasHechas === t.subtareasTotal ? 'text-success-strong' : 'text-text-muted'}`}
+                            title={`${t.subtareasHechas} de ${t.subtareasTotal} subtareas hechas`}
+                          >
+                            <ListChecks className="h-3.5 w-3.5" /> {t.subtareasHechas}/{t.subtareasTotal}
+                          </span>
+                        )}
                         {t.alumnos.length > 0 && (
                           <span className="flex items-center gap-1 text-xs text-text-muted" title={t.alumnos.map(a => a.nombre).join(', ')}>
                             <Users className="h-3.5 w-3.5" />
@@ -262,6 +270,7 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
               tarea={detalle}
               onEditar={abrirEdicion}
               onCambiarEstado={() => cambiarEstado(detalle)}
+              onSubtareasCambiadas={() => { cargarTareas(vista); cargarDetalle(seleccionadaId); }}
               onBorrar={() => borrar(detalle)}
             />
           ) : (
