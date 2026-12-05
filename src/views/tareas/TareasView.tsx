@@ -238,24 +238,27 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
                         <Vencimiento tarea={t} />
                         <OrigenBadge origen={t.origenTipo} />
                         {t.subtareasTotal > 0 && (
-                          <span
-                            className={`flex items-center gap-1 text-xs font-semibold ${t.subtareasHechas === t.subtareasTotal ? 'text-success-strong' : 'text-text-muted'}`}
-                            title={`${t.subtareasHechas} de ${t.subtareasTotal} subtareas hechas`}
-                          >
-                            <ListChecks className="h-3.5 w-3.5" /> {t.subtareasHechas}/{t.subtareasTotal}
-                          </span>
+                          <Title text={`${t.subtareasHechas} de ${t.subtareasTotal} subtareas hechas`}>
+                            <span className={`flex items-center gap-1 text-xs font-semibold ${t.subtareasHechas === t.subtareasTotal ? 'text-success-strong' : 'text-text-muted'}`}>
+                              <ListChecks className="h-3.5 w-3.5" /> {t.subtareasHechas}/{t.subtareasTotal}
+                            </span>
+                          </Title>
                         )}
                         {t.alumnos.length > 0 && (
-                          <span className="flex items-center gap-1 text-xs text-text-muted" title={t.alumnos.map(a => a.nombre).join(', ')}>
-                            <Users className="h-3.5 w-3.5" />
-                            {t.alumnos.length === 1 ? t.alumnos[0].nombre : `${t.alumnos.length} alumnos`}
-                          </span>
+                          <Title text={t.alumnos.map(a => a.nombre).join('\n')}>
+                            <span className="flex items-center gap-1 text-xs text-text-muted">
+                              <Users className="h-3.5 w-3.5" />
+                              {t.alumnos.length === 1 ? t.alumnos[0].nombre : `${t.alumnos.length} alumnos`}
+                            </span>
+                          </Title>
                         )}
                         {t.empresas.length > 0 && (
-                          <span className="flex items-center gap-1 text-xs text-text-muted" title={t.empresas.map(e => e.nombre).join(', ')}>
-                            <Building2 className="h-3.5 w-3.5" />
-                            {t.empresas.length === 1 ? t.empresas[0].nombre : `${t.empresas.length} empresas`}
-                          </span>
+                          <Title text={t.empresas.map(e => e.nombre).join('\n')}>
+                            <span className="flex items-center gap-1 text-xs text-text-muted">
+                              <Building2 className="h-3.5 w-3.5" />
+                              {t.empresas.length === 1 ? t.empresas[0].nombre : `${t.empresas.length} empresas`}
+                            </span>
+                          </Title>
                         )}
                       </div>
                     </div>

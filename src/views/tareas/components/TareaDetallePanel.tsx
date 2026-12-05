@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Building2, CalendarClock, CheckCircle2, Clock, Edit2, Mail, MapPin, Phone, RotateCcw, Trash2, User, UserCheck, Users } from 'lucide-react';
+import { Title } from '../../../components/Title.tsx';
 import { fechaCorta, localISO, tareaVencida, type AlumnoTarea, type EmpresaTarea, type TareaDetalle } from '../../../lib/tareas.ts';
 import { OrigenBadge, PrioridadBadge } from './PrioridadBadge.tsx';
 import { SubtareasLista } from './SubtareasLista.tsx';
@@ -56,15 +57,19 @@ function TarjetaAlumno({ alumno: a }: { alumno: AlumnoTarea }) {
     <div className="rounded-lg border border-border-base p-3 min-w-0">
       <div className="flex items-start justify-between gap-2">
         <p className="text-sm font-bold text-text-main min-w-0 break-words">{a.nombre} {a.apellidos}</p>
-        <span
-          title={a.conRelacion
+        <Title
+          text={a.conRelacion
             ? `${a.horasRealizadas} h realizadas de ${a.totalHorasFFE} h`
             : `Sin relación: le quedan las ${a.totalHorasFFE} h`}
+          className="shrink-0 flex"
+        >
+        <span
           className={`shrink-0 flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold ${a.horasPendientes === 0 && a.totalHorasFFE > 0 ? 'bg-success-soft text-success-strong' : 'bg-info-soft text-info-strong'}`}
         >
           <Clock className="h-3 w-3" />
           {a.horasPendientes} h pendientes
         </span>
+        </Title>
       </div>
       {a.dni && <p className="text-[11px] text-text-muted">DNI: {a.dni}</p>}
       <div className="mt-1.5 space-y-0.5">
