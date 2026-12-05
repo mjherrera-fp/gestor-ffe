@@ -33,6 +33,12 @@ contextBridge.exposeInMainWorld('calendar', {
   },
 });
 
+contextBridge.exposeInMainWorld('ventana', {
+  recuperarFoco() {
+    ipcRenderer.send('ventana-recuperar-foco');
+  },
+});
+
 contextBridge.exposeInMainWorld('documentos', {
   mostrarEnCarpeta(ruta) {
     return ipcRenderer.invoke('docs-mostrar-en-carpeta', ruta);

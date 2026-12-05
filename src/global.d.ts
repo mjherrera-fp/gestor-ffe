@@ -24,6 +24,10 @@ interface Window {
   calendar?: {
     createIcsEvent: (content: string, filename?: string) => Promise<{ ok: boolean; path?: string; error?: string }>;
   };
+  /** GF-86: devuelve el foco a la ventana tras un dialogo nativo (ver main.tsx). */
+  ventana?: {
+    recuperarFoco: () => void;
+  };
   /** GF-83: abre en el explorador un documento generado en docs/ o su carpeta. */
   documentos?: {
     mostrarEnCarpeta: (ruta: string) => Promise<{ ok: boolean; error?: string }>;

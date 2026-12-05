@@ -39,6 +39,27 @@ window.fetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response>
   return fetchOriginal(input, {...init, headers: cabeceras});
 };
 
+// ─────────────────────────────────────────────────────────────────────
+// GF-86: foco tras los dialogos nativos (alert, confirm, prompt)
+// ─────────────────────────────────────────────────────────────────────
+// En Electron sobre Windows, al cerrar uno de estos dialogos los campos de
+// texto dejan de aceptar el foco (no se puede escribir en ningun buscador)
+// hasta que la ventana pierde el foco y lo recupera. Tras cada dialogo se
+// pide al proceso principal que lo haga. Fuera de Electron no hace nada.
+const ventana = window.ventana;
+if (ventana) {
+  const tras = <A extends unknown[], R>(original: (...args: A) => R) => (...args: A): R => {
+    try {
+      return original(...args);
+    } finally {
+      ventana.recuperarFoco();
+    }
+  };
+  window.alert = tras(window.alert.bind(window));
+  window.confirm = tras(window.confirm.bind(window));
+  window.prompt = tras(window.prompt.bind(window));
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
