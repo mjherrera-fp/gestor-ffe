@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {CentroEducativo, Convenio, ConvenioEstado, Curso, Empresa, FirmaTipo, Profesor} from '../../../types/index.ts';
 import type {EmailAttachment} from '../../../types/email.ts';
 import {getNextConvenioEstado, getPrevConvenioEstado} from '../utils/conveniosUtils.ts';
@@ -45,7 +45,7 @@ function numConvenioPorDefecto(centros: CentroEducativo[], centroId: number | nu
 //  HOOK PRINCIPAL
 // ─────────────────────────────────────────
 
-export function useConvenios(cursoId: number, centroId?: number) {
+export function useConvenios(cursoId: number, centroId?: number, preloadEmpresaId?: number | null) {
 
   // ── Datos ──
   const [convenios, setConvenios] = useState<ConvenioExtendido[]>([]);
@@ -78,6 +78,7 @@ export function useConvenios(cursoId: number, centroId?: number) {
 
   // ── UI formulario ──
   const [showForm,        setShowForm]        = useState(false);
+  const [datosCargados,   setDatosCargados]   = useState(false);
   const [isEditing,       setIsEditing]       = useState(false);
   const [editingId,       setEditingId]       = useState<number | null>(null);
   const [selectedEmpresa, setSelectedEmpresa] = useState<number | null>(null);
@@ -126,6 +127,7 @@ export function useConvenios(cursoId: number, centroId?: number) {
     if (!isEditing && centrosData.length > 0 && !selectedCentro) {
       setSelectedCentro(centrosData[0].id!);
     }
+    setDatosCargados(true);
   };
 
   // Cargar configuración de convenios (URL externa)
@@ -140,13 +142,13 @@ export function useConvenios(cursoId: number, centroId?: number) {
   //  HANDLERS: FORMULARIO
   // ─────────────────────────────────────────
 
-  const handleOpenNew = () => {
+  const handleOpenNew = (empresa?: Empresa) => {
     setIsEditing(false);
     setEditingId(null);
-    setSelectedEmpresa(null);
+    setSelectedEmpresa(empresa?.id ?? null);
     const centroInicial = centros.length > 0 ? centros[0].id! : null;
     setSelectedCentro(centroInicial);
-    setSearchTermEmpresa('');
+    setSearchTermEmpresa(empresa?.nombre ?? '');
     setFormData({
       numConvenio: numConvenioPorDefecto(centros, centroInicial),
       fechaConvenio: new Date().toISOString().split('T')[0],
@@ -154,6 +156,18 @@ export function useConvenios(cursoId: number, centroId?: number) {
     });
     setShowForm(true);
   };
+
+  // GF-89: desde un match sin convenio se llega con la empresa elegida. El alta
+  // se abre una sola vez, cuando ya están cargados empresas y centros (el
+  // número de convenio por defecto depende del centro).
+  const preloadAbierto = useRef<number | null>(null);
+  useEffect(() => {
+    if (!preloadEmpresaId) { preloadAbierto.current = null; return; }
+    if (!datosCargados || preloadAbierto.current === preloadEmpresaId) return;
+    preloadAbierto.current = preloadEmpresaId;
+    const empresa = empresas.find(e => e.id === preloadEmpresaId);
+    handleOpenNew(empresa);
+  }, [preloadEmpresaId, datosCargados]);
 
   /**
    * Cambiar de centro rehace el número por defecto, pero solo mientras el
