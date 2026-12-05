@@ -125,7 +125,7 @@ export function useConvenios(cursoId: number, centroId?: number, preloadEmpresaI
     setProfesor(profRes.ok ? await profRes.json() : null);
 
     if (!isEditing && centrosData.length > 0 && !selectedCentro) {
-      setSelectedCentro(centrosData[0].id!);
+      setSelectedCentro(centroPorDefecto(centrosData));
     }
     setDatosCargados(true);
   };
@@ -142,11 +142,20 @@ export function useConvenios(cursoId: number, centroId?: number, preloadEmpresaI
   //  HANDLERS: FORMULARIO
   // ─────────────────────────────────────────
 
+  /**
+   * Centro con el que empieza un convenio nuevo: el del grupo activo en la
+   * cabecera (GF-89) y, si no hay o ya no existe, el primero.
+   */
+  const centroPorDefecto = (lista: CentroEducativo[]): number | null => {
+    if (centroId && lista.some(c => c.id === centroId)) return centroId;
+    return lista.length > 0 ? lista[0].id! : null;
+  };
+
   const handleOpenNew = (empresa?: Empresa) => {
     setIsEditing(false);
     setEditingId(null);
     setSelectedEmpresa(empresa?.id ?? null);
-    const centroInicial = centros.length > 0 ? centros[0].id! : null;
+    const centroInicial = centroPorDefecto(centros);
     setSelectedCentro(centroInicial);
     setSearchTermEmpresa(empresa?.nombre ?? '');
     setFormData({
@@ -187,7 +196,7 @@ export function useConvenios(cursoId: number, centroId?: number, preloadEmpresaI
     setIsEditing(true);
     setEditingId(conv.id!);
     setSelectedEmpresa(conv.empresaId);
-    setSelectedCentro(conv.centroId || (centros.length > 0 ? centros[0].id! : null));
+    setSelectedCentro(conv.centroId || centroPorDefecto(centros));
     setSearchTermEmpresa(conv.empresaNombre);
     setFormData({
       numConvenio:   conv.numConvenio,
@@ -233,7 +242,7 @@ export function useConvenios(cursoId: number, centroId?: number, preloadEmpresaI
       });
       setSelectedEmpresa(null);
       setSearchTermEmpresa('');
-      if (centros.length > 0) setSelectedCentro(centros[0].id!);
+      if (centros.length > 0) setSelectedCentro(centroPorDefecto(centros));
       fetchData();
     }
   };
