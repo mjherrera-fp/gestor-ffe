@@ -4,7 +4,7 @@ import { Title } from '../../components/Title.tsx';
 import { fechaCorta, localISO, tareaVencida, type EstadoTarea, type TareaDetalle, type TareaListado } from '../../lib/tareas.ts';
 import { TareaDetallePanel } from './components/TareaDetallePanel.tsx';
 import { TareaFormModal } from './components/TareaFormModal.tsx';
-import { PrioridadBadge } from './components/PrioridadBadge.tsx';
+import { OrigenBadge, PrioridadBadge } from './components/PrioridadBadge.tsx';
 import type { OpcionSelector } from './components/SelectorMultiple.tsx';
 
 interface Props {
@@ -233,6 +233,7 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
                       {t.descripcion && <p className="text-[13px] text-text-muted line-clamp-1">{t.descripcion}</p>}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
                         <Vencimiento tarea={t} />
+                        <OrigenBadge origen={t.origenTipo} />
                         {t.alumnos.length > 0 && (
                           <span className="flex items-center gap-1 text-xs text-text-muted" title={t.alumnos.map(a => a.nombre).join(', ')}>
                             <Users className="h-3.5 w-3.5" />

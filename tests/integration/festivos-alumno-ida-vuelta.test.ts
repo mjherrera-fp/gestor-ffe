@@ -492,7 +492,7 @@ describe('migracion de una instalacion anterior', () => {
     const tablaEnlaces = dbFinal.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='enlaces'").get();
     const tablaTareas = dbFinal.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='tareas'").get();
     const columnasAvisos = (dbFinal.prepare('PRAGMA table_info(avisos)').all() as Array<{ name: string }>).map(c => c.name);
-    const tareaAnterior = dbFinal.prepare("SELECT prioridad, prioridadDinamica FROM tareas WHERE titulo = 'Tarea anterior'").get();
+    const tareaAnterior = dbFinal.prepare("SELECT prioridad, prioridadDinamica, origenTipo FROM tareas WHERE titulo = 'Tarea anterior'").get();
     const version = Number(dbFinal.pragma('user_version', { simple: true }));
     dbFinal.close();
 
@@ -503,8 +503,8 @@ describe('migracion de una instalacion anterior', () => {
     expect(tablaTareas, 'La migracion no creo la tabla de tareas').toBeTruthy();
     expect(columnasAvisos, 'La migracion no anadio tarea_id a avisos').toContain('tarea_id');
     // GF-79: las tareas que ya habia quedan en P2 con prioridad fija.
-    expect(tareaAnterior).toEqual({ prioridad: 'P2', prioridadDinamica: 0 });
-    expect(version).toBe(7);
+    expect(tareaAnterior).toEqual({ prioridad: 'P2', prioridadDinamica: 0, origenTipo: null });
+    expect(version).toBe(8);
   }, 90_000);
 
   afterAll(async () => {

@@ -7,7 +7,12 @@
  * descartar: desaparece cuando la tarea se marca como realizada.
  */
 
+import { ConvenioEstadoLabels, RelacionEstadoLabels, type ConvenioEstado, type RelacionEstado } from '../types/index.ts';
+
 export type EstadoTarea = 'PENDIENTE' | 'REALIZADA';
+
+/** De donde sale una tarea automatica (GF-81). */
+export type OrigenTarea = 'convenio' | 'relacion';
 
 /** P1 alta (rojo), P2 media (amarillo), P3 baja (verde). GF-79 */
 export type PrioridadTarea = 'P1' | 'P2' | 'P3';
@@ -34,6 +39,10 @@ export interface Tarea {
   prioridadDinamica: boolean;
   fechaRealizada?: string | null;
   created_at?: string;
+  /** Tareas automaticas: el convenio o la relacion que la crea y su estado. */
+  origenTipo?: OrigenTarea | null;
+  origenId?: number | null;
+  origenEstado?: string | null;
 }
 
 /** Lo que llega del formulario al crear o editar. */
@@ -197,5 +206,60 @@ export function textoAvisoTarea(t: Pick<Tarea, 'titulo' | 'descripcion' | 'fecha
     descripcion: resumen
       ? `${vence}. ${resumen.length > 160 ? `${resumen.slice(0, 157)}...` : resumen}`
       : `${vence}.`,
+  };
+}
+
+/** YYYY-MM-DD dentro de `dias` dias. */
+export function sumarDias(fecha: string, dias: number): string {
+  const [a, m, d] = fecha.split('-').map(Number);
+  return localISO(new Date(a, m - 1, d + dias));
+}
+
+/** Plazo de una tarea automatica, contado desde que cambia el estado. */
+export const PLAZO_TAREA_AUTOMATICA_DIAS = 7;
+
+/** Lo que la tarea automatica copia de su convenio o relacion. */
+export interface DatosTareaAutomatica {
+  titulo: string;
+  descripcion: string;
+  estado: string;
+  completado: boolean;
+  alumnoIds: number[];
+  empresaIds: number[];
+}
+
+const sinNumero = (n: string | null | undefined) => (n ?? '').trim() || '(sin número)';
+
+/** Tarea automatica de un convenio (GF-81). */
+export function tareaDeConvenio(c: { numConvenio: string; estado: string; empresaId: number }, empresa: string): DatosTareaAutomatica {
+  const num = sinNumero(c.numConvenio);
+  const estado = ConvenioEstadoLabels[c.estado as ConvenioEstado] ?? c.estado;
+  return {
+    titulo: `Gestionar convenio ${num} en estado ${estado} de la empresa ${empresa}`,
+    descripcion: `Gestionar para la empresa ${empresa} el convenio ${num}`,
+    estado: c.estado,
+    completado: c.estado === 'COMPLETADO',
+    alumnoIds: [],
+    empresaIds: [c.empresaId],
+  };
+}
+
+/** Tarea automatica de una relacion (GF-81), con sus alumnos. */
+export function tareaDeRelacion(
+  r: { numRelacion: string; estado: string },
+  empresa: { id: number; nombre: string } | null,
+  alumnos: Array<{ id: number; nombre: string; apellidos: string }>,
+): DatosTareaAutomatica {
+  const num = sinNumero(r.numRelacion);
+  const estado = RelacionEstadoLabels[r.estado as RelacionEstado] ?? r.estado;
+  const nombres = alumnos.map(a => `${a.nombre} ${a.apellidos}`.trim()).join(', ');
+  const nombreEmpresa = empresa?.nombre ?? '';
+  return {
+    titulo: `Gestionar relación ${num} en estado ${estado} de la empresa ${nombreEmpresa}`,
+    descripcion: `Gestionar para la empresa ${nombreEmpresa} la relación ${num}${nombres ? ` de ${nombres}` : ''}`,
+    estado: r.estado,
+    completado: r.estado === 'COMPLETADO',
+    alumnoIds: alumnos.map(a => a.id),
+    empresaIds: empresa ? [empresa.id] : [],
   };
 }

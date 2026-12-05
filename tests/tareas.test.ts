@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calcularPrioridadDinamica, diasHasta, errorTarea, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
+import { calcularPrioridadDinamica, diasHasta, sumarDias, tareaDeConvenio, tareaDeRelacion, errorTarea, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
 
 describe('errorTarea', () => {
   it('exige título', () => {
@@ -76,5 +76,32 @@ describe('prioridad (GF-79)', () => {
     expect(prioridadEfectiva({ prioridad: 'P3', prioridadDinamica: false, fechaVencimiento: '2026-12-04' }, hoy)).toBe('P3');
     expect(prioridadEfectiva({ prioridad: 'P3', prioridadDinamica: true, fechaVencimiento: '2026-12-04' }, hoy)).toBe('P1');
     expect(prioridadEfectiva({ prioridad: 'P2', prioridadDinamica: true, fechaVencimiento: null }, hoy)).toBe('P2');
+  });
+});
+
+describe('tareas automáticas (GF-81)', () => {
+  it('sumarDias cruza meses y años', () => {
+    expect(sumarDias('2026-12-28', 7)).toBe('2027-01-04');
+    expect(sumarDias('2026-02-25', 7)).toBe('2026-03-04');
+  });
+
+  it('textos del convenio', () => {
+    expect(tareaDeConvenio({ numConvenio: 'CV-1', estado: 'PENDIENTE_FIRMA_EMPRESA', empresaId: 4 }, 'TK')).toEqual({
+      titulo: 'Gestionar convenio CV-1 en estado Pendiente firma empresa de la empresa TK',
+      descripcion: 'Gestionar para la empresa TK el convenio CV-1',
+      estado: 'PENDIENTE_FIRMA_EMPRESA', completado: false, alumnoIds: [], empresaIds: [4],
+    });
+    expect(tareaDeConvenio({ numConvenio: ' ', estado: 'COMPLETADO', empresaId: 4 }, 'TK'))
+      .toMatchObject({ titulo: 'Gestionar convenio (sin número) en estado Completado de la empresa TK', completado: true });
+  });
+
+  it('textos de la relación con sus alumnos', () => {
+    const t = tareaDeRelacion({ numRelacion: 'R-2', estado: 'PENDIENTE_ENVIAR_EMPRESA' }, { id: 4, nombre: 'TK' },
+      [{ id: 1, nombre: 'Ana', apellidos: 'López' }, { id: 2, nombre: 'Luis', apellidos: 'Gil' }]);
+    expect(t).toEqual({
+      titulo: 'Gestionar relación R-2 en estado Pendiente enviar a empresa de la empresa TK',
+      descripcion: 'Gestionar para la empresa TK la relación R-2 de Ana López, Luis Gil',
+      estado: 'PENDIENTE_ENVIAR_EMPRESA', completado: false, alumnoIds: [1, 2], empresaIds: [4],
+    });
   });
 });

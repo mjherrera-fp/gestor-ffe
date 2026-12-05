@@ -118,6 +118,18 @@ async function buildRawEmail(mailOptions: any): Promise<Buffer> {
   return info.message as Buffer;
 }
 
+/**
+ * GF-81: la tarea automatica de un convenio o relacion acompana al guardado,
+ * pero si falla no debe tumbarlo: el convenio ya esta guardado.
+ */
+function sincronizarTareaAutomatica(accion: () => void): void {
+  try {
+    accion();
+  } catch (e) {
+    console.error('No se pudo actualizar la tarea automática:', e);
+  }
+}
+
 /** Fichero con el puerto del servidor de desarrollo, para main.js. */
 const FICHERO_PUERTO_DEV = '.ffe-dev-port';
 
@@ -1476,6 +1488,7 @@ async function startServer() {
     if (!convenio.empresaId) return res.status(400).json({ error: 'La empresa supervisora es obligatoria.' });
     const id = ConvenioDAO.create(convenio);
     try { HistoricoDAO.logOperacionConvenio('CREATE', id as number, convenio.numConvenio); } catch {}
+    sincronizarTareaAutomatica(() => TareasDAO.sincronizarConvenio(Number(id), true));
     res.json({ id });
   });
 
@@ -1484,6 +1497,8 @@ async function startServer() {
     if (!convenio.empresaId) return res.status(400).json({ error: 'La empresa supervisora es obligatoria.' });
     const old = ConvenioDAO.getById(Number(req.params.id));
     ConvenioDAO.update(Number(req.params.id), convenio);
+    // Al cambiar de estado se crea la tarea si no la tenia (o se borro).
+    sincronizarTareaAutomatica(() => TareasDAO.sincronizarConvenio(Number(req.params.id), !!old && old.estado !== convenio.estado));
     try {
       HistoricoDAO.logOperacionConvenio('UPDATE', Number(req.params.id), convenio.numConvenio);
       if (old && old.estado !== convenio.estado) {
@@ -1495,6 +1510,7 @@ async function startServer() {
   app.delete('/api/convenios/:id', (req, res) => {
     const old = ConvenioDAO.getById(Number(req.params.id));
     ConvenioDAO.delete(Number(req.params.id));
+    sincronizarTareaAutomatica(() => TareasDAO.quitarAutomaticas('convenio', Number(req.params.id)));
     try { HistoricoDAO.logOperacionConvenio('DELETE', Number(req.params.id), old?.numConvenio); } catch {}
     res.json({ success: true });
   });
@@ -2037,6 +2053,7 @@ async function startServer() {
       }
       const id = RelacionAlumnoDAO.create(req.body);
       try { HistoricoDAO.logOperacionRelacion('CREATE', id as number, req.body.numRelacion); } catch {}
+      sincronizarTareaAutomatica(() => TareasDAO.sincronizarRelacion(Number(id), true));
       res.json({ id });
     } catch (error) {
       console.error(error);
@@ -2047,6 +2064,7 @@ async function startServer() {
     try {
       const old = RelacionAlumnoDAO.getById(Number(req.params.id));
       RelacionAlumnoDAO.update(Number(req.params.id), req.body);
+      sincronizarTareaAutomatica(() => TareasDAO.sincronizarRelacion(Number(req.params.id), !!old && old.estado !== req.body.estado));
       try {
         HistoricoDAO.logOperacionRelacion('UPDATE', Number(req.params.id), req.body.numRelacion);
         if (old && old.estado !== req.body.estado) {
@@ -2063,6 +2081,7 @@ async function startServer() {
     try {
       const old = RelacionAlumnoDAO.getById(Number(req.params.id));
       RelacionAlumnoDAO.delete(Number(req.params.id));
+      sincronizarTareaAutomatica(() => TareasDAO.quitarAutomaticas('relacion', Number(req.params.id)));
       try { HistoricoDAO.logOperacionRelacion('DELETE', Number(req.params.id), old?.numRelacion); } catch {}
       res.json({ success: true });
     } catch (error) {

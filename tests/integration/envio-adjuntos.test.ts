@@ -532,3 +532,115 @@ describe('tareas', () => {
     expect((await pedir(`/api/tareas/${tareaId}`)).status).toBe(404);
   });
 });
+
+/** GF-81: tareas automaticas al generar convenios y relaciones. */
+describe('tareas automáticas de convenios y relaciones', () => {
+  type T = {
+    id: number; titulo: string; descripcion: string; estado: string; fechaVencimiento: string;
+    prioridad: string; prioridadDinamica: boolean; origenTipo: string | null; origenId: number | null;
+  };
+  const enDias = (n: number) => {
+    const d = new Date(); d.setDate(d.getDate() + n);
+    const p = (x: number) => String(x).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  };
+  const todas = async (): Promise<T[]> => [
+    ...await (await pedir('/api/tareas?estado=PENDIENTE')).json(),
+    ...await (await pedir('/api/tareas?estado=REALIZADA')).json(),
+  ];
+  const deOrigen = async (tipo: string, id: number) => (await todas()).filter(t => t.origenTipo === tipo && t.origenId === id);
+
+  let cursoId: number;
+  let empresaId: number;
+  let tutorId: number;
+  let alumnoId: number;
+
+  beforeAll(async () => {
+    cursoId = (await (await pedir('/api/cursos', 'POST', { descripcion: 'Automáticas', fechaInicio: '2026-09-01', fechaFin: '2027-06-30' })).json()).id;
+    empresaId = (await (await pedir('/api/empresas', 'POST', {
+      nombre: 'Empresa Auto', direccion: 'C/ Dos', ciudad: 'Madrid', cif: 'B87654321', email: 'auto@test.local', tlfn: '601',
+    })).json()).id;
+    tutorId = (await (await pedir('/api/tutores-empresa', 'POST', { empresaId, nombre: 'Tutor', apellidos: 'Auto', nif: '2', email: 'ta@test.local', tlfn: '2' })).json()).id;
+    alumnoId = (await (await pedir('/api/alumnos', 'POST', {
+      nombre: 'Bea', apellidos: 'Auto', dni: '22222222J', numSS: '', tlfn: '602', emailEduca: 'bea@educa.madrid.org',
+      emailPersonal: 'bea@test.local', fechaNacimiento: '2000-01-01', fechaInicio: '', fechaFin: '', cursoId, totalHorasFFE: 370,
+    })).json()).id;
+  });
+
+  const convenio = (estado: string) => ({ convenio: { empresaId, cursoId, numConvenio: 'CV-81', fechaConvenio: '2026-09-01', estado } });
+
+  it('el convenio crea su tarea y la va cambiando con el estado', async () => {
+    const id = (await (await pedir('/api/convenios', 'POST', convenio('PENDIENTE_ENVIAR'))).json()).id;
+    let [t] = await deOrigen('convenio', id);
+    expect(t).toMatchObject({
+      titulo: 'Gestionar convenio CV-81 en estado Pendiente enviar a empresa de la empresa Empresa Auto',
+      descripcion: 'Gestionar para la empresa Empresa Auto el convenio CV-81',
+      estado: 'PENDIENTE', fechaVencimiento: enDias(7), prioridad: 'P2', prioridadDinamica: true,
+    });
+    const detalle = await (await pedir(`/api/tareas/${t.id}`)).json();
+    expect(detalle.empresas.map((e: { id: number }) => e.id)).toEqual([empresaId]);
+
+    // Cambio de estado: titulo nuevo y la misma tarea.
+    await pedir(`/api/convenios/${id}`, 'PUT', convenio('PENDIENTE_FIRMA_EMPRESA'));
+    const tras = await deOrigen('convenio', id);
+    expect(tras).toHaveLength(1);
+    expect(tras[0]).toMatchObject({ id: t.id, titulo: 'Gestionar convenio CV-81 en estado Pendiente firma empresa de la empresa Empresa Auto', estado: 'PENDIENTE' });
+
+    // Completado: realizada. Vuelta atras: pendiente otra vez.
+    await pedir(`/api/convenios/${id}`, 'PUT', convenio('COMPLETADO'));
+    [t] = await deOrigen('convenio', id);
+    expect(t.estado).toBe('REALIZADA');
+    await pedir(`/api/convenios/${id}`, 'PUT', convenio('PENDIENTE_FIRMA_DIRECTOR'));
+    [t] = await deOrigen('convenio', id);
+    expect(t).toMatchObject({ estado: 'PENDIENTE', fechaVencimiento: enDias(7) });
+    expect(t.titulo).toContain('Pendiente firma director');
+
+    // Al borrar el convenio se va su tarea pendiente.
+    await pedir(`/api/convenios/${id}`, 'DELETE');
+    expect(await deOrigen('convenio', id)).toEqual([]);
+    expect((await todas()).some(x => x.id === t.id)).toBe(false);
+  });
+
+  it('un convenio que nace completado no crea tarea; si luego cambia de estado, sí', async () => {
+    const id = (await (await pedir('/api/convenios', 'POST', convenio('COMPLETADO'))).json()).id;
+    expect(await deOrigen('convenio', id)).toEqual([]);
+    // Editar sin cambiar el estado no la crea.
+    await pedir(`/api/convenios/${id}`, 'PUT', convenio('COMPLETADO'));
+    expect(await deOrigen('convenio', id)).toEqual([]);
+    await pedir(`/api/convenios/${id}`, 'PUT', convenio('PENDIENTE_ENVIAR_DIRECTOR'));
+    expect(await deOrigen('convenio', id)).toHaveLength(1);
+    await pedir(`/api/convenios/${id}`, 'PUT', convenio('COMPLETADO'));
+  });
+
+  it('la relación crea su tarea con la empresa y los alumnos', async () => {
+    const convenioId = (await (await pedir('/api/convenios', 'POST', convenio('COMPLETADO'))).json()).id;
+    const horario = Object.fromEntries(['lunes', 'martes', 'miercoles', 'jueves', 'viernes', 'sabado', 'domingo']
+      .map(d => [d, { inicio: '', fin: '', horas: 0 }]));
+    const relacion = (estado: string) => ({
+      convenioId, tutorEmpresaId: tutorId, numRelacion: 'R-81', estado, horario,
+      alumnos: [{ id: alumnoId, totalHorasFFE: 370, fechaInicio: '2026-10-01', fechaFin: '2026-12-20', festivosPersonalizados: [] }],
+    });
+    const id = (await (await pedir('/api/relaciones-alumnos', 'POST', relacion('PENDIENTE_ENVIAR_EMPRESA'))).json()).id;
+    let [t] = await deOrigen('relacion', id);
+    expect(t).toMatchObject({
+      titulo: 'Gestionar relación R-81 en estado Pendiente enviar a empresa de la empresa Empresa Auto',
+      descripcion: 'Gestionar para la empresa Empresa Auto la relación R-81 de Bea Auto',
+      prioridadDinamica: true, fechaVencimiento: enDias(7),
+    });
+    const detalle = await (await pedir(`/api/tareas/${t.id}`)).json();
+    expect(detalle.alumnos.map((a: { id: number }) => a.id)).toEqual([alumnoId]);
+    expect(detalle.empresas.map((e: { id: number }) => e.id)).toEqual([empresaId]);
+
+    await pedir(`/api/relaciones-alumnos/${id}`, 'PUT', relacion('PENDIENTE_FIRMA_DIRECTOR'));
+    [t] = await deOrigen('relacion', id);
+    expect(t.titulo).toContain('Pendiente firma director');
+    await pedir(`/api/relaciones-alumnos/${id}`, 'PUT', relacion('COMPLETADO'));
+    [t] = await deOrigen('relacion', id);
+    expect(t.estado).toBe('REALIZADA');
+
+    // Borrada la relacion, la tarea realizada se queda, sin origen.
+    await pedir(`/api/relaciones-alumnos/${id}`, 'DELETE');
+    expect(await deOrigen('relacion', id)).toEqual([]);
+    expect((await todas()).find(x => x.id === t.id)).toMatchObject({ estado: 'REALIZADA', origenTipo: null });
+  });
+});
