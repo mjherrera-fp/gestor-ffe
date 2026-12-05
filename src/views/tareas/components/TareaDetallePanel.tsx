@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, CalendarClock, CheckCircle2, Clock, Edit2, Mail, MapPin, Phone, RotateCcw, Trash2, User, UserCheck, Users } from 'lucide-react';
+import { Building2, CalendarClock, CheckCircle2, Clock, Edit2, Mail, MapPin, Phone, RotateCcw, Send, Trash2, User, UserCheck, Users } from 'lucide-react';
 import { Title } from '../../../components/Title.tsx';
 import { fechaCorta, localISO, tareaVencida, type AlumnoTarea, type EmpresaTarea, type TareaDetalle } from '../../../lib/tareas.ts';
 import { OrigenBadge, PrioridadBadge } from './PrioridadBadge.tsx';
@@ -90,11 +90,79 @@ function ListaAlumnos({ alumnos, vacio }: { alumnos: AlumnoTarea[]; vacio: strin
   );
 }
 
-type PestanaEmpresa = 'tutores' | 'aplicados' | 'elegidos';
+type PestanaAlumnos = 'asociados' | 'elegidos' | 'aplicados';
+
+/**
+ * Alumnos que la empresa ha elegido o que han aplicado a ella, sumando todas
+ * las empresas de la tarea. Con más de una empresa se agrupan por empresa
+ * para saber de cuál es cada uno.
+ */
+function AlumnosPorEmpresa({ empresas, campo, vacio }: {
+  empresas: EmpresaTarea[]; campo: 'alumnosElegidos' | 'alumnosAplicados'; vacio: string;
+}) {
+  const conAlumnos = empresas.filter(e => e[campo].length > 0);
+  if (conAlumnos.length === 0) return <p className="text-xs text-text-muted italic">{vacio}</p>;
+  if (empresas.length === 1) return <ListaAlumnos alumnos={conAlumnos[0][campo]} vacio={vacio} />;
+  return (
+    <div className="space-y-4">
+      {conAlumnos.map(e => (
+        <div key={e.id} className="space-y-2">
+          <p className="flex items-center gap-1.5 text-xs font-bold text-text-muted">
+            <Building2 className="h-3.5 w-3.5" /> {e.nombre}
+          </p>
+          <ListaAlumnos alumnos={e[campo]} vacio={vacio} />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** Alumnos que suma una lista por empresa, sin repetir los que están en varias. */
+function totalUnicos(empresas: EmpresaTarea[], campo: 'alumnosElegidos' | 'alumnosAplicados'): number {
+  return new Set(empresas.flatMap(e => e[campo].map(a => a.id))).size;
+}
+
+/**
+ * GF-90: con empresas, la pestaña Alumnos se divide en los asociados a la
+ * tarea, los elegidos por la empresa y los que han aplicado. Se abre la primera
+ * que tenga alguien, en ese orden.
+ */
+function pestanaAlumnosInicial(tarea: TareaDetalle): PestanaAlumnos {
+  if (tarea.alumnos.length > 0) return 'asociados';
+  if (totalUnicos(tarea.empresas, 'alumnosElegidos') > 0) return 'elegidos';
+  if (totalUnicos(tarea.empresas, 'alumnosAplicados') > 0) return 'aplicados';
+  return 'asociados';
+}
+
+function PestanaAlumnosContenido({ tarea }: { tarea: TareaDetalle }) {
+  const [pestana, setPestana] = useState<PestanaAlumnos>(() => pestanaAlumnosInicial(tarea));
+  useEffect(() => { setPestana(pestanaAlumnosInicial(tarea)); }, [tarea.id]);
+
+  const vacioAsociados = 'Esta tarea no está asociada a ningún alumno.';
+  if (tarea.empresas.length === 0) return <ListaAlumnos alumnos={tarea.alumnos} vacio={vacioAsociados} />;
+
+  return (
+    <div className="space-y-3">
+      <Pestanas<PestanaAlumnos>
+        compacta
+        activa={pestana}
+        onCambiar={setPestana}
+        pestanas={[
+          { id: 'asociados', etiqueta: 'Asociados', icono: Users, total: tarea.alumnos.length },
+          { id: 'elegidos', etiqueta: 'Elegidos por la empresa', icono: UserCheck, total: totalUnicos(tarea.empresas, 'alumnosElegidos') },
+          { id: 'aplicados', etiqueta: 'Han aplicado', icono: Send, total: totalUnicos(tarea.empresas, 'alumnosAplicados') },
+        ]}
+      />
+      <div role="tabpanel">
+        {pestana === 'asociados' && <ListaAlumnos alumnos={tarea.alumnos} vacio={vacioAsociados} />}
+        {pestana === 'elegidos' && <AlumnosPorEmpresa empresas={tarea.empresas} campo="alumnosElegidos" vacio="La empresa no ha elegido a ningún alumno." />}
+        {pestana === 'aplicados' && <AlumnosPorEmpresa empresas={tarea.empresas} campo="alumnosAplicados" vacio="Ningún alumno ha aplicado a la empresa." />}
+      </div>
+    </div>
+  );
+}
 
 function TarjetaEmpresa({ empresa }: { empresa: EmpresaTarea }) {
-  const [pestana, setPestana] = useState<PestanaEmpresa>('tutores');
-
   return (
     <div className="rounded-lg border border-border-base p-3 space-y-3">
       <div className="min-w-0">
@@ -109,19 +177,12 @@ function TarjetaEmpresa({ empresa }: { empresa: EmpresaTarea }) {
         {empresa.comentarios && <p className="text-xs text-text-muted mt-1.5 whitespace-pre-line">{empresa.comentarios}</p>}
       </div>
 
-      <Pestanas<PestanaEmpresa>
-        compacta
-        activa={pestana}
-        onCambiar={setPestana}
-        pestanas={[
-          { id: 'tutores', etiqueta: 'Tutores', icono: User, total: empresa.tutores.length },
-          { id: 'aplicados', etiqueta: 'Han aplicado', icono: Users, total: empresa.alumnosAplicados.length },
-          { id: 'elegidos', etiqueta: 'Elegidos por la empresa', icono: UserCheck, total: empresa.alumnosElegidos.length },
-        ]}
-      />
-
-      <div role="tabpanel">
-        {pestana === 'tutores' && (empresa.tutores.length === 0
+      {/* GF-90: los alumnos elegidos y los que han aplicado están en la pestaña Alumnos. */}
+      <div>
+        <p className="flex items-center gap-1.5 text-[11px] font-bold text-text-muted mb-1.5">
+          <User className="h-3.5 w-3.5" /> Tutores ({empresa.tutores.length})
+        </p>
+        {empresa.tutores.length === 0
           ? <p className="text-xs text-text-muted italic">Sin tutores</p>
           : (
             <ul className="space-y-1">
@@ -132,9 +193,7 @@ function TarjetaEmpresa({ empresa }: { empresa: EmpresaTarea }) {
                 </li>
               ))}
             </ul>
-          ))}
-        {pestana === 'aplicados' && <ListaAlumnos alumnos={empresa.alumnosAplicados} vacio="Ningún alumno ha aplicado" />}
-        {pestana === 'elegidos' && <ListaAlumnos alumnos={empresa.alumnosElegidos} vacio="La empresa no ha elegido a ningún alumno" />}
+          )}
       </div>
     </div>
   );
@@ -150,7 +209,13 @@ export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar, 
   const pasada = !!tarea.fechaVencimiento && tarea.fechaVencimiento < localISO();
 
   // Se abre la pestana que tenga algo; al cambiar de tarea se vuelve a elegir.
-  const inicial: PestanaDetalle = tarea.alumnos.length === 0 && tarea.empresas.length > 0 ? 'empresas' : 'alumnos';
+  // GF-90: la pestaña Alumnos cuenta también a los elegidos y a los que han
+  // aplicado a las empresas de la tarea, cada alumno una sola vez.
+  const totalAlumnos = new Set([
+    ...tarea.alumnos.map(a => a.id),
+    ...tarea.empresas.flatMap(e => [...e.alumnosElegidos, ...e.alumnosAplicados].map(a => a.id)),
+  ]).size;
+  const inicial: PestanaDetalle = totalAlumnos === 0 && tarea.empresas.length > 0 ? 'empresas' : 'alumnos';
   const [pestana, setPestana] = useState<PestanaDetalle>(inicial);
   const contenedor = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -225,14 +290,14 @@ export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar, 
               activa={pestana}
               onCambiar={setPestana}
               pestanas={[
-                { id: 'alumnos', etiqueta: 'Alumnos', icono: Users, total: tarea.alumnos.length },
+                { id: 'alumnos', etiqueta: 'Alumnos', icono: Users, total: totalAlumnos },
                 { id: 'empresas', etiqueta: 'Empresas', icono: Building2, total: tarea.empresas.length },
               ]}
             />
           </div>
           <div role="tabpanel" className="p-5">
             {pestana === 'alumnos'
-              ? <ListaAlumnos alumnos={tarea.alumnos} vacio="Esta tarea no está asociada a ningún alumno." />
+              ? <PestanaAlumnosContenido tarea={tarea} />
               : tarea.empresas.length === 0
                 ? <p className="text-xs text-text-muted italic">Esta tarea no está asociada a ninguna empresa.</p>
                 : (
