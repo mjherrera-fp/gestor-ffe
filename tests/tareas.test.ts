@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, tareaDeRelacion, errorTarea, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
+import { calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, errorTarea, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
 
 describe('errorTarea', () => {
   it('exige título', () => {
@@ -160,5 +160,25 @@ describe('subtareas (GF-82)', () => {
     expect(errorSubtarea({ titulo: ' ' })).toMatch(/obligatorio/);
     expect(errorSubtarea({ titulo: 'x'.repeat(201) })).toMatch(/200/);
     expect(errorSubtarea({ titulo: 'Llamar' })).toBeNull();
+  });
+});
+
+describe('tareas de match (GF-84)', () => {
+  const empresa = { id: 3, nombre: 'Acme' };
+  const alumno = { id: 7, nombre: 'Ana', apellidos: 'López' };
+
+  it('sin convenio: tarea de convenio con el alumno y la empresa', () => {
+    expect(tareaDeMatchConvenio(empresa, alumno)).toEqual({
+      titulo: 'Gestionar convenio de la empresa Acme',
+      descripcion: 'Gestionar el convenio con la empresa Acme, que ha hecho match con Ana López',
+      estado: 'MATCH', completado: false, alumnoIds: [7], empresaIds: [3],
+    });
+  });
+
+  it('con convenio: tarea de relación del convenio', () => {
+    const t = tareaDeMatchRelacion({ numConvenio: 'CV-1' }, empresa, alumno);
+    expect(t.titulo).toBe('Gestionar relación del convenio CV-1 de la empresa Acme');
+    expect(t.descripcion).toBe('Gestionar para la empresa Acme la relación de Ana López, que ha hecho match con ella');
+    expect(tareaDeMatchRelacion({ numConvenio: '' }, empresa, alumno).titulo).toContain('(sin número)');
   });
 });

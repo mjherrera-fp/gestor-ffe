@@ -2,8 +2,8 @@ import {db, lockDB, unlockDB} from './db.ts';
 import { safeParse } from './json.ts';
 import { contarDiasCotizacion } from './seguridadSocial.ts';
 import type { Enlace } from './enlaces.ts';
-import { calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, ordenarSubtareas, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, tareaDeConvenio, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
-import type { AlumnoDocumentos, Subtarea, DatosTarea, DatosTareaAutomatica, DocumentoAlumno, EstadoTarea, OrigenTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
+import { calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, ordenarSubtareas, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, ESTADO_MATCH, tareaDeConvenio, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
+import type { AlumnoDocumentos, OrigenMatch, Subtarea, DatosTarea, DatosTareaAutomatica, DocumentoAlumno, EstadoTarea, OrigenTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
 import {
   Alumno,
   AnulacionFFE,
@@ -2152,6 +2152,153 @@ export const TareasDAO = {
     for (const a of alumnos) {
       TareasDAO.sincronizarDocumentosAlumno(a.id, { plan_formativo: true, seguimiento: true, valoracion: true });
     }
+  },
+
+  // ── Tareas de match (GF-84) ────────────────────────────────────────────
+
+  /** El alumno se ha interesado por la empresa y la empresa por el alumno. */
+  hayMatch: (alumnoId: number, empresaId: number): boolean => {
+    const r = db.prepare(`
+      SELECT COUNT(DISTINCT interesado) AS n FROM intereses
+      WHERE alumnoId = ? AND empresaId = ? AND interesado IN ('alumno', 'empresa')
+    `).get(alumnoId, empresaId) as { n: number };
+    return r.n === 2;
+  },
+
+  /** Convenio de la empresa en el curso del alumno (el mas reciente). */
+  convenioDeMatch: (empresaId: number, cursoId: number | null | undefined): Convenio | undefined => {
+    return db.prepare(`
+      SELECT * FROM convenios WHERE empresaId = ? AND (? IS NULL OR cursoId = ?)
+      ORDER BY id DESC LIMIT 1
+    `).get(empresaId, cursoId ?? null, cursoId ?? null) as Convenio | undefined;
+  },
+
+  tareaMatchPendiente: (tipo: OrigenMatch, origenId: number): Tarea | undefined => {
+    return db.prepare(`
+      SELECT * FROM tareas WHERE origenTipo = ? AND origenId = ? AND estado = 'PENDIENTE'
+      ORDER BY id DESC LIMIT 1
+    `).get(tipo, origenId) as Tarea | undefined;
+  },
+
+  /**
+   * Al hacer match: sin convenio, la tarea de convenio; con convenio, la de
+   * relacion. No se duplican: si ya hay una pendiente para esa empresa (o ese
+   * convenio) se le anade el alumno, y si el convenio ya tiene pendiente la
+   * tarea de alguna de sus relaciones no se crea otra. El alumno que ya esta
+   * en una relacion no genera nada.
+   */
+  sincronizarMatch: (alumnoId: number, empresaId: number, hoy: string = localISO()) => {
+    db.transaction(() => {
+      if (!TareasDAO.hayMatch(alumnoId, empresaId)) return;
+      const alumno = db.prepare('SELECT id, nombre, apellidos, cursoId, relacionId FROM alumnos WHERE id = ?')
+        .get(alumnoId) as { id: number; nombre: string; apellidos: string; cursoId: number | null; relacionId: number | null } | undefined;
+      if (!alumno || alumno.relacionId) return;
+      const empresa = EmpresaDAO.getById(empresaId);
+      if (!empresa) return;
+      const e = { id: empresaId, nombre: empresa.nombre };
+
+      const convenio = TareasDAO.convenioDeMatch(empresaId, alumno.cursoId);
+      let tipo: OrigenMatch;
+      let origenId: number;
+      let datos: DatosTareaAutomatica;
+      if (!convenio) {
+        tipo = 'match_convenio';
+        origenId = empresaId;
+        datos = tareaDeMatchConvenio(e, alumno);
+      } else {
+        tipo = 'match_relacion';
+        origenId = convenio.id!;
+        datos = tareaDeMatchRelacion(convenio, e, alumno);
+      }
+
+      const existente = TareasDAO.tareaMatchPendiente(tipo, origenId);
+      if (existente) {
+        db.prepare('INSERT OR IGNORE INTO tarea_alumnos (tareaId, alumnoId) VALUES (?, ?)').run(existente.id, alumnoId);
+        return;
+      }
+      if (convenio) {
+        const relacionPendiente = db.prepare(`
+          SELECT 1 FROM tareas t JOIN relaciones r ON t.origenTipo = 'relacion' AND t.origenId = r.id
+          WHERE r.convenioId = ? AND t.estado = 'PENDIENTE' LIMIT 1
+        `).get(convenio.id);
+        if (relacionPendiente) return;
+      }
+
+      const vence = sumarDias(hoy, PLAZO_TAREA_AUTOMATICA_DIAS);
+      const info = db.prepare(`
+        INSERT INTO tareas (titulo, descripcion, fechaVencimiento, prioridad, prioridadDinamica, origenTipo, origenId, origenEstado)
+        VALUES (?, ?, ?, ?, 1, ?, ?, ?)
+      `).run(datos.titulo, datos.descripcion, vence, calcularPrioridadDinamica(vence, hoy), tipo, origenId, ESTADO_MATCH);
+      TareasDAO.guardarAsociaciones(Number(info.lastInsertRowid), datos.alumnoIds, datos.empresaIds);
+    })();
+  },
+
+  /**
+   * Quita de las tareas de match pendientes a los alumnos que ya no hacen
+   * match con su empresa o que ya estan en una relacion. La que se queda sin
+   * alumnos se borra.
+   */
+  depurarMatch: (empresaId: number) => {
+    db.transaction(() => {
+      const tareas = db.prepare(`
+        SELECT t.id FROM tareas t
+        WHERE t.estado = 'PENDIENTE' AND (
+          (t.origenTipo = 'match_convenio' AND t.origenId = ?)
+          OR (t.origenTipo = 'match_relacion' AND t.origenId IN (SELECT id FROM convenios WHERE empresaId = ?))
+        )
+      `).all(empresaId, empresaId) as Array<{ id: number }>;
+      for (const { id } of tareas) {
+        const alumnos = db.prepare(`
+          SELECT a.id, a.relacionId FROM tarea_alumnos ta JOIN alumnos a ON a.id = ta.alumnoId WHERE ta.tareaId = ?
+        `).all(id) as Array<{ id: number; relacionId: number | null }>;
+        for (const a of alumnos) {
+          if (a.relacionId || !TareasDAO.hayMatch(a.id, empresaId)) {
+            db.prepare('DELETE FROM tarea_alumnos WHERE tareaId = ? AND alumnoId = ?').run(id, a.id);
+          }
+        }
+        const quedan = db.prepare('SELECT COUNT(*) AS n FROM tarea_alumnos WHERE tareaId = ?').get(id) as { n: number };
+        if (quedan.n === 0) TareasDAO.borrar(id);
+      }
+    })();
+  },
+
+  /**
+   * Al crear el convenio, su tarea de match pasa a ser la del convenio en vez
+   * de crear otra. Se llama antes de sincronizarConvenio.
+   */
+  adoptarMatchConvenio: (convenioId: number) => {
+    const c = ConvenioDAO.getById(convenioId);
+    if (!c) return;
+    const yaTiene = db.prepare("SELECT 1 FROM tareas WHERE origenTipo = 'convenio' AND origenId = ?").get(convenioId);
+    if (yaTiene) return;
+    const match = TareasDAO.tareaMatchPendiente('match_convenio', c.empresaId);
+    if (!match) return;
+    db.prepare("UPDATE tareas SET origenTipo = 'convenio', origenId = ?, origenEstado = NULL WHERE id = ?").run(convenioId, match.id);
+  },
+
+  /**
+   * Al crear o cambiar una relacion: los alumnos que ya estan en ella salen de
+   * la tarea de match de su convenio. Si no queda ninguno y la relacion es
+   * nueva, la tarea de match pasa a ser la de la relacion en vez de crear otra.
+   * Se llama antes de sincronizarRelacion.
+   */
+  adoptarMatchRelacion: (relacionId: number, esNueva: boolean) => {
+    const r = db.prepare('SELECT convenioId FROM relaciones WHERE id = ?').get(relacionId) as { convenioId: number } | undefined;
+    if (!r) return;
+    const match = TareasDAO.tareaMatchPendiente('match_relacion', r.convenioId);
+    if (!match) return;
+    const alumnos = db.prepare(`
+      SELECT a.id, a.relacionId FROM tarea_alumnos ta JOIN alumnos a ON a.id = ta.alumnoId WHERE ta.tareaId = ?
+    `).all(match.id) as Array<{ id: number; relacionId: number | null }>;
+    const enEsta = alumnos.some(a => a.relacionId === relacionId);
+    const sinRelacion = alumnos.filter(a => !a.relacionId);
+    const yaTiene = db.prepare("SELECT 1 FROM tareas WHERE origenTipo = 'relacion' AND origenId = ?").get(relacionId);
+    if (esNueva && enEsta && sinRelacion.length === 0 && !yaTiene) {
+      db.prepare("UPDATE tareas SET origenTipo = 'relacion', origenId = ?, origenEstado = NULL WHERE id = ?").run(relacionId, match.id);
+      return;
+    }
+    const c = ConvenioDAO.getById(r.convenioId);
+    if (c) TareasDAO.depurarMatch(c.empresaId);
   },
 
   /** La relacion esta completada, o su tarea se ha marcado como realizada. */

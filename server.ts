@@ -1559,6 +1559,8 @@ async function startServer() {
     if (!convenio.empresaId) return res.status(400).json({ error: 'La empresa supervisora es obligatoria.' });
     const id = ConvenioDAO.create(convenio);
     try { HistoricoDAO.logOperacionConvenio('CREATE', id as number, convenio.numConvenio); } catch {}
+    // GF-84: la tarea de match de la empresa pasa a ser la del convenio.
+    sincronizarTareaAutomatica(() => TareasDAO.adoptarMatchConvenio(Number(id)));
     sincronizarTareaAutomatica(() => TareasDAO.sincronizarConvenio(Number(id), true));
     res.json({ id });
   });
@@ -1582,6 +1584,7 @@ async function startServer() {
     const old = ConvenioDAO.getById(Number(req.params.id));
     ConvenioDAO.delete(Number(req.params.id));
     sincronizarTareaAutomatica(() => TareasDAO.quitarAutomaticas('convenio', Number(req.params.id)));
+    sincronizarTareaAutomatica(() => TareasDAO.quitarAutomaticas('match_relacion', Number(req.params.id)));
     try { HistoricoDAO.logOperacionConvenio('DELETE', Number(req.params.id), old?.numConvenio); } catch {}
     res.json({ success: true });
   });
@@ -2091,11 +2094,15 @@ async function startServer() {
   )));
   app.post('/api/intereses', (req, res) => {
     InteresDAO.add(req.body);
+    // GF-84: si alumno y empresa hacen match, tarea de convenio o de relacion.
+    sincronizarTareaAutomatica(() => TareasDAO.sincronizarMatch(Number(req.body.alumnoId), Number(req.body.empresaId)));
     res.json({ success: true });
   });
   app.delete('/api/intereses', (req, res) => {
     const { alumnoId, empresaId, interesado } = req.body;
     InteresDAO.remove(Number(alumnoId), Number(empresaId), interesado);
+    // Sin match, el alumno sale de la tarea de match (y se borra si se queda vacia).
+    sincronizarTareaAutomatica(() => TareasDAO.depurarMatch(Number(empresaId)));
     res.json({ success: true });
   });
 
@@ -2124,6 +2131,8 @@ async function startServer() {
       }
       const id = RelacionAlumnoDAO.create(req.body);
       try { HistoricoDAO.logOperacionRelacion('CREATE', id as number, req.body.numRelacion); } catch {}
+      // GF-84: la tarea de match del convenio pasa a ser la de la relacion.
+      sincronizarTareaAutomatica(() => TareasDAO.adoptarMatchRelacion(Number(id), true));
       sincronizarTareaAutomatica(() => TareasDAO.sincronizarRelacion(Number(id), true));
       res.json({ id });
     } catch (error) {
@@ -2135,6 +2144,7 @@ async function startServer() {
     try {
       const old = RelacionAlumnoDAO.getById(Number(req.params.id));
       RelacionAlumnoDAO.update(Number(req.params.id), req.body);
+      sincronizarTareaAutomatica(() => TareasDAO.adoptarMatchRelacion(Number(req.params.id), false));
       sincronizarTareaAutomatica(() => TareasDAO.sincronizarRelacion(Number(req.params.id), !!old && old.estado !== req.body.estado));
       // Los alumnos que han salido de la relacion pierden sus tareas de documentos.
       const siguen = new Set((req.body.alumnos ?? []).map((a: { id: number }) => a.id));

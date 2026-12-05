@@ -19,7 +19,15 @@ export type EstadoTarea = 'PENDIENTE' | 'REALIZADA';
  * seguimiento y valoracion son de cada alumno: su origenId es el del alumno.
  */
 export type DocumentoAlumno = 'plan_formativo' | 'seguimiento' | 'valoracion';
-export type OrigenTarea = 'convenio' | 'relacion' | DocumentoAlumno;
+/**
+ * Las de match (GF-84) salen cuando alumno y empresa se interesan el uno por
+ * el otro: sin convenio, la de convenio (origenId: la empresa); con convenio,
+ * la de relacion (origenId: el convenio). Al crearse el convenio o la relacion
+ * pasan a ser su tarea automatica.
+ */
+export type OrigenMatch = 'match_convenio' | 'match_relacion';
+
+export type OrigenTarea = 'convenio' | 'relacion' | DocumentoAlumno | OrigenMatch;
 
 export const DOCUMENTOS_ALUMNO: DocumentoAlumno[] = ['plan_formativo', 'seguimiento', 'valoracion'];
 
@@ -29,7 +37,12 @@ export const NOMBRE_ORIGEN: Record<OrigenTarea, string> = {
   plan_formativo: 'Plan formativo',
   seguimiento: 'Seguimiento',
   valoracion: 'Valoración',
+  match_convenio: 'Match · convenio',
+  match_relacion: 'Match · relación',
 };
+
+/** origenEstado de las tareas de match: no hay convenio o relacion que tenga estado. */
+export const ESTADO_MATCH = 'MATCH';
 
 /** P1 alta (rojo), P2 media (amarillo), P3 baja (verde). GF-79 */
 export type PrioridadTarea = 'P1' | 'P2' | 'P3';
@@ -272,6 +285,39 @@ export function tareaDeConvenio(c: { numConvenio: string; estado: string; empres
     completado: c.estado === 'COMPLETADO',
     alumnoIds: [],
     empresaIds: [c.empresaId],
+  };
+}
+
+const nombreAlumno = (a: { nombre: string; apellidos: string }) => `${a.nombre} ${a.apellidos}`.trim();
+
+/** Tarea de match sin convenio (GF-84): hay que hacer el convenio con la empresa. */
+export function tareaDeMatchConvenio(
+  empresa: { id: number; nombre: string },
+  alumno: { id: number; nombre: string; apellidos: string },
+): DatosTareaAutomatica {
+  return {
+    titulo: `Gestionar convenio de la empresa ${empresa.nombre}`,
+    descripcion: `Gestionar el convenio con la empresa ${empresa.nombre}, que ha hecho match con ${nombreAlumno(alumno)}`,
+    estado: ESTADO_MATCH,
+    completado: false,
+    alumnoIds: [alumno.id],
+    empresaIds: [empresa.id],
+  };
+}
+
+/** Tarea de match con convenio (GF-84): hay que hacer la relacion del alumno. */
+export function tareaDeMatchRelacion(
+  convenio: { numConvenio: string },
+  empresa: { id: number; nombre: string },
+  alumno: { id: number; nombre: string; apellidos: string },
+): DatosTareaAutomatica {
+  return {
+    titulo: `Gestionar relación del convenio ${sinNumero(convenio.numConvenio)} de la empresa ${empresa.nombre}`,
+    descripcion: `Gestionar para la empresa ${empresa.nombre} la relación de ${nombreAlumno(alumno)}, que ha hecho match con ella`,
+    estado: ESTADO_MATCH,
+    completado: false,
+    alumnoIds: [alumno.id],
+    empresaIds: [empresa.id],
   };
 }
 
