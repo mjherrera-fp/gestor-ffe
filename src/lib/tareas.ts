@@ -79,6 +79,19 @@ export interface AsociadoResumen { id: number; nombre: string }
 export interface TareaListado extends Tarea {
   alumnos: AsociadoResumen[];
   empresas: AsociadoResumen[];
+  /** Progreso de sus subtareas (GF-82). */
+  subtareasTotal: number;
+  subtareasHechas: number;
+}
+
+/** Subtarea de una tarea (GF-82): se ordena a mano y se marca como hecha. */
+export interface Subtarea {
+  id: number;
+  tareaId: number;
+  titulo: string;
+  descripcion: string;
+  hecha: boolean;
+  orden: number;
 }
 
 export interface AlumnoTarea {
@@ -126,6 +139,7 @@ export interface EmpresaTarea {
 export interface TareaDetalle extends Tarea {
   alumnos: AlumnoTarea[];
   empresas: EmpresaTarea[];
+  subtareas: Subtarea[];
 }
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -327,4 +341,33 @@ export function tareaDeDocumento(doc: DocumentoAlumno, a: AlumnoDocumentos): Dat
     alumnoIds: [a.alumnoId],
     empresaIds: [a.empresaId],
   };
+}
+
+// ── Subtareas (GF-82) ─────────────────────────────────────────
+
+/** Las pendientes primero en su orden; las hechas al final. */
+export function ordenarSubtareas<T extends Pick<Subtarea, 'hecha' | 'orden' | 'id'>>(subtareas: T[]): T[] {
+  return [...subtareas].sort((a, b) => Number(a.hecha) - Number(b.hecha) || a.orden - b.orden || a.id - b.id);
+}
+
+/** Devuelve el error a mostrar, o null si los datos son validos. */
+export function errorSubtarea(datos: { titulo?: unknown } | null | undefined): string | null {
+  const titulo = String(datos?.titulo ?? '').trim();
+  if (!titulo) return 'El título de la subtarea es obligatorio.';
+  if (titulo.length > 200) return 'El título no puede tener más de 200 caracteres.';
+  return null;
+}
+
+/**
+ * Mueve la subtarea `id` a la posicion de `destinoId` (arrastrar y soltar).
+ * Devuelve los ids en el nuevo orden, o el mismo orden si no aplica.
+ */
+export function moverSubtarea(ids: number[], id: number, destinoId: number): number[] {
+  const desde = ids.indexOf(id);
+  const hasta = ids.indexOf(destinoId);
+  if (desde < 0 || hasta < 0 || desde === hasta) return ids;
+  const nuevo = [...ids];
+  nuevo.splice(desde, 1);
+  nuevo.splice(hasta, 0, id);
+  return nuevo;
 }
