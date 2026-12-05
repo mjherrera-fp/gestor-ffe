@@ -14,6 +14,7 @@ import { Alumno }               from '../../types/index.ts';
 import { Title }                from '../../components/Title.tsx';
 import { BarraSeleccion }       from '../../components/BarraSeleccion.tsx';
 import { MotivoFFEMasivoModal } from './components/MotivoFFEMasivoModal.tsx';
+import { ConfirmarEliminarModal } from '../../components/ConfirmarEliminarModal.tsx';
 
 // ── Helper CV ──
 
@@ -39,9 +40,11 @@ export default function AlumnosView({ cursoId, detalleAcademicoId, onGoToConfig,
   const ctx = useAlumnos(cursoId, detalleAcademicoId);
 
   const [viewingCV, setViewingCV] = useState<Alumno | null>(null);
+  const [cvAEliminar, setCvAEliminar] = useState<Alumno | null>(null);
 
+  // GF-86: se confirma con el mismo modal que el resto de la aplicacion.
   const handleDeleteCV = async (alumno: Alumno) => {
-    if (!window.confirm('¿Eliminar el CV de este alumno?')) return;
+    setCvAEliminar(null);
     await ctx.handleFileDelete(alumno.id!);
     setViewingCV(null);
   };
@@ -368,7 +371,7 @@ export default function AlumnosView({ cursoId, detalleAcademicoId, onGoToConfig,
             <div className="flex items-center justify-end gap-3 mt-4">
               <Title text="Eliminar CV">
                 <button
-                  onClick={() => handleDeleteCV(viewingCV)}
+                  onClick={() => setCvAEliminar(viewingCV)}
                   className="flex items-center gap-2 px-4 py-2 bg-danger-soft text-danger-strong text-sm font-semibold rounded-xl hover:bg-danger/15 transition-all border border-danger/20"
                 >
                   <Trash className="h-4 w-4" /> Eliminar CV
@@ -385,6 +388,13 @@ export default function AlumnosView({ cursoId, detalleAcademicoId, onGoToConfig,
           </div>
         )}
       </Modal>
+
+      <ConfirmarEliminarModal
+        open={cvAEliminar !== null}
+        mensaje={<>Esta acción eliminará el CV de {cvAEliminar?.nombre} {cvAEliminar?.apellidos} de forma permanente y no se puede deshacer.</>}
+        onCancelar={() => setCvAEliminar(null)}
+        onConfirmar={() => { if (cvAEliminar) handleDeleteCV(cvAEliminar); }}
+      />
     </div>
   );
 }

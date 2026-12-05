@@ -354,6 +354,18 @@ app.on('before-quit', () => {
     }
   });
 
+  // GF-86: en Windows, tras un alert/confirm nativo los campos de texto de la
+  // ventana dejan de aceptar el foco hasta que la ventana lo pierde y lo
+  // recupera (bug conocido de Electron). El renderer avisa al cerrar el
+  // dialogo y aqui se fuerza ese cambio de foco.
+  ipcMain.on('ventana-recuperar-foco', (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender);
+    if (!win || win.isDestroyed()) return;
+    win.blur();
+    win.focus();
+    event.sender.focus();
+  });
+
   // Genera un archivo .ics y lo abre con el calendario por defecto del sistema
   ipcMain.handle('calendar-save-ics', async (_event, { content, filename }) => {
     try {

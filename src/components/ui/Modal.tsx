@@ -17,7 +17,7 @@ interface ModalProps {
 // cerraria los dos a la vez.
 const pilaModales: symbol[] = []
 
-function useEscape(open: boolean, onClose?: () => void) {
+export function useEscape(open: boolean, onClose?: () => void) {
   // El cierre se guarda en un ref para no depender de su identidad: los
   // componentes suelen pasar una flecha inline, que cambia en cada render y
   // provocaria resuscripciones continuas del listener.
@@ -51,7 +51,7 @@ function useEscape(open: boolean, onClose?: () => void) {
 // abierto, y al cerrar B restaura 'hidden' y congela la pagina para siempre.
 let bloqueosActivos = 0
 
-function usePreventBodyScroll(open: boolean) {
+export function usePreventBodyScroll(open: boolean) {
   useEffect(() => {
     if (!open) return
 
