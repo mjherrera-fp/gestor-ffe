@@ -4,6 +4,7 @@ import { Alumno, DetalleAcademico, RelacionAlumno } from '../../../types/index.t
 import { EmailAttachment, EmailTargetType } from '../../../types/email.ts';
 import { cargarContextoFechas, crearResolutorFechas } from '../../../lib/calculoFechas.ts';
 import { mostrarToast } from '../../../utils/toast.ts';
+import { mostrarToastDocumentos } from '../../../utils/toastDocumentos.ts';
 import { useSeleccion } from '../../../hooks/useSeleccion.ts';
 import { descargarCVs } from '../../../utils/descargarCVs.ts';
 
@@ -326,7 +327,7 @@ export function useAlumnos(cursoId: number, detalleAcademicoId?: number) {
           body: JSON.stringify({ filename, base64Data: wbData }),
         });
         const data = await res.json();
-        if (data.success) mostrarToast(`Plantilla guardada en docs/${data.filename}`);
+        if (data.success) mostrarToastDocumentos(`Plantilla guardada en docs/${data.filename}`, [data.path]);
       } catch {
         mostrarToast('Error al guardar la plantilla', 'error');
       }

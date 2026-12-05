@@ -4,6 +4,7 @@ import * as XLSX from 'xlsx';
 import { Empresa, TutorEmpresa, EmpresaEstadistica, Curso } from '../../../types/index.ts';
 import { EmailAttachment } from '../../../types/email.ts';
 import { mostrarToast } from '../../../utils/toast.ts';
+import { mostrarToastDocumentos } from '../../../utils/toastDocumentos.ts';
 import { interpolarCuerpo, applyCustomMarkers } from '../../../../templates/emails/emailTemplates.ts';
 
 // ─────────────────────────────────────────
@@ -216,7 +217,7 @@ export function useEmpresas(cursoId: number) {
           body: JSON.stringify({ filename, base64Data: wbData }),
         });
         const data = await res.json();
-        if (data.success) mostrarToast(`Plantilla guardada en docs/${data.filename}`);
+        if (data.success) mostrarToastDocumentos(`Plantilla guardada en docs/${data.filename}`, [data.path]);
       } catch {
         mostrarToast('Error al guardar la plantilla', 'error');
       }

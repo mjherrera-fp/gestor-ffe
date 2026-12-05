@@ -24,6 +24,10 @@ interface Window {
   calendar?: {
     createIcsEvent: (content: string, filename?: string) => Promise<{ ok: boolean; path?: string; error?: string }>;
   };
+  /** GF-83: abre en el explorador un documento generado en docs/ o su carpeta. */
+  documentos?: {
+    mostrarEnCarpeta: (ruta: string) => Promise<{ ok: boolean; error?: string }>;
+  };
   biometric?: {
     status: () => Promise<{ available: boolean; enabled: boolean; credentialId: string | null }>;
     save: (params: { credentialId: string; password: string }) => Promise<{ ok: boolean; error?: string }>;

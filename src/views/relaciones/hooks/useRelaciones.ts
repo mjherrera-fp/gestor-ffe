@@ -38,6 +38,7 @@ import {
 import {uploadGeneratedAttachment} from '../../../utils/emailUtils.ts';
 import {adjuntoDesdeGestor, type TipoDocCorreo} from '../../../utils/emailAdjuntos.ts';
 import {mostrarToast} from '../../../utils/toast.ts';
+import { mostrarToastDocumentos } from '../../../utils/toastDocumentos.ts';
 import {applyCustomMarkers, interpolarCuerpo} from '../../../../templates/emails/emailTemplates.ts';
 
 //todo el estado y lógica de relaciones-alumnos, incluyendo gestión de alumnos en el formulario, cambios de estado y descargas de planes formativos
@@ -927,7 +928,7 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
                 if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
                 const data = await response.json();
                 if (data.success) {
-                    mostrarToast(`Relación guardada en docs/${data.filename}`);
+                    mostrarToastDocumentos(`Relación guardada en docs/${data.filename}`, [data.path]);
                 }
             } catch {
                 mostrarToast('Error al guardar la relación', 'error');
@@ -980,7 +981,7 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
                 if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
                 const data = await response.json();
                 if (data.success) {
-                    mostrarToast(`Plan formativo guardado en docs/${data.filename}`);
+                    mostrarToastDocumentos(`Plan formativo guardado en docs/${data.filename}`, [data.path]);
                 }
             } catch {
                 mostrarToast(`Error al guardar el plan de ${nombreAlumno}`, 'error');
@@ -1031,7 +1032,7 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
                 if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
                 const data = await response.json();
                 if (data.success) {
-                    mostrarToast(`Seguimiento guardado en docs/${data.filename}`);
+                    mostrarToastDocumentos(`Seguimiento guardado en docs/${data.filename}`, [data.path]);
                 }
             } catch {
                 mostrarToast(`Error al guardar el seguimiento de ${nombreAlumno}`, 'error');
@@ -1086,7 +1087,7 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
                 if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
                 const data = await response.json();
                 if (data.success) {
-                    mostrarToast(`Carta guardada en docs/${data.filename}`);
+                    mostrarToastDocumentos(`Carta guardada en docs/${data.filename}`, [data.path]);
                 }
             } catch {
                 mostrarToast('Error al guardar la carta', 'error');
@@ -1137,7 +1138,7 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
                 if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
                 const data = await response.json();
                 if (data.success) {
-                    mostrarToast(`Calendario guardado en docs/${data.filename}`);
+                    mostrarToastDocumentos(`Calendario guardado en docs/${data.filename}`, [data.path]);
                 }
             } catch {
                 mostrarToast(`Error al guardar el calendario de ${nombreAlumno}`, 'error');
@@ -1188,7 +1189,7 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
                 if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
                 const data = await response.json();
                 if (data.success) {
-                    mostrarToast(`Valoración guardada en docs/${data.filename}`);
+                    mostrarToastDocumentos(`Valoración guardada en docs/${data.filename}`, [data.path]);
                 }
             } catch {
                 mostrarToast(`Error al guardar la valoración de ${nombreAlumno}`, 'error');
@@ -1292,37 +1293,47 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
             // ── MODO CREAR: solo disparar generaciones, el servidor guarda en docs/ ──
             if (modoCreacion === 'crear') {
                 const tareasCrear: (() => Promise<void>)[] = [];
+                // GF-83: rutas de lo generado, para abrir su carpeta común desde el toast.
+                const rutasGeneradas: string[] = [];
+                const generar = (url: string) => async () => {
+                    try {
+                        const res = await fetch(url);
+                        if (!res.ok) return;
+                        const data = await res.json().catch(() => null);
+                        if (data?.success && typeof data.path === 'string') rutasGeneradas.push(data.path);
+                    } catch {}
+                };
                 for (const relacion of relaciones) {
                     for (const alumno of relacion.alumnos) {
                         if (!alumno.relacionId) continue;
                         if (selectedDocs.plan) {
                             const urlPlanPdf = `/api/relaciones-alumnos/${relacion.id}/plan-formativo/pdf?alumnoId=${alumno.id}&t=${Date.now()}`;
                             const urlPlanDocx = `/api/relaciones-alumnos/${relacion.id}/plan-formativo?alumnoId=${alumno.id}&t=${Date.now()}`;
-                            tareasCrear.push(async () => { try { await fetch(urlPlanPdf); } catch {} });
-                            tareasCrear.push(async () => { try { await fetch(urlPlanDocx); } catch {} });
+                            tareasCrear.push(generar(urlPlanPdf));
+                            tareasCrear.push(generar(urlPlanDocx));
                         }
                         if (selectedDocs.seguimiento) {
                             const url = `/api/relaciones-alumnos/${relacion.id}/seguimiento?alumnoId=${alumno.id}&t=${Date.now()}`;
-                            tareasCrear.push(async () => { try { await fetch(url); } catch {} });
+                            tareasCrear.push(generar(url));
                         }
                         if (selectedDocs.valoracion) {
                             const url = `/api/relaciones-alumnos/${relacion.id}/valoracion?alumnoId=${alumno.id}&t=${Date.now()}`;
-                            tareasCrear.push(async () => { try { await fetch(url); } catch {} });
+                            tareasCrear.push(generar(url));
                         }
                         if (selectedDocs.calendario) {
                             const url = `/api/relaciones-alumnos/${relacion.id}/calendario?alumnoId=${alumno.id}&t=${Date.now()}`;
-                            tareasCrear.push(async () => { try { await fetch(url); } catch {} });
+                            tareasCrear.push(generar(url));
                         }
                     }
                     if (relacionSeleccionada) {
                         const urlRelPdf = `/api/relaciones-alumnos/${relacion.id}/documento/pdf?t=${Date.now()}`;
                         const urlRelDocx = `/api/relaciones-alumnos/${relacion.id}/documento?t=${Date.now()}`;
-                        tareasCrear.push(async () => { try { await fetch(urlRelPdf); } catch {} });
-                        tareasCrear.push(async () => { try { await fetch(urlRelDocx); } catch {} });
+                        tareasCrear.push(generar(urlRelPdf));
+                        tareasCrear.push(generar(urlRelDocx));
                     }
                     if (selectedDocs.carta) {
                         const url = `/api/relaciones-alumnos/${relacion.id}/carta/pdf?t=${Date.now()}`;
-                        tareasCrear.push(async () => { try { await fetch(url); } catch {} });
+                        tareasCrear.push(generar(url));
                     }
                 }
                 let completadas = 0;
@@ -1336,7 +1347,8 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
                 }
                 setDownloadStatus('¡Todos los documentos guardados en docs/!');
                 setDownloadProgress(100);
-                mostrarToast('Documentos guardados en la carpeta docs/');
+                if (rutasGeneradas.length === 0) mostrarToast('No se pudo guardar ningún documento.', 'error');
+                else mostrarToastDocumentos(`${rutasGeneradas.length} documento${rutasGeneradas.length === 1 ? '' : 's'} guardado${rutasGeneradas.length === 1 ? '' : 's'} en la carpeta docs/`, rutasGeneradas);
                 setIsDownloadingMasivo(false);
                 return;
             }
