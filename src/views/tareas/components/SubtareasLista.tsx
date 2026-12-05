@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Check, Edit2, GripVertical, ListChecks, Plus, Trash2, X } from 'lucide-react';
 import { errorSubtarea, moverSubtarea, ordenarSubtareas, type Subtarea } from '../../../lib/tareas.ts';
 import { ConfirmarEliminarModal } from '../../../components/ConfirmarEliminarModal.tsx';
+import { Title } from '../../../components/Title.tsx';
 
 interface Props {
   tareaId: number;
@@ -186,12 +187,14 @@ export function SubtareasLista({ tareaId, subtareas, soloLectura, onCambio }: Pr
           {lista.length > 0 && <span className="normal-case tracking-normal font-semibold">({hechas}/{lista.length})</span>}
         </h4>
         {lista.length > 0 && (
-          <div className="flex items-center gap-2 min-w-[6rem] flex-1 max-w-[12rem]" title={`${porcentaje} % hecho`}>
-            <div className="h-1.5 flex-1 rounded-full bg-surface-hover overflow-hidden">
-              <div className={`h-full rounded-full transition-all ${porcentaje === 100 ? 'bg-success' : 'bg-primary'}`} style={{ width: `${porcentaje}%` }} />
+          <Title text={`${hechas} de ${lista.length} subtareas hechas`} className="flex min-w-[6rem] flex-1 max-w-[12rem]">
+            <div className="flex items-center gap-2 w-full">
+              <div className="h-1.5 flex-1 rounded-full bg-surface-hover overflow-hidden">
+                <div className={`h-full rounded-full transition-all ${porcentaje === 100 ? 'bg-success' : 'bg-primary'}`} style={{ width: `${porcentaje}%` }} />
+              </div>
+              <span className="text-[11px] font-bold text-text-muted">{porcentaje} %</span>
             </div>
-            <span className="text-[11px] font-bold text-text-muted">{porcentaje} %</span>
-          </div>
+          </Title>
         )}
       </div>
 
@@ -224,13 +227,17 @@ export function SubtareasLista({ tareaId, subtareas, soloLectura, onCambio }: Pr
                   arrastrandoId === s.id ? 'opacity-50 border-primary border-dashed' : 'border-border-base'
                 } ${s.hecha ? 'bg-surface-hover/50' : 'bg-surface-card'}`}
               >
-                <span
-                  className={`mt-0.5 shrink-0 ${arrastrable ? 'cursor-grab text-text-muted/60 group-hover:text-text-muted' : 'invisible'}`}
-                  aria-hidden={!arrastrable}
-                  title="Arrastra para cambiar el orden"
-                >
-                  <GripVertical className="h-4 w-4" />
-                </span>
+                {arrastrable ? (
+                  <Title text="Arrastra para cambiar el orden" className="mt-0.5 shrink-0">
+                    <span className="block cursor-grab text-text-muted/60 group-hover:text-text-muted">
+                      <GripVertical className="h-4 w-4" />
+                    </span>
+                  </Title>
+                ) : (
+                  <span className="mt-0.5 shrink-0 invisible" aria-hidden>
+                    <GripVertical className="h-4 w-4" />
+                  </span>
+                )}
                 <button
                   onClick={() => !soloLectura && marcar(s)}
                   disabled={soloLectura}
@@ -251,12 +258,16 @@ export function SubtareasLista({ tareaId, subtareas, soloLectura, onCambio }: Pr
                 </div>
                 {!soloLectura && (
                   <div className="shrink-0 flex items-center gap-0.5 opacity-0 group-hover:opacity-100 focus-within:opacity-100 transition-opacity">
-                    <button onClick={() => setEditandoId(s.id)} aria-label={`Editar «${s.titulo}»`} className="p-1 rounded text-text-muted hover:text-primary hover:bg-surface-hover">
-                      <Edit2 className="h-3.5 w-3.5" />
-                    </button>
-                    <button onClick={() => setAEliminar(s)} aria-label={`Eliminar «${s.titulo}»`} className="p-1 rounded text-text-muted hover:text-danger hover:bg-danger-soft">
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </button>
+                    <Title text="Editar subtarea">
+                      <button onClick={() => setEditandoId(s.id)} aria-label={`Editar «${s.titulo}»`} className="p-1 rounded text-text-muted hover:text-primary hover:bg-surface-hover">
+                        <Edit2 className="h-3.5 w-3.5" />
+                      </button>
+                    </Title>
+                    <Title text="Eliminar subtarea">
+                      <button onClick={() => setAEliminar(s)} aria-label={`Eliminar «${s.titulo}»`} className="p-1 rounded text-text-muted hover:text-danger hover:bg-danger-soft">
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </button>
+                    </Title>
                   </div>
                 )}
               </li>

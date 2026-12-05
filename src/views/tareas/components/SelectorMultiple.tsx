@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Check, Search, X } from 'lucide-react';
+import { LimpiarBusqueda } from '../../../components/LimpiarBusqueda.tsx';
 
 export interface OpcionSelector {
   id: number;
@@ -54,7 +55,7 @@ export function SelectorMultiple({ titulo, opciones, seleccion, onChange, vacio 
         </div>
       )}
       <div className="border border-border-base rounded-lg overflow-hidden">
-        <div className="flex items-center gap-2 px-3 py-1.5 border-b border-border-base bg-surface-subtle">
+        <div className="relative flex items-center gap-2 pl-3 pr-8 py-1.5 border-b border-border-base bg-surface-subtle">
           <Search className="h-3.5 w-3.5 text-text-muted shrink-0" />
           <input
             value={busqueda}
@@ -62,6 +63,7 @@ export function SelectorMultiple({ titulo, opciones, seleccion, onChange, vacio 
             placeholder="Buscar..."
             className="w-full bg-transparent text-xs outline-none py-1"
           />
+          <LimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
         </div>
         <ul className="max-h-40 overflow-y-auto">
           {filtradas.length === 0 ? (

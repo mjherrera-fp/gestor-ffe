@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Building2, CalendarClock, CheckCircle2, Circle, ClipboardList, ListChecks, Loader2, Plus, Search, Users } from 'lucide-react';
+import { LimpiarBusqueda } from '../../components/LimpiarBusqueda.tsx';
 import { Title } from '../../components/Title.tsx';
 import { ConfirmarEliminarModal } from '../../components/ConfirmarEliminarModal.tsx';
 import { fechaCorta, localISO, tareaVencida, type EstadoTarea, type TareaDetalle, type TareaListado } from '../../lib/tareas.ts';
@@ -193,9 +194,10 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
                 </button>
               ))}
             </div>
-            <div className="flex items-center gap-2 flex-1 min-w-[12rem] px-3 py-2 rounded-lg border border-border-base">
+            <div className="relative flex items-center gap-2 flex-1 min-w-[12rem] pl-3 pr-8 py-2 rounded-lg border border-border-base">
               <Search className="h-4 w-4 text-text-muted shrink-0" />
               <input value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscar por título, alumno o empresa..." className="w-full bg-transparent text-sm outline-none" />
+              <LimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
             </div>
           </div>
 
@@ -238,24 +240,27 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
                         <Vencimiento tarea={t} />
                         <OrigenBadge origen={t.origenTipo} />
                         {t.subtareasTotal > 0 && (
-                          <span
-                            className={`flex items-center gap-1 text-xs font-semibold ${t.subtareasHechas === t.subtareasTotal ? 'text-success-strong' : 'text-text-muted'}`}
-                            title={`${t.subtareasHechas} de ${t.subtareasTotal} subtareas hechas`}
-                          >
-                            <ListChecks className="h-3.5 w-3.5" /> {t.subtareasHechas}/{t.subtareasTotal}
-                          </span>
+                          <Title text={`${t.subtareasHechas} de ${t.subtareasTotal} subtareas hechas`}>
+                            <span className={`flex items-center gap-1 text-xs font-semibold ${t.subtareasHechas === t.subtareasTotal ? 'text-success-strong' : 'text-text-muted'}`}>
+                              <ListChecks className="h-3.5 w-3.5" /> {t.subtareasHechas}/{t.subtareasTotal}
+                            </span>
+                          </Title>
                         )}
                         {t.alumnos.length > 0 && (
-                          <span className="flex items-center gap-1 text-xs text-text-muted" title={t.alumnos.map(a => a.nombre).join(', ')}>
-                            <Users className="h-3.5 w-3.5" />
-                            {t.alumnos.length === 1 ? t.alumnos[0].nombre : `${t.alumnos.length} alumnos`}
-                          </span>
+                          <Title text={t.alumnos.map(a => a.nombre).join('\n')}>
+                            <span className="flex items-center gap-1 text-xs text-text-muted">
+                              <Users className="h-3.5 w-3.5" />
+                              {t.alumnos.length === 1 ? t.alumnos[0].nombre : `${t.alumnos.length} alumnos`}
+                            </span>
+                          </Title>
                         )}
                         {t.empresas.length > 0 && (
-                          <span className="flex items-center gap-1 text-xs text-text-muted" title={t.empresas.map(e => e.nombre).join(', ')}>
-                            <Building2 className="h-3.5 w-3.5" />
-                            {t.empresas.length === 1 ? t.empresas[0].nombre : `${t.empresas.length} empresas`}
-                          </span>
+                          <Title text={t.empresas.map(e => e.nombre).join('\n')}>
+                            <span className="flex items-center gap-1 text-xs text-text-muted">
+                              <Building2 className="h-3.5 w-3.5" />
+                              {t.empresas.length === 1 ? t.empresas[0].nombre : `${t.empresas.length} empresas`}
+                            </span>
+                          </Title>
                         )}
                       </div>
                     </div>

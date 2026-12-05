@@ -482,13 +482,14 @@ export default function App() {
               <item.icon className="h-5 w-5" />
               <span>{item.label}</span>
               {item.id === 'tareas' && tareasPendientes > 0 && !item.disabled && (
-                <span
-                  className="ml-auto min-w-5 h-5 px-1.5 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center"
-                  title={`${tareasPendientes} tarea${tareasPendientes === 1 ? '' : 's'} pendiente${tareasPendientes === 1 ? '' : 's'}`}
-                  aria-label={`${tareasPendientes} pendientes`}
-                >
-                  {tareasPendientes > 99 ? '99+' : tareasPendientes}
-                </span>
+                <Title text={`${tareasPendientes} tarea${tareasPendientes === 1 ? '' : 's'} pendiente${tareasPendientes === 1 ? '' : 's'}`} className="ml-auto">
+                  <span
+                    className="min-w-5 h-5 px-1.5 rounded-full bg-primary text-white text-[10px] font-bold flex items-center justify-center"
+                    aria-label={`${tareasPendientes} pendientes`}
+                  >
+                    {tareasPendientes > 99 ? '99+' : tareasPendientes}
+                  </span>
+                </Title>
               )}
             </button>
           ))}

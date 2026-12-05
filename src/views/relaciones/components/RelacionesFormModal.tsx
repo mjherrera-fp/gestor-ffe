@@ -1,5 +1,6 @@
 import React from 'react';
 import {ArrowLeftRight, Building2, Calendar, CalendarOff, Clock, Info, Plus, User, X} from 'lucide-react';
+import { LimpiarBusqueda } from '../../../components/LimpiarBusqueda.tsx';
 import {
   Alumno,
   Convenio,
@@ -208,13 +209,16 @@ export function RelacionFormModal({
 
                   <div className="space-y-4">
                     <div className="relative">
-                      <input
-                        type="text"
-                        className="w-full bg-surface-card border border-border-base rounded-xl px-4 py-3 text-sm font-medium focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none"
-                        placeholder="Buscar por nombre..."
-                        value={searchTermAlumno}
-                        onChange={e => setSearchTermAlumno(e.target.value)}
-                      />
+                      <div className="relative">
+                        <input
+                          type="text"
+                          className="w-full bg-surface-card border border-border-base rounded-xl pl-4 pr-9 py-3 text-sm font-medium focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none"
+                          placeholder="Buscar por nombre..."
+                          value={searchTermAlumno}
+                          onChange={e => setSearchTermAlumno(e.target.value)}
+                        />
+                        <LimpiarBusqueda valor={searchTermAlumno} onLimpiar={() => setSearchTermAlumno('')} className="absolute right-4 top-1/2 -translate-y-1/2" />
+                      </div>
                       <p className="text-[10px] text-text-muted mt-1 ml-1 italic">
                         * No aparecen los que ya están en otra relación ni los que ya has añadido a esta.
                       </p>
@@ -418,18 +422,28 @@ export function RelacionFormModal({
                     {/* Buscador de convenio */}
                     <div className="relative">
                       <label className="text-[10px] font-bold text-text-muted uppercase ml-1">Convenio</label>
-                      <input
-                        type="text"
-                        className="w-full bg-surface-card border border-border-base rounded-xl px-4 py-2.5 text-sm font-medium focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none"
-                        placeholder="Buscar convenio..."
-                        value={searchTermConvenio}
-                        onChange={e => {
-                          setSearchTermConvenio(e.target.value);
-                          setFormData(prev => ({ ...prev, convenioId: undefined }));
-                          setIsConvenioDropdownOpen(true);
-                        }}
-                        onFocus={() => setIsConvenioDropdownOpen(true)}
-                      />
+                      <div className="relative">
+                        <input
+                          type="text"
+                          className="w-full bg-surface-card border border-border-base rounded-xl pl-4 pr-9 py-2.5 text-sm font-medium focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none"
+                          placeholder="Buscar convenio..."
+                          value={searchTermConvenio}
+                          onChange={e => {
+                            setSearchTermConvenio(e.target.value);
+                            setFormData(prev => ({ ...prev, convenioId: undefined }));
+                            setIsConvenioDropdownOpen(true);
+                          }}
+                          onFocus={() => setIsConvenioDropdownOpen(true)}
+                        />
+                        <LimpiarBusqueda
+                          valor={searchTermConvenio}
+                          onLimpiar={() => {
+                            setSearchTermConvenio('');
+                            setFormData(prev => ({ ...prev, convenioId: undefined }));
+                          }}
+                          className="absolute right-4 top-1/2 -translate-y-1/2"
+                        />
+                      </div>
                       {isConvenioDropdownOpen && (searchTermConvenio || filteredConvenios.length > 0) && (
                         <div className="absolute z-20 w-full mt-1 bg-surface-card border border-border-base rounded-xl shadow-2xl max-h-48 overflow-y-auto">
                           {filteredConvenios.map(c => (

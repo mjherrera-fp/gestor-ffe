@@ -25,6 +25,7 @@ import {
   Users,
   X
 } from 'lucide-react';
+import { LimpiarBusqueda } from '../../../components/LimpiarBusqueda.tsx';
 import {CustomSelect} from '../../../components/CustomSelect.tsx';
 import {cambiarEnvioEmail, useEnvioEmail} from '../../../hooks/useEnvioEmail.ts';
 import {Contacto, GrupoContacto} from '../../../types/email.ts';
@@ -1951,13 +1952,16 @@ export function TabCorreo({ emailConfig, onChange, saving, success, error, onSub
                     </button>
                   ))}
                 </div>
-                <input
-                  type="text"
-                  value={grupoSearchTerm}
-                  onChange={e => { setGrupoSearchTerm(e.target.value); searchGrupoContacts(e.target.value, grupoSearchSource); }}
-                  placeholder="Buscar..."
-                  className={inputClass}
-                />
+                <div className="relative">
+                  <input
+                    type="text"
+                    value={grupoSearchTerm}
+                    onChange={e => { setGrupoSearchTerm(e.target.value); searchGrupoContacts(e.target.value, grupoSearchSource); }}
+                    placeholder="Buscar..."
+                    className={`${inputClass} pr-8`}
+                  />
+                  <LimpiarBusqueda valor={grupoSearchTerm} onLimpiar={() => { setGrupoSearchTerm(''); searchGrupoContacts('', grupoSearchSource); }} />
+                </div>
                 {grupoSearchResults.length > 0 && (
                   <div className="mt-2 border border-border-base rounded-lg max-h-40 overflow-y-auto">
                     {grupoSearchResults.map((r, i) => (

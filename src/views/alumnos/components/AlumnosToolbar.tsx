@@ -4,6 +4,7 @@ import {
   GraduationCap, Mail, FileArchive, X,
   Plus, Send, Building2, GitPullRequest, TriangleAlert, Clock,
 } from 'lucide-react';
+import { LimpiarBusqueda } from '../../../components/LimpiarBusqueda.tsx';
 import { CustomSelect } from '../../../components/CustomSelect.tsx';
 import { Title } from '../../../components/Title.tsx';
 import { Modal } from '../../../components/ui/Modal.tsx';
@@ -163,8 +164,9 @@ export function AlumnosToolbar({
               placeholder="Buscar por nombre, apellidos, DNI, email..."
               value={searchTerm}
               onChange={e => onSearchChange(e.target.value)}
-              className="w-full pl-10 pr-4 py-2 bg-surface-card border border-border-base rounded-lg text-sm text-text-main focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all font-sans"
+              className="w-full pl-10 pr-8 py-2 bg-surface-card border border-border-base rounded-lg text-sm text-text-main focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all font-sans"
             />
+            <LimpiarBusqueda valor={searchTerm} onLimpiar={() => onSearchChange('')} />
           </div>
 
           <div className="flex gap-2">

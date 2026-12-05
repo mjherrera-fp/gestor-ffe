@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { Search } from 'lucide-react';
+import { LimpiarBusqueda } from '../../../components/LimpiarBusqueda.tsx';
 import { SeguridadSocialData } from '../../../types/index.ts';
 import { SeguridadSocialTable } from './SeguridadSocialTable.tsx';
 
@@ -102,8 +103,9 @@ export function SeguridadSocialTab({ ctx }: { ctx: Ctx }) {
             value={searchTerm}
             onChange={e => setSearchTerm(e.target.value)}
             placeholder="Buscar alumno..."
-            className="pl-9 pr-4 py-2 text-sm bg-surface-card border border-border-base rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+            className="pl-9 pr-8 py-2 text-sm bg-surface-card border border-border-base rounded-lg w-full focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
           />
+          <LimpiarBusqueda valor={searchTerm} onLimpiar={() => setSearchTerm('')} />
         </div>
 
         <div className="flex items-center gap-1 bg-surface-hover p-0.5 rounded-lg">
