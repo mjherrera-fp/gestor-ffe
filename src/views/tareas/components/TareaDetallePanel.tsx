@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Building2, CalendarClock, CheckCircle2, Clock, Edit2, Mail, MapPin, Phone, RotateCcw, Trash2, User, UserCheck, Users } from 'lucide-react';
 import { fechaCorta, localISO, tareaVencida, type AlumnoTarea, type EmpresaTarea, type TareaDetalle } from '../../../lib/tareas.ts';
 import { OrigenBadge, PrioridadBadge } from './PrioridadBadge.tsx';
@@ -147,12 +147,19 @@ export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar, 
   // Se abre la pestana que tenga algo; al cambiar de tarea se vuelve a elegir.
   const inicial: PestanaDetalle = tarea.alumnos.length === 0 && tarea.empresas.length > 0 ? 'empresas' : 'alumnos';
   const [pestana, setPestana] = useState<PestanaDetalle>(inicial);
-  useEffect(() => { setPestana(inicial); }, [tarea.id]);
+  const contenedor = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    setPestana(inicial);
+    contenedor.current?.scrollTo({ top: 0 });
+  }, [tarea.id]);
 
   const sinAsociaciones = tarea.alumnos.length === 0 && tarea.empresas.length === 0;
 
+  // GF-85: todo el detalle desplaza dentro de la altura maxima del panel. Antes
+  // solo lo hacia la lista de alumnos y empresas, que con una descripcion larga
+  // y varias subtareas se quedaba sin sitio y el resto se cortaba.
   return (
-    <div className="flex flex-col min-h-0">
+    <div ref={contenedor} className="flex flex-col flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div className="p-5 border-b border-border-base space-y-3">
         <div className="flex items-start justify-between gap-3">
           <h3 className={`text-lg font-bold text-text-main break-words ${realizada ? 'line-through decoration-text-muted/60' : ''}`}>{tarea.titulo}</h3>
@@ -208,7 +215,7 @@ export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar, 
         <p className="p-5 text-sm text-text-muted italic">Esta tarea no está asociada a ningún alumno ni empresa.</p>
       ) : (
         <>
-          <div className="px-5 pt-3">
+          <div className="px-5 pt-3 sticky top-0 z-10 bg-surface-card">
             <Pestanas<PestanaDetalle>
               activa={pestana}
               onCambiar={setPestana}
@@ -218,7 +225,7 @@ export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar, 
               ]}
             />
           </div>
-          <div role="tabpanel" className="p-5 overflow-y-auto">
+          <div role="tabpanel" className="p-5">
             {pestana === 'alumnos'
               ? <ListaAlumnos alumnos={tarea.alumnos} vacio="Esta tarea no está asociada a ningún alumno." />
               : tarea.empresas.length === 0
