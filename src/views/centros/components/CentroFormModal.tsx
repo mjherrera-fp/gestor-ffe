@@ -112,7 +112,8 @@ export function CentroFormModal({
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-8 space-y-4 overflow-y-auto max-h-[calc(90vh-140px)] flex-1">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div className="p-8 space-y-4 overflow-y-auto flex-1 min-h-0">
           <div>
             <label className={labelClass}>Nombre del Centro<span className="text-red-500 ml-0.5">*</span></label>
             <input
@@ -187,13 +188,16 @@ export function CentroFormModal({
               {errors.email && <p className={errMsgCls}>{errors.email}</p>}
             </div>
           </div>
+          </div>
 
-          <button
-            type="submit"
-            className="w-full bg-primary text-white py-4 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-primary/90 transition-all mt-6 shadow-xl shadow-primary/20"
-          >
-            Guardar Centro Educativo
-          </button>
+          <div className="px-8 py-5 border-t border-border-base bg-surface-subtle shrink-0">
+            <button
+              type="submit"
+              className="w-full bg-primary text-white py-4 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-primary/90 transition-all shadow-xl shadow-primary/20"
+            >
+              Guardar Centro Educativo
+            </button>
+          </div>
         </form>
       </Modal>
     );

@@ -70,14 +70,14 @@ function FolderPickerModal({open, onClose, onSelect, serverUrl, username, passwo
 
     return (
         <Modal open={open} onClose={onClose} maxWidth="lg" cardClass="rounded-3xl">
-            <div className="px-6 pt-6 pb-4 border-b border-border-base flex items-center justify-between">
+            <div className="px-6 pt-6 pb-4 border-b border-border-base flex items-center justify-between shrink-0">
                 <h3 className="text-lg font-black text-text-main">Seleccionar carpeta</h3>
                 <button onClick={onClose}
                         className="p-1.5 text-text-muted hover:text-text-main rounded-lg hover:bg-surface-hover transition-all">
                     <X className="h-5 w-5"/>
                 </button>
             </div>
-            <div className="p-6 space-y-4">
+            <div className="p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
                 {/* Breadcrumb */}
                 <div className="flex items-center gap-1 text-xs font-bold text-text-muted">
                     {breadcrumbs.map((part, i) => (
@@ -134,7 +134,10 @@ function FolderPickerModal({open, onClose, onSelect, serverUrl, username, passwo
                         </div>
                     )}
                 </div>
+            </div>
 
+            {/* GF-91: botones siempre a la vista */}
+            <div className="px-6 py-4 border-t border-border-base bg-surface-subtle shrink-0">
                 <div className="flex gap-3">
                     <button onClick={onClose}
                             className="flex-1 py-2.5 text-sm font-bold text-text-muted hover:bg-surface-hover rounded-xl border border-border-base transition-all">

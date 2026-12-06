@@ -86,8 +86,8 @@ export function AnulacionFFEModal({ open, rel, alumnoId, onClose, onPreview, onS
           No se ha encontrado al alumno en la relación.
         </div>
       ) : (
-        <div className="p-6">
-          <div className="flex items-center justify-between mb-6">
+        <div className="p-6 flex flex-col flex-1 min-h-0">
+          <div className="flex items-center justify-between mb-6 shrink-0">
             <div className="flex items-center gap-3">
               <div className="p-2 rounded-lg bg-danger-soft text-danger-strong">
                 <Ban className="h-5 w-5" />
@@ -104,7 +104,8 @@ export function AnulacionFFEModal({ open, rel, alumnoId, onClose, onPreview, onS
             </button>
           </div>
 
-          <div className="space-y-4 mb-6">
+          {/* GF-91: solo desplaza el contenido; los botones quedan a la vista. */}
+          <div className="space-y-4 mb-6 flex-1 min-h-0 overflow-y-auto">
             <div className="bg-surface-subtle/60 border border-border-base rounded-xl p-3 space-y-1.5 text-xs">
               <div className="flex justify-between">
                 <span className="text-text-muted font-semibold">Referencia</span>
@@ -177,7 +178,7 @@ export function AnulacionFFEModal({ open, rel, alumnoId, onClose, onPreview, onS
             </div>
           </div>
 
-          <div className="flex gap-3">
+          <div className="flex gap-3 shrink-0">
             <button
               onClick={onClose}
               className="flex-1 py-3 text-sm font-bold text-text-muted hover:bg-surface-hover rounded-xl border border-border-base transition-all font-sans"

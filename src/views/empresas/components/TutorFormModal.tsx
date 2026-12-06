@@ -53,7 +53,8 @@ export function TutorFormModal({ open, editing, formData, onChange, onSubmit, on
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-8 space-y-4 overflow-y-auto flex-1">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div className="p-8 space-y-4 overflow-y-auto flex-1 min-h-0">
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className={labelCls}>Nombre<span className="text-red-500 ml-0.5">*</span></label>
@@ -108,8 +109,10 @@ export function TutorFormModal({ open, editing, formData, onChange, onSubmit, on
             {errors.tlfn && <p className={errMsgCls}>{errors.tlfn}</p>}
           </div>
 
-          {/* Botones */}
-          <div className="flex gap-3 pt-6">
+          </div>
+
+          {/* Botones: siempre a la vista (GF-91) */}
+          <div className="px-8 py-5 border-t border-border-base bg-surface-subtle shrink-0 flex gap-3">
             <button
               type="button"
               onClick={onClose}

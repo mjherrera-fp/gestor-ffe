@@ -52,7 +52,8 @@ export function CursoFormModal({
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-8 space-y-6 overflow-y-auto flex-1">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div className="p-8 space-y-6 overflow-y-auto flex-1 min-h-0">
 
           {/* Descripción */}
           <div>
@@ -93,8 +94,10 @@ export function CursoFormModal({
             </div>
           </div>
 
-          {/* Botones */}
-          <div className="flex gap-3 pt-6 shrink-0">
+          </div>
+
+          {/* Botones: siempre a la vista (GF-91) */}
+          <div className="px-8 py-5 border-t border-border-base bg-surface-subtle shrink-0 flex gap-3">
             <button
               type="button"
               onClick={onClose}

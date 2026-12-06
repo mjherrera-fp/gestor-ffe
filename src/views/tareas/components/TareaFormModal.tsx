@@ -72,7 +72,8 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, onClose, onGu
         </button>
       </div>
 
-      <form onSubmit={guardar} className="p-6 space-y-4 overflow-y-auto flex-1">
+      <form onSubmit={guardar} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+        <div className="p-6 space-y-4 overflow-y-auto flex-1 min-h-0">
         <div className="grid grid-cols-1 sm:grid-cols-[1fr_11rem] gap-4">
           <div>
             <label className={labelCls}>Título<span className="text-danger ml-0.5">*</span></label>
@@ -144,8 +145,10 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, onClose, onGu
         </p>
 
         {error && <p className="text-sm font-medium text-danger">{error}</p>}
+        </div>
 
-        <div className="flex items-center gap-2 pt-2">
+        {/* GF-91: los botones quedan siempre a la vista, fuera de la zona que desplaza. */}
+        <div className="px-6 py-4 border-t border-border-base bg-surface-subtle shrink-0 flex items-center gap-2">
           <button type="button" onClick={onClose} className="flex-1 text-xs font-bold uppercase text-text-muted bg-surface-hover hover:bg-surface-strong rounded-lg py-2.5 transition-colors">
             Cancelar
           </button>

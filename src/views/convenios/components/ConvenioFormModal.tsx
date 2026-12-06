@@ -86,7 +86,8 @@ export function ConvenioFormModal({
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-10 space-y-8 overflow-y-auto flex-1">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div className="p-10 space-y-8 overflow-y-auto flex-1 min-h-0">
 
           {/* Centro Educativo */}
           <div>
@@ -212,8 +213,10 @@ export function ConvenioFormModal({
             </label>
           </div>
 
-          {/* Botones */}
-          <div className="pt-8 border-t border-border-base flex gap-4">
+          </div>
+
+          {/* Botones: siempre a la vista (GF-91) */}
+          <div className="px-10 py-5 border-t border-border-base bg-surface-subtle shrink-0 flex gap-4">
             <button
               type="button"
               onClick={onClose}

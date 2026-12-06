@@ -367,8 +367,8 @@ export function AlumnosTable({ alumnos, onEdit, onDelete, onAcademicDetail, onEm
 
     {/* ─── MODAL MOTIVO FFE ─── */}
     <Modal open={ffeModalAlumnoId !== null} onClose={() => setFfeModalAlumnoId(null)} maxWidth="sm">
-      <div className="p-6">
-        <div className="flex items-center justify-between mb-6">
+      <div className="p-6 flex flex-col flex-1 min-h-0">
+        <div className="flex items-center justify-between mb-6 shrink-0">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-warning-soft text-warning-strong">
               <BadgeX className="h-5 w-5" />
@@ -390,9 +390,9 @@ export function AlumnosTable({ alumnos, onEdit, onDelete, onAcademicDetail, onEm
             <Loader2 className="h-6 w-6 animate-spin text-warning-strong" />
           </div>
         ) : (
-          <div className="space-y-4">
-            <p className="text-xs text-text-muted">Selecciona el motivo por el que el alumno no cursa FFE:</p>
-            <div className="space-y-2">
+          <div className="space-y-4 flex flex-col flex-1 min-h-0">
+            <p className="text-xs text-text-muted shrink-0">Selecciona el motivo por el que el alumno no cursa FFE:</p>
+            <div className="space-y-2 overflow-y-auto flex-1 min-h-0">
               {ffeMotivos.map(m => (
                 <label
                   key={m.id}
@@ -414,7 +414,7 @@ export function AlumnosTable({ alumnos, onEdit, onDelete, onAcademicDetail, onEm
                 </label>
               ))}
             </div>
-            <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-base">
+            <div className="flex items-center justify-end gap-3 pt-4 border-t border-border-base shrink-0">
               <button
                 type="button"
                 onClick={() => setFfeModalAlumnoId(null)}
