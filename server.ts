@@ -1554,6 +1554,12 @@ async function startServer() {
     if (!conv) return res.status(404).json({error: 'Convenio no encontrado'});
     res.json(conv);
   });
+  // GF-93: alumnos a cuyas carpetas del cloud se puede subir el convenio.
+  app.get('/api/convenios/:id/alumnos-cloud', (req, res) => {
+    const alumnos = ConvenioDAO.getAlumnosCloud(Number(req.params.id));
+    if (!alumnos) return res.status(404).json({error: 'Convenio no encontrado'});
+    res.json(alumnos);
+  });
   app.post('/api/convenios', (req, res) => {
     const { convenio } = req.body;
     if (!convenio.empresaId) return res.status(400).json({ error: 'La empresa supervisora es obligatoria.' });
