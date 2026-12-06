@@ -1145,6 +1145,35 @@ export const ConvenioDAO = {
   getEmpresaIdsConConvenio: (): number[] => {
     return (db.prepare('SELECT DISTINCT empresaId FROM convenios').all() as { empresaId: number }[]).map(r => r.empresaId);
   },
+  /**
+   * Alumnos del curso del convenio que pueden recibir el convenio en su
+   * carpeta del cloud. Se marcan como sugeridos los que estan en una relacion
+   * de este convenio ('relacion') y los que tienen match con la empresa y aun
+   * no tienen relacion ('match'). Los sugeridos van primero.
+   */
+  getAlumnosCloud: (convenioId: number) => {
+    const conv = db.prepare('SELECT empresaId, cursoId FROM convenios WHERE id = ?').get(convenioId) as { empresaId: number; cursoId: number } | undefined;
+    if (!conv) return undefined;
+    const rows = db.prepare(`
+      SELECT a.id, a.nombre, a.apellidos, a.dni, a.detalleAcademicoId,
+        CASE
+          WHEN r.convenioId = ? THEN 'relacion'
+          WHEN a.relacionId IS NULL AND (
+            SELECT COUNT(DISTINCT i.interesado) FROM intereses i
+            WHERE i.alumnoId = a.id AND i.empresaId = ? AND i.interesado IN ('alumno', 'empresa')
+          ) = 2 THEN 'match'
+          ELSE NULL
+        END AS motivo
+      FROM alumnos a
+      LEFT JOIN relaciones r ON r.id = a.relacionId
+      WHERE a.cursoId = ?
+    `).all(convenioId, conv.empresaId, conv.cursoId) as { id: number; nombre: string; apellidos: string; dni: string; detalleAcademicoId: number | null; motivo: 'relacion' | 'match' | null }[];
+    const orden = (m: string | null) => (m === 'relacion' ? 0 : m === 'match' ? 1 : 2);
+    return rows.sort((x, y) =>
+      orden(x.motivo) - orden(y.motivo)
+      || x.apellidos.localeCompare(y.apellidos, 'es')
+      || x.nombre.localeCompare(y.nombre, 'es'));
+  },
 };
 
 export const ComunicacionDATDAO = {

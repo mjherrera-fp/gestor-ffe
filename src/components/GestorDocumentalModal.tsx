@@ -27,6 +27,20 @@ interface Props {
     fechaComunicacion?: string;
 }
 
+interface AlumnoCloud {
+    id: number;
+    nombre: string;
+    apellidos: string;
+    detalleAcademicoId: number | null;
+    motivo: 'relacion' | 'match' | null;
+}
+
+/** Carpeta del ciclo configurada en Cloud, sin barra final. */
+function carpetaCiclo(config: Record<string, string>, detalleAcademicoId?: number | null): string {
+    const key = detalleAcademicoId ? `folder_${detalleAcademicoId}` : null;
+    return ((key && config[key]) || config.folder_default || '/').replace(/\/+$/, '');
+}
+
 function defaultFilename(entityRef: string, entityNombre: string, prefijo: string): string {
     const parts = entityRef.split('/');
     const ref = parts.length > 1 ? parts[parts.length - 1].trim() : entityRef.trim();
@@ -68,6 +82,10 @@ export function GestorDocumentalModal({
     const [nextcloudResult, setNextcloudResult] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
     const [relacionCodigoGrupo, setRelacionCodigoGrupo] = useState('');
     const [cloudConfigured, setCloudConfigured] = useState(false);
+    // GF-93: convenio completado -> el profesor elige a que alumnos subirlo.
+    const [alumnosCloud, setAlumnosCloud] = useState<AlumnoCloud[] | null>(null);
+    const [seleccionCloud, setSeleccionCloud] = useState<Set<number>>(new Set());
+    const [carpetasCloud, setCarpetasCloud] = useState<Record<string, string>>({});
     const inputRef = useRef<HTMLInputElement>(null);
 
     const apiBase = `/api/documentos/${entidad}`;
@@ -315,7 +333,7 @@ export function GestorDocumentalModal({
             let successCount = 0;
             const errors: string[] = [];
 
-            for (const folderPath of nextcloudFolderPaths) {
+            for (const folderPath of rutasSubida) {
                 try {
                     const uploadRes = await fetch('/api/nextcloud/upload', {
                         method: 'POST',
@@ -387,6 +405,7 @@ export function GestorDocumentalModal({
     const openNextCloudConfirm = async (docId: number) => {
         setNextcloudDocId(docId);
         setNextcloudResult(null);
+        setAlumnosCloud(null);
         try {
             const configRes = await fetch('/api/profesor/config/cloud');
             if (!configRes.ok) {
@@ -425,6 +444,14 @@ export function GestorDocumentalModal({
                 }
                 setNextcloudFolderPaths([folder]);
                 setNextcloudConfirmOpen(true);
+            } else if (entidad === 'convenio' && estado === 'COMPLETADO') {
+                const res = await fetch(`/api/convenios/${entidadId}/alumnos-cloud`);
+                const lista: AlumnoCloud[] = res.ok ? await res.json() : [];
+                setCarpetasCloud(config);
+                setAlumnosCloud(lista);
+                setSeleccionCloud(new Set(lista.filter(a => a.motivo).map(a => a.id)));
+                setNextcloudFolderPaths([carpetaCiclo(config, detalleAcademicoId) || '/']);
+                setNextcloudConfirmOpen(true);
             } else if ((estado === 'COMPLETADO' || estado === 'RECIBIDO') && alumnos && alumnos.length > 0) {
                 const folderKey = detalleAcademicoId ? `folder_${detalleAcademicoId}` : null;
                 const baseFolder = (folderKey && config[folderKey]) || config.folder_default || '/';
@@ -445,6 +472,22 @@ export function GestorDocumentalModal({
             setNextcloudConfirmOpen(true);
         }
     };
+
+    // Con selector de alumnos (convenio completado) cada alumno marcado recibe
+    // el documento en ciclo/{apellidos}, {nombre}; sin marcar ninguno, en el ciclo.
+    const rutasSubida = useMemo(() => {
+        if (!alumnosCloud) return nextcloudFolderPaths;
+        const marcados = alumnosCloud.filter(a => seleccionCloud.has(a.id));
+        if (marcados.length === 0) return nextcloudFolderPaths;
+        return marcados.map(a =>
+            `${carpetaCiclo(carpetasCloud, a.detalleAcademicoId ?? detalleAcademicoId)}/${a.apellidos}, ${a.nombre}`);
+    }, [alumnosCloud, seleccionCloud, carpetasCloud, nextcloudFolderPaths, detalleAcademicoId]);
+
+    const toggleAlumnoCloud = (id: number) => setSeleccionCloud(prev => {
+        const next = new Set(prev);
+        if (next.has(id)) next.delete(id); else next.add(id);
+        return next;
+    });
 
     const formatDate = (dateStr: string) => {
         try {
@@ -765,7 +808,7 @@ export function GestorDocumentalModal({
                 <div
                     className="fixed inset-0 bg-overlay backdrop-blur-sm flex items-center justify-center z-70 p-4">
                     <div
-                        className="bg-surface-card rounded-4xl shadow-2xl w-full max-w-sm overflow-hidden animate-in zoom-in-95 duration-200 relative">
+                        className={`bg-surface-card rounded-4xl shadow-2xl w-full ${alumnosCloud && !nextcloudResult && !nextcloudUploading ? 'max-w-lg' : 'max-w-sm'} max-h-[calc(100vh-2rem)] overflow-y-auto animate-in zoom-in-95 duration-200 relative`}>
                         <button
                             onClick={() => {
                                 setNextcloudConfirmOpen(false);
@@ -829,14 +872,46 @@ export function GestorDocumentalModal({
                                     <Cloud className="h-8 w-8"/>
                                 </div>
                                 <h3 className="text-xl font-black text-text-main mb-3">Subir a NextCloud</h3>
+                                {alumnosCloud && (
+                                    <div className="text-left mb-4">
+                                        <p className="text-sm text-text-muted font-medium mb-2">
+                                            Alumnos en cuya carpeta se subirá el convenio:
+                                        </p>
+                                        {alumnosCloud.length === 0 ? (
+                                            <p className="text-xs text-text-muted italic">No hay alumnos en el curso.</p>
+                                        ) : (
+                                            <div className="border border-border-base rounded-xl max-h-56 overflow-y-auto divide-y divide-border-base">
+                                                {alumnosCloud.map(a => (
+                                                    <label key={a.id}
+                                                           className="flex items-center gap-3 px-3 py-2 cursor-pointer hover:bg-surface-hover">
+                                                        <input
+                                                            type="checkbox"
+                                                            checked={seleccionCloud.has(a.id)}
+                                                            onChange={() => toggleAlumnoCloud(a.id)}
+                                                            className="h-4 w-4 accent-primary shrink-0"
+                                                        />
+                                                        <span className="text-sm text-text-main flex-1 min-w-0 truncate">
+                                                            {a.apellidos}, {a.nombre}
+                                                        </span>
+                                                        {a.motivo && (
+                                                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full bg-primary-light text-primary shrink-0">
+                                                                {a.motivo === 'relacion' ? 'Relación' : 'Match'}
+                                                            </span>
+                                                        )}
+                                                    </label>
+                                                ))}
+                                            </div>
+                                        )}
+                                    </div>
+                                )}
                                 <p className="text-sm text-text-muted font-medium mb-4">
                                     Se va a subir el documento seleccionado
-                                    a {nextcloudFolderPaths.length > 1 ? `las ${nextcloudFolderPaths.length} carpetas` : 'la carpeta'} de
+                                    a {rutasSubida.length > 1 ? `las ${rutasSubida.length} carpetas` : 'la carpeta'} de
                                     NextCloud:
                                 </p>
                                 <div
                                     className="bg-surface-subtle border border-border-base rounded-xl px-4 py-3 mb-8 text-xs font-mono font-bold text-text-muted break-all space-y-1 max-h-40 overflow-y-auto">
-                                    {nextcloudFolderPaths.map((p, i) => (
+                                    {rutasSubida.map((p, i) => (
                                         <div key={i}>{p || '/'}</div>
                                     ))}
                                 </div>
