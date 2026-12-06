@@ -640,6 +640,21 @@ const limpiarFestivos = () => {
   db.prepare("UPDATE centros_educativos SET festivos = '[]'").run();
 };
 
+/**
+ * GF-92: las tareas son del curso. Con el curso se van sus alumnos, relaciones
+ * e intereses, y las tareas se quedaban sin alumnos y, las automaticas,
+ * apuntando a matches y relaciones que ya no existen. Se borran todas, con sus
+ * avisos, subtareas y asociaciones (igual que `TareasDAO.borrar`, sin fiarse
+ * del ON DELETE CASCADE).
+ */
+const borrarTareas = () => {
+  db.prepare('DELETE FROM avisos WHERE tarea_id IS NOT NULL').run();
+  db.prepare('DELETE FROM tarea_subtareas').run();
+  db.prepare('DELETE FROM tarea_alumnos').run();
+  db.prepare('DELETE FROM tarea_empresas').run();
+  db.prepare('DELETE FROM tareas').run();
+};
+
 export const CursoDAO = {
   getAll: () => db.prepare('SELECT * FROM cursos').all() as Curso[],
   getById: (id: number) => db.prepare('SELECT * FROM cursos WHERE id = ?').get(id) as Curso | undefined,
@@ -660,6 +675,7 @@ export const CursoDAO = {
       delRelaciones.run(id);
       delAlumnos.run(id);
       limpiarFestivos();
+      borrarTareas();
       delCurso.run(id);
     })();
   },
@@ -671,8 +687,9 @@ export const CursoDAO = {
    * entero. Antes se borraba al abrir el formulario, de modo que cancelar
    * dejaba la aplicacion sin curso y con los alumnos ya perdidos.
    *
-   * Comparte `limpiarFestivos` con `delete`: las dos rutas dejan la aplicacion
-   * lista para el curso nuevo, con los festivos por reaplicar.
+   * Comparte `limpiarFestivos` y `borrarTareas` con `delete`: las dos rutas
+   * dejan la aplicacion lista para el curso nuevo, con los festivos por
+   * reaplicar y sin las tareas del anterior.
    */
   replaceAll: (curso: Curso) => {
     const delRelaciones = db.prepare(
@@ -685,6 +702,7 @@ export const CursoDAO = {
       delRelaciones.run();
       delAlumnos.run();
       limpiarFestivos();
+      borrarTareas();
       delCurso.run();
       return insCurso.run(curso.descripcion, curso.fechaInicio, curso.fechaFin).lastInsertRowid;
     })();

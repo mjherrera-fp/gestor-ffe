@@ -27,7 +27,7 @@ export default function CursosView({ cursos, onUpdate }: Props) {
             </div>
             <h3 className="text-lg font-bold text-text-main mb-2">¿Eliminar curso?</h3>
             <p className="text-text-muted text-sm mb-6">
-              Se eliminarán los estudiantes, relaciones e intereses asociados. Los convenios y empresas se conservarán.
+              Se eliminarán los estudiantes, relaciones, intereses y tareas asociados. Los convenios y empresas se conservarán.
             </p>
             <div className="flex gap-3">
               <button
@@ -68,6 +68,7 @@ export default function CursosView({ cursos, onUpdate }: Props) {
               <li className="flex items-center gap-2"><span className="text-danger font-bold">•</span> Estudiantes</li>
               <li className="flex items-center gap-2"><span className="text-danger font-bold">•</span> Relaciones</li>
               <li className="flex items-center gap-2"><span className="text-danger font-bold">•</span> Intereses</li>
+              <li className="flex items-center gap-2"><span className="text-danger font-bold">•</span> Tareas y sus avisos</li>
               <li className="flex items-center gap-2 text-success"><span className="font-bold">✓</span> Empresas, convenios y estadísticas se conservan</li>
             </ul>
             <div className="flex gap-3">
