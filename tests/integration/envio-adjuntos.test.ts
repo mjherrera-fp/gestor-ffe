@@ -969,3 +969,37 @@ describe('tareas automáticas al hacer match', () => {
     expect((await todas()).some(x => x.id === t.id)).toBe(false);
   });
 });
+
+/**
+ * GF-92: al crear un curso nuevo se borran todas las tareas, con sus avisos y
+ * subtareas. Va al final: el curso nuevo sustituye a todos los anteriores.
+ */
+describe('curso nuevo', () => {
+  it('borra todas las tareas, sus subtareas y sus avisos; empresas y convenios siguen', async () => {
+    const curso = (await (await pedir('/api/cursos', 'POST', { descripcion: 'Viejo', fechaInicio: '2025-09-01', fechaFin: '2026-06-30' })).json()).id;
+    const alumnoId = (await (await pedir('/api/alumnos', 'POST', {
+      nombre: 'Eva', apellidos: 'Curso', dni: '99999999R', numSS: '', tlfn: '699999999', emailEduca: 'eva@educa.test',
+      emailPersonal: 'eva@test.local', fechaNacimiento: '2000-01-01', fechaInicio: '', fechaFin: '', cursoId: curso, totalHorasFFE: 370,
+    })).json()).id;
+    const empresaId = (await (await pedir('/api/empresas', 'POST', {
+      nombre: 'Empresa Curso', cif: 'B99999999', direccion: 'C/ Uno', ciudad: 'Madrid', email: 'ec@test.local', tlfn: '910000000',
+    })).json()).id;
+    const ayer = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const tareaId = (await (await pedir('/api/tareas', 'POST', {
+      titulo: 'Del curso viejo', fechaVencimiento: ayer, alumnoIds: [alumnoId], empresaIds: [empresaId],
+    })).json()).id;
+    await pedir(`/api/tareas/${tareaId}/subtareas`, 'POST', { titulo: 'Sub' });
+    const avisos = async () => (await (await pedir('/api/avisos/generate', 'POST')).json()) as Array<{ tarea_id: number | null }>;
+    expect((await avisos()).some(a => a.tarea_id === tareaId)).toBe(true);
+
+    expect((await pedir('/api/cursos/reemplazar', 'POST', { descripcion: 'Nuevo', fechaInicio: '2026-09-01', fechaFin: '2027-06-30' })).status).toBe(200);
+
+    const pendientes = await (await pedir('/api/tareas?estado=PENDIENTE')).json();
+    const realizadas = await (await pedir('/api/tareas?estado=REALIZADA')).json();
+    expect([...pendientes, ...realizadas]).toEqual([]);
+    expect((await pedir(`/api/tareas/${tareaId}`)).status).toBe(404);
+    expect((await avisos()).filter(a => a.tarea_id !== null && a.tarea_id !== undefined)).toEqual([]);
+    const empresas = await (await pedir('/api/empresas')).json();
+    expect(empresas.some((e: { id: number }) => e.id === empresaId)).toBe(true);
+  });
+});
