@@ -238,6 +238,7 @@ export const getStatusBadgeColor = (estado: string, type: string): string => {
     if (estado === ConvenioEstado.PENDIENTE_FIRMA_EMPRESA)   return COLOR_ESPERA_FIRMA;
     if (estado === ConvenioEstado.PENDIENTE_ENVIAR_DIRECTOR) return COLOR_EN_CURSO;
     if (estado === ConvenioEstado.PENDIENTE_FIRMA_DIRECTOR)  return COLOR_ESPERA_FIRMA;
+    if (estado === ConvenioEstado.PENDIENTE_VALIDACION)      return COLOR_EN_CURSO;
     if (estado === ConvenioEstado.COMPLETADO)                return COLOR_TERMINADO;
   } else if (type === 'relacion') {
     if (estado === RelacionEstado.PENDIENTE_ENVIAR_EMPRESA)  return COLOR_EN_CURSO;
