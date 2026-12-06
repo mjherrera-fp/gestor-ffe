@@ -289,6 +289,8 @@ export enum ConvenioEstado {
   PENDIENTE_FIRMA_EMPRESA = 'PENDIENTE_FIRMA_EMPRESA',
   PENDIENTE_ENVIAR_DIRECTOR = 'PENDIENTE_ENVIAR_DIRECTOR',
   PENDIENTE_FIRMA_DIRECTOR = 'PENDIENTE_FIRMA_DIRECTOR',
+  // GF-94: firmado por direccion, falta que el profesor lo valide.
+  PENDIENTE_VALIDACION = 'PENDIENTE_VALIDACION',
   COMPLETADO = 'COMPLETADO'
 }
 
@@ -346,6 +348,7 @@ export const ConvenioEstadoLabels: Record<ConvenioEstado, string> = {
   [ConvenioEstado.PENDIENTE_FIRMA_EMPRESA]: 'Pendiente firma empresa',
   [ConvenioEstado.PENDIENTE_ENVIAR_DIRECTOR]: 'Pendiente enviar a director',
   [ConvenioEstado.PENDIENTE_FIRMA_DIRECTOR]: 'Pendiente firma director',
+  [ConvenioEstado.PENDIENTE_VALIDACION]: 'Pendiente validación',
   [ConvenioEstado.COMPLETADO]: 'Completado'
 };
 

@@ -13,6 +13,7 @@ const NIVELES: Record<ConvenioEstado, NivelEstado> = {
   [ConvenioEstado.PENDIENTE_FIRMA_EMPRESA]:   'ESPERA_FIRMA',
   [ConvenioEstado.PENDIENTE_ENVIAR_DIRECTOR]: 'EN_CURSO',
   [ConvenioEstado.PENDIENTE_FIRMA_DIRECTOR]:  'ESPERA_FIRMA',
+  [ConvenioEstado.PENDIENTE_VALIDACION]:      'EN_CURSO',
   [ConvenioEstado.COMPLETADO]:                'TERMINADO',
 };
 

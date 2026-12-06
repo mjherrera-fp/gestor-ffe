@@ -10,6 +10,11 @@ import {
   getPrevPlanEstado,
 } from '../src/views/relaciones/utils/relacionesUtils.ts';
 import {
+  getStatusButton as getConvenioStatusButton,
+  getNextConvenioEstado,
+  getPrevConvenioEstado,
+} from '../src/views/convenios/utils/conveniosUtils.ts';
+import {
   PlanFormativoEstado,
   RelacionEstado,
   SeguimientoEstado,
@@ -257,6 +262,7 @@ describe('la escala de estados es la misma en todos los modulos', () => {
     ['convenio/firma empresa', ConvenioEstado.PENDIENTE_FIRMA_EMPRESA, 'ESPERA_FIRMA'],
     ['convenio/enviar director', ConvenioEstado.PENDIENTE_ENVIAR_DIRECTOR, 'EN_CURSO'],
     ['convenio/firma director', ConvenioEstado.PENDIENTE_FIRMA_DIRECTOR, 'ESPERA_FIRMA'],
+    ['convenio/validacion', ConvenioEstado.PENDIENTE_VALIDACION, 'EN_CURSO'],
     ['convenio/completado', ConvenioEstado.COMPLETADO, 'TERMINADO'],
     ['dat/enviar director', ComunicacionDATEstado.PENDIENTE_ENVIAR_DIRECTOR, 'EN_CURSO'],
     ['dat/firma director', ComunicacionDATEstado.PENDIENTE_FIRMA_DIRECTOR, 'ESPERA_FIRMA'],
@@ -363,5 +369,37 @@ describe('las etiquetas de estado dicen lo mismo en todos los modulos', () => {
     expect(PlanFormativoEstadoLabels[PlanFormativoEstado.COMPLETADO]).toBe('Completado');
     expect(ConvenioEstadoLabels[ConvenioEstado.COMPLETADO]).toBe('Completado');
     expect(ComunicacionDATEstadoLabels[ComunicacionDATEstado.COMPLETADO]).toBe('Completado');
+  });
+});
+
+// GF-94: tras recibirlo de direccion el convenio queda pendiente de validar, y
+// solo al validarlo pasa a completado.
+describe('flujo del convenio', () => {
+  const ORDEN = [
+    ConvenioEstado.PENDIENTE_ENVIAR,
+    ConvenioEstado.PENDIENTE_FIRMA_EMPRESA,
+    ConvenioEstado.PENDIENTE_ENVIAR_DIRECTOR,
+    ConvenioEstado.PENDIENTE_FIRMA_DIRECTOR,
+    ConvenioEstado.PENDIENTE_VALIDACION,
+    ConvenioEstado.COMPLETADO,
+  ];
+
+  it('avanza y retrocede paso a paso, con la validacion antes de completado', () => {
+    for (let i = 0; i < ORDEN.length - 1; i++) {
+      expect(getNextConvenioEstado(ORDEN[i]), ORDEN[i]).toBe(ORDEN[i + 1]);
+      expect(getPrevConvenioEstado(ORDEN[i + 1]), ORDEN[i + 1]).toBe(ORDEN[i]);
+    }
+  });
+
+  it('recibir de direccion es una recepcion intermedia y validar la cierra', () => {
+    expect(getConvenioStatusButton(ConvenioEstado.PENDIENTE_FIRMA_DIRECTOR)?.color).toBe(RECEPCION);
+    const validar = getConvenioStatusButton(ConvenioEstado.PENDIENTE_VALIDACION);
+    expect(validar?.label).toBe('Validar convenio');
+    expect(validar?.color).toBe(FINAL);
+    expect(getConvenioStatusButton(ConvenioEstado.COMPLETADO)).toBeNull();
+  });
+
+  it('el estado nuevo tiene etiqueta', () => {
+    expect(ConvenioEstadoLabels[ConvenioEstado.PENDIENTE_VALIDACION]).toBe('Pendiente validación');
   });
 });
