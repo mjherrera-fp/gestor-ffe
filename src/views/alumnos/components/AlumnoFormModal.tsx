@@ -76,7 +76,8 @@ export function AlumnoFormModal({
         )}
 
         {/* Formulario */}
-        <form onSubmit={handleSubmit} className="p-8 grid grid-cols-1 md:grid-cols-2 gap-4 overflow-y-auto flex-1">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div className="p-8 grid grid-cols-1 md:grid-cols-2 gap-4 overflow-y-auto flex-1 min-h-0">
           <div>
             <label className={labelClass}>Nombre<span className="text-red-500 ml-0.5">*</span></label>
             <input
@@ -200,8 +201,10 @@ export function AlumnoFormModal({
             />
           </div>
 
-          {/* Botones */}
-          <div className="md:col-span-2 flex flex-col sm:flex-row gap-3 pt-4">
+          </div>
+
+          {/* Botones: siempre a la vista (GF-91) */}
+          <div className="px-8 py-5 border-t border-border-base bg-surface-subtle shrink-0 flex flex-col sm:flex-row gap-3">
             <button
               type="button"
               onClick={onClose}

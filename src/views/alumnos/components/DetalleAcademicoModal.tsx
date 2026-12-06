@@ -67,7 +67,8 @@ export default function DetalleAcademicoModal({ open, alumno, onClose }: Props) 
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-8 overflow-y-auto flex-1">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div className="p-8 overflow-y-auto flex-1 min-h-0">
           <div className="mb-6">
             <label className="block text-[10px] font-bold text-text-muted uppercase tracking-wider mb-2">Seleccionar Centro / Ciclo / Grupo</label>
             <div>
@@ -83,11 +84,12 @@ export default function DetalleAcademicoModal({ open, alumno, onClose }: Props) 
             </div>
           </div>
 
-          <p className="text-xs text-text-muted leading-relaxed mb-8 bg-surface-subtle p-4 rounded-xl border border-dashed border-border-base">
+          <p className="text-xs text-text-muted leading-relaxed bg-surface-subtle p-4 rounded-xl border border-dashed border-border-base">
             Si no encuentras el detalle académico, créalo primero en la sección de <strong>Profesor</strong> del menú principal.
           </p>
+          </div>
 
-          <div className="flex flex-col sm:flex-row gap-4">
+          <div className="px-8 py-5 border-t border-border-base bg-surface-subtle shrink-0 flex flex-col sm:flex-row gap-4">
             <button type="button" onClick={onClose} className="w-full py-3 border border-border-base rounded-xl font-bold text-xs uppercase tracking-widest text-text-muted hover:bg-surface-hover transition-all">
               Cancelar
             </button>

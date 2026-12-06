@@ -63,8 +63,8 @@ export function ComunicacionDatFormModal({open, editingItem, detalleAcademicoId,
 
     return (
         <Modal open={open} onClose={onClose} maxWidth="lg">
-            <form onSubmit={handleSubmit} className="p-6">
-                <div className="flex items-center justify-between mb-6">
+            <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+                <div className="flex items-center justify-between px-6 pt-6 pb-4 shrink-0">
                     <h3 className="text-lg font-black text-text-main">
                         {editingItem ? 'Editar comunicación' : 'Nueva comunicación'}
                     </h3>
@@ -74,6 +74,7 @@ export function ComunicacionDatFormModal({open, editingItem, detalleAcademicoId,
                     </button>
                 </div>
 
+                <div className="px-6 pb-2 overflow-y-auto flex-1 min-h-0">
                 <div className="mb-4">
                     <label className="block text-xs font-bold text-text-main mb-1.5">Fecha de la comunicación</label>
                     <input
@@ -105,7 +106,7 @@ export function ComunicacionDatFormModal({open, editingItem, detalleAcademicoId,
                     </button>
                 </div>
 
-                <div className="max-h-60 overflow-y-auto space-y-1 border border-border-base rounded-xl p-2 mb-6">
+                <div className="max-h-60 overflow-y-auto space-y-1 border border-border-base rounded-xl p-2 mb-4">
                     {alumnos.length === 0 && (
                         <p className="text-center text-[10px] text-text-muted py-6">No hay estudiantes disponibles</p>
                     )}
@@ -123,7 +124,9 @@ export function ComunicacionDatFormModal({open, editingItem, detalleAcademicoId,
                         </label>
                     ))}
                 </div>
+                </div>
 
+                <div className="px-6 py-4 border-t border-border-base bg-surface-subtle shrink-0">
                 <button
                     type="submit"
                     disabled={!fecha || alumnos.filter(a => a.selected).length === 0}
@@ -131,6 +134,7 @@ export function ComunicacionDatFormModal({open, editingItem, detalleAcademicoId,
                 >
                     {editingItem ? 'Guardar cambios' : 'Crear comunicación'}
                 </button>
+                </div>
             </form>
         </Modal>
     );

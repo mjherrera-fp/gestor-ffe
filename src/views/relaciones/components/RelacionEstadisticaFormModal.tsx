@@ -53,7 +53,8 @@ export function RelacionEstadisticaFormModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-8 space-y-5 overflow-y-auto flex-1">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div className="p-8 space-y-5 overflow-y-auto flex-1 min-h-0">
           <div className="space-y-2">
             <p className="text-sm font-bold text-text-main">{empresaNombre}</p>
             <p className="text-[10px] font-bold text-primary uppercase tracking-widest">{curso}</p>
@@ -95,8 +96,10 @@ export function RelacionEstadisticaFormModal({
               size="lg"
             />
           </div>
+          </div>
 
-          <div className="flex gap-3 pt-4">
+          {/* Botones: siempre a la vista (GF-91) */}
+          <div className="px-8 py-5 border-t border-border-base bg-surface-subtle shrink-0 flex gap-3">
             <button
               type="button"
               onClick={onClose}

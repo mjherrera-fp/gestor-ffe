@@ -156,7 +156,7 @@ export function ResultadosAprendizajeModal({
 
   return (
     <Modal open={open} onClose={onClose} maxWidth="3xl" backdropClass="bg-overlay backdrop-blur-md" cardClass="rounded-4xl">
-      <div className="p-8 border-b border-border-base flex items-start justify-between gap-4">
+      <div className="p-8 border-b border-border-base flex items-start justify-between gap-4 shrink-0">
         <div className="flex items-center gap-3 min-w-0">
           <div className="bg-primary/10 p-2.5 rounded-lg shrink-0">
             <Target className="h-5 w-5 text-primary" />
@@ -183,7 +183,7 @@ export function ResultadosAprendizajeModal({
       </div>
 
       <form
-        className="p-8 space-y-6 overflow-y-auto max-h-[calc(90vh-190px)] custom-scrollbar flex-1"
+        className="flex flex-col flex-1 min-h-0 overflow-hidden"
         onSubmit={e => {
           e.preventDefault();
           // El boton esta bloqueado con borrador pendiente, pero el Enter en un
@@ -193,6 +193,7 @@ export function ResultadosAprendizajeModal({
           onSave(ras);
         }}
       >
+        <div className="p-8 space-y-6 overflow-y-auto custom-scrollbar flex-1 min-h-0">
         <div className="bg-surface-subtle/50 rounded-xl p-4 border border-border-base/60 space-y-3">
           <div className="flex items-center justify-between">
             <h4 className="text-[11px] font-black text-text-main uppercase tracking-wider">
@@ -347,8 +348,9 @@ export function ResultadosAprendizajeModal({
             ))
           )}
         </div>
+        </div>
 
-        <div className="flex items-center justify-end gap-3 pt-2 border-t border-border-base">
+        <div className="px-8 py-5 border-t border-border-base bg-surface-subtle shrink-0 flex items-center justify-end gap-3">
           <button
             type="button"
             onClick={onClose}

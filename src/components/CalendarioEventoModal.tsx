@@ -244,7 +244,7 @@ export function CalendarioEventoModal({ open, empresaId, tutorPreseleccionadoId 
       </div>
 
       {/* Contenido */}
-      <div className="px-6 py-5 overflow-y-auto space-y-4">
+      <div className="px-6 py-5 overflow-y-auto flex-1 min-h-0 space-y-4">
         {cargando && (
           <div className="flex items-center justify-center gap-2 py-10 text-sm text-text-muted">
             <Loader2 className="h-5 w-5 animate-spin" /> Cargando datos de la empresa...

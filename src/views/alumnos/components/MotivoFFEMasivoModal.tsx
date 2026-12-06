@@ -71,8 +71,8 @@ export function MotivoFFEMasivoModal({ open, alumnos, onClose, onGuardado }: Pro
 
   return (
     <Modal open={open} onClose={onClose} maxWidth="sm">
-      <div className="p-6">
-        <div className="flex items-center justify-between mb-6">
+      <div className="p-6 flex flex-col flex-1 min-h-0">
+        <div className="flex items-center justify-between mb-6 shrink-0">
           <div className="flex items-center gap-3">
             <div className="p-2 rounded-lg bg-warning-soft text-warning-strong">
               <BadgeX className="h-5 w-5" />
@@ -89,6 +89,8 @@ export function MotivoFFEMasivoModal({ open, alumnos, onClose, onGuardado }: Pro
           </button>
         </div>
 
+        {/* GF-91: solo desplaza el contenido; los botones quedan a la vista. */}
+        <div className="flex-1 min-h-0 overflow-y-auto">
         {asignados > 0 && (
           <p className="mb-4 text-xs font-medium text-warning-strong bg-warning-soft border border-warning/20 rounded-xl px-3 py-2">
             {asignados} de los seleccionados {asignados === 1 ? 'está asignado' : 'están asignados'} a una relación y no
@@ -129,8 +131,9 @@ export function MotivoFFEMasivoModal({ open, alumnos, onClose, onGuardado }: Pro
             </div>
           </div>
         )}
+        </div>
 
-        <div className="flex items-center justify-end gap-3 pt-4 mt-4 border-t border-border-base">
+        <div className="flex items-center justify-end gap-3 pt-4 mt-4 border-t border-border-base shrink-0">
           <button
             type="button"
             onClick={onClose}

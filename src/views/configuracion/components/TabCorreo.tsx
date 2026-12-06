@@ -1478,7 +1478,7 @@ export function TabCorreo({ emailConfig, onChange, saving, success, error, onSub
                 <X className="h-5 w-5 text-text-muted" />
               </button>
             </div>
-            <div className="p-6 overflow-y-auto space-y-5">
+            <div className="p-6 overflow-y-auto flex-1 min-h-0 space-y-5">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 <div>
                   <label className={labelClass}>Nombre</label>
@@ -1717,7 +1717,7 @@ export function TabCorreo({ emailConfig, onChange, saving, success, error, onSub
                 <X className="h-5 w-5 text-text-muted" />
               </button>
             </div>
-            <div className="p-6 overflow-y-auto space-y-5">
+            <div className="p-6 overflow-y-auto flex-1 min-h-0 space-y-5">
               <div>
                 <label className={labelClass}>Nombre del marcador</label>
                 <div className="flex items-center gap-2">
@@ -1845,7 +1845,7 @@ export function TabCorreo({ emailConfig, onChange, saving, success, error, onSub
                 <X className="h-5 w-5 text-text-muted" />
               </button>
             </div>
-            <div className="p-6 space-y-5">
+            <div className="p-6 space-y-5 overflow-y-auto flex-1 min-h-0">
               <div>
                 <label className={labelClass}>Nombre *</label>
                 <input
@@ -2057,7 +2057,7 @@ export function TabCorreo({ emailConfig, onChange, saving, success, error, onSub
             <X className="h-5 w-5 text-text-muted" />
           </button>
         </div>
-        <div className="p-6 space-y-5">
+        <div className="p-6 space-y-5 overflow-y-auto flex-1 min-h-0">
           <div>
             <label className={labelClass}>Introduce los contactos</label>
             <p className="text-xs text-text-muted mb-2">

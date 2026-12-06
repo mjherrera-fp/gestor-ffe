@@ -74,7 +74,8 @@ export function DetalleFormModal({
         </div>
 
         {/* Form */}
-        <form onSubmit={handleSubmit} className="p-8 space-y-6 overflow-y-auto max-h-[calc(90vh-140px)] custom-scrollbar flex-1">
+        <form onSubmit={handleSubmit} className="flex flex-col flex-1 min-h-0 overflow-hidden">
+          <div className="p-8 space-y-6 overflow-y-auto custom-scrollbar flex-1 min-h-0">
 
           {/* ── Datos del ciclo ── */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -177,8 +178,9 @@ export function DetalleFormModal({
               emptyText="No se han añadido días de tutoría todavía."
             />
           </div>
+          </div>
 
-          <div className="pt-6">
+          <div className="px-8 py-5 border-t border-border-base bg-surface-subtle shrink-0">
             <button
               type="submit"
               className="w-full bg-primary text-white py-4 rounded-xl font-black text-xs uppercase tracking-widest hover:bg-primary/90 transition-all shadow-xl shadow-primary/20"
