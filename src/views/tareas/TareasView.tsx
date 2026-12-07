@@ -4,7 +4,7 @@ import { CustomSelect } from '../../components/CustomSelect.tsx';
 import { LimpiarBusqueda } from '../../components/LimpiarBusqueda.tsx';
 import { Title } from '../../components/Title.tsx';
 import { ConfirmarEliminarModal } from '../../components/ConfirmarEliminarModal.tsx';
-import { claveAsignado, fechaCorta, localISO, tareaVencida, TIPOS_ASIGNADO, type AsignadoResumen, type Etiqueta, type EstadoTarea, type TareaDetalle, type TareaListado } from '../../lib/tareas.ts';
+import { ASIGNADO_PROFESOR, claveAsignado, fechaCorta, localISO, tareaVencida, TIPOS_ASIGNADO, type AsignadoResumen, type Etiqueta, type EstadoTarea, type TareaDetalle, type TareaListado } from '../../lib/tareas.ts';
 import { EtiquetaChip } from './components/EtiquetaChip.tsx';
 import { TareaDetallePanel } from './components/TareaDetallePanel.tsx';
 import { TareaFormModal } from './components/TareaFormModal.tsx';
@@ -18,6 +18,8 @@ interface Props {
   /** Tarea a abrir al entrar (desde el aviso de vencimiento). */
   tareaInicialId?: number | null;
 }
+
+const CLAVE_PROFESOR = claveAsignado(ASIGNADO_PROFESOR);
 
 const normalizar = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
@@ -45,6 +47,8 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
   const [vista, setVista] = useState<EstadoTarea>('PENDIENTE');
   const [tareas, setTareas] = useState<TareaListado[]>([]);
   const [cargando, setCargando] = useState(true);
+  // De que pestana es la lista cargada (el resumen no cambia hasta tenerla).
+  const [vistaCargada, setVistaCargada] = useState<EstadoTarea>('PENDIENTE');
   const [busqueda, setBusqueda] = useState('');
   const [seleccionadaId, setSeleccionadaId] = useState<number | null>(tareaInicialId ?? null);
   const [detalle, setDetalle] = useState<TareaDetalle | null>(null);
@@ -66,6 +70,7 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
     } catch {
       setTareas([]);
     } finally {
+      setVistaCargada(estado);
       setCargando(false);
     }
   }, []);
@@ -124,6 +129,12 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
     return [...vistos.values()].sort((x, y) =>
       orden.indexOf(x.tipo) - orden.indexOf(y.tipo) || x.nombre.localeCompare(y.nombre, 'es'));
   }, [tareas]);
+  // Si en la lista nueva (otra pestana, o tras reasignar) ya no esta el
+  // asignado filtrado, el filtro vuelve a "cualquiera".
+  useEffect(() => {
+    if (cargando || !filtroAsignado) return;
+    if (!asignadosListado.some(a => claveAsignado(a) === filtroAsignado)) setFiltroAsignado('');
+  }, [asignadosListado, filtroAsignado, cargando]);
 
   const filtradas = useMemo(() => {
     const q = normalizar(busqueda.trim());
@@ -135,6 +146,8 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
         ...t.etiquetas.map(e => e.nombre), ...t.asignados.map(a => a.nombre),
       ].join(' ')).includes(q)));
   }, [tareas, busqueda, filtroEtiqueta, filtroAsignado]);
+  // GF-96: cuantas de la pestana actual tiene el profesor.
+  const misTareas = useMemo(() => tareas.filter(t => t.asignados.some(a => a.tipo === 'profesor')).length, [tareas]);
   const hayFiltros = !!busqueda.trim() || filtroEtiqueta !== '' || !!filtroAsignado;
 
   const trasCambio = async (id: number | null) => {
@@ -202,6 +215,38 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
           <Plus className="h-4 w-4" /> Nueva tarea
         </button>
       </div>
+
+      {/* GF-96: resumen de la pestana actual (sin filtros). Al recargar se
+          mantiene el anterior para que no salte. */}
+      {!(cargando && tareas.length === 0) && (
+        <div className="flex flex-wrap items-center gap-x-1.5 gap-y-1 px-4 py-3 rounded-xl border border-border-base bg-surface-card shadow-sm text-sm text-text-main">
+          <ClipboardList className="h-4 w-4 text-primary shrink-0 mr-1" />
+          {tareas.length === 0 ? (
+            <span>No hay tareas {vistaCargada === 'PENDIENTE' ? 'pendientes' : 'realizadas'}.</span>
+          ) : (
+            <>
+              <span>
+                Hay <strong>{tareas.length}</strong> {tareas.length === 1 ? 'tarea' : 'tareas'} {vistaCargada === 'PENDIENTE' ? (tareas.length === 1 ? 'pendiente' : 'pendientes') : (tareas.length === 1 ? 'realizada' : 'realizadas')},
+                {' '}{tareas.length === 1 ? 'que' : 'de las cuales'}
+              </span>
+              {misTareas > 0 ? (
+                <Title text="Ver solo las asignadas a ti">
+                  <button
+                    type="button"
+                    onClick={() => setFiltroAsignado(CLAVE_PROFESOR)}
+                    className="font-bold text-primary hover:underline"
+                  >
+                    {tareas.length === 1 ? 'está asignada a ti' : `${misTareas} ${misTareas === 1 ? 'está asignada' : 'están asignadas'} a ti`}
+                  </button>
+                </Title>
+              ) : (
+                <span>{tareas.length === 1 ? 'no está asignada a ti' : 'ninguna está asignada a ti'}</span>
+              )}
+              <span className="-ml-1">.</span>
+            </>
+          )}
+        </div>
+      )}
 
       <div className="flex flex-col lg:flex-row gap-6 items-start">
         {/* ── Listado ── */}
