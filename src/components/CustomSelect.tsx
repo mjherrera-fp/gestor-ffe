@@ -19,9 +19,14 @@ interface Props {
   wrapperClassName?: string;
   prefix?: string;
   suffix?: ReactNode;
+  /**
+   * La lista flota anclada al boton, fuera del contenedor: no la recorta un
+   * padre con overflow oculto y se abre hacia arriba si abajo no cabe.
+   */
+  flotante?: boolean;
 }
 
-export function CustomSelect({ options, value, onChange, label, required, name, classListboxButton, error, wrapperClassName, prefix, suffix }: Props) {
+export function CustomSelect({ options, value, onChange, label, required, name, classListboxButton, error, wrapperClassName, prefix, suffix, flotante }: Props) {
   const selected = options.find(o => o.id === value);
 
   return (
@@ -63,8 +68,9 @@ export function CustomSelect({ options, value, onChange, label, required, name, 
           >
             {/* ListboxOptions en lugar de Listbox.Options */}
             <ListboxOptions
-              className="absolute z-70 mt-2 max-h-60 overflow-auto rounded-2xl bg-surface-card border border-border-base py-2 text-xs shadow-2xl ring-1 ring-black/5 focus:outline-none animate-in fade-in zoom-in-95 duration-200
-               w-max min-w-full left-0">
+              anchor={flotante ? 'bottom start' : undefined}
+              className={`z-70 max-h-60 overflow-auto rounded-2xl bg-surface-card border border-border-base py-2 text-xs shadow-2xl ring-1 ring-black/5 focus:outline-none animate-in fade-in zoom-in-95 duration-200 w-max
+               ${flotante ? '[--anchor-gap:0.5rem] [--anchor-padding:0.5rem] min-w-(--button-width)' : 'absolute mt-2 min-w-full left-0'}`}>
               {options.map((option) => (
                 /* ListboxOption en lugar de Listbox.Option */
                 <ListboxOption

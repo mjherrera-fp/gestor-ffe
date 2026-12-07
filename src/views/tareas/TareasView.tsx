@@ -226,12 +226,14 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
             </div>
             <div className="flex flex-wrap gap-3 w-full">
               <CustomSelect
+                flotante
                 wrapperClassName="flex-1 min-w-[10rem]"
                 value={filtroEtiqueta}
                 onChange={v => setFiltroEtiqueta(v === '' ? '' : Number(v))}
                 options={[{ id: '', label: 'Todas las etiquetas' }, ...etiquetas.map(e => ({ id: e.id, label: e.nombre }))]}
               />
               <CustomSelect
+                flotante
                 wrapperClassName="flex-1 min-w-[10rem]"
                 value={filtroAsignado}
                 onChange={v => setFiltroAsignado(String(v))}
