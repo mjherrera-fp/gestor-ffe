@@ -1,5 +1,5 @@
 import React, {useCallback, useEffect, useState} from 'react';
-import {CheckSquare, Loader2, Pencil, Phone, Plus, Save, Trash2, User, Users, X} from 'lucide-react';
+import {CheckSquare, Loader2, Lock, Pencil, Phone, Plus, Save, Trash2, User, Users, X} from 'lucide-react';
 import { LimpiarBusqueda } from '../../../components/LimpiarBusqueda.tsx';
 import {Contacto, GrupoContacto} from '../../../types/email.ts';
 
@@ -49,6 +49,9 @@ export function TabContactos() {
   const [editGrupo, setEditGrupo] = useState<{ nombre: string; miembros: Array<{ tipoOrigen: string; origenId: number; label: string }> } | null>(null);
   const [editGrupoId, setEditGrupoId] = useState<number | null>(null);
   const [savingGrupo, setSavingGrupo] = useState(false);
+  // GF-96: el «Grupo de tareas» es fijo: no se borra ni se renombra, solo
+  // lleva contactos y puede quedarse vacio.
+  const grupoFijo = grupos.find(g => g.id === editGrupoId)?.sistema === 'tareas';
 
   const [grupoSearchTerm, setGrupoSearchTerm] = useState('');
   const [grupoSearchSource, setGrupoSearchSource] = useState<'contacto' | 'empresa' | 'estudiante' | 'tutor'>('contacto');
@@ -316,6 +319,7 @@ export function TabContactos() {
                     });
                     setEditGrupoId(g.id);
                     setGrupoSearchResults([]);
+                    if (g.sistema) { setGrupoSearchSource('contacto'); setGrupoSearchTerm(''); }
                   }}
                 >
                   <div className="flex-1 min-w-0">
@@ -324,7 +328,17 @@ export function TabContactos() {
                       <span className="text-[10px] font-semibold text-primary bg-primary-light px-1.5 py-0.5 rounded">
                         {(g.miembros || []).length} miembros
                       </span>
+                      {g.sistema && (
+                        <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                          <Lock className="h-3 w-3" /> Fijo
+                        </span>
+                      )}
                     </div>
+                    {g.sistema === 'tareas' && (
+                      <p className="text-xs text-text-muted mt-1">
+                        Solo los contactos de este grupo se pueden asignar a las tareas.
+                      </p>
+                    )}
                     <div className="flex flex-wrap gap-1.5 mt-2">
                       {(g.miembros || []).slice(0, 5).map((m, i) => (
                         <span key={i} className="text-[10px] text-text-muted bg-surface-hover px-1.5 py-0.5 rounded truncate max-w-40">
@@ -347,17 +361,20 @@ export function TabContactos() {
                       });
                       setEditGrupoId(g.id);
                       setGrupoSearchResults([]);
+                      if (g.sistema) { setGrupoSearchSource('contacto'); setGrupoSearchTerm(''); }
                     }}
                   >
                     <Pencil className="h-4 w-4 text-text-muted hover:text-text-main" />
                   </button>
-                  <button
-                    type="button"
-                    className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
-                    onClick={(e) => { e.stopPropagation(); setDeleteConfirm({ type: 'grupo', id: g.id }); }}
-                  >
-                    <Trash2 className="h-4 w-4 text-danger/70 hover:text-danger" />
-                  </button>
+                  {g.sistema ? <span className="w-4 shrink-0" aria-hidden /> : (
+                    <button
+                      type="button"
+                      className="shrink-0 opacity-0 group-hover:opacity-100 transition-opacity"
+                      onClick={(e) => { e.stopPropagation(); setDeleteConfirm({ type: 'grupo', id: g.id }); }}
+                    >
+                      <Trash2 className="h-4 w-4 text-danger/70 hover:text-danger" />
+                    </button>
+                  )}
                 </div>
               ))}
             </div>
@@ -460,16 +477,22 @@ export function TabContactos() {
                   type="text"
                   value={editGrupo.nombre}
                   onChange={e => setEditGrupo({ ...editGrupo, nombre: e.target.value })}
-                  className={inputClass}
+                  className={`${inputClass} disabled:opacity-60 disabled:cursor-not-allowed`}
+                  disabled={grupoFijo}
                   required
                 />
+                {grupoFijo && (
+                  <p className="mt-1 text-[11px] text-text-muted">
+                    Grupo fijo: no se puede renombrar ni eliminar. Solo admite contactos, y son los únicos que se pueden asignar a las tareas.
+                  </p>
+                )}
               </div>
 
               {/* Member search */}
               <div>
                 <label className={labelClass}>Añadir miembros</label>
                 <div className="flex items-center gap-2 mb-3">
-                  {(['contacto', 'empresa', 'estudiante', 'tutor'] as const).map(src => (
+                  {(grupoFijo ? ['contacto'] as const : ['contacto', 'empresa', 'estudiante', 'tutor'] as const).map(src => (
                     <button
                       key={src}
                       type="button"
@@ -551,7 +574,7 @@ export function TabContactos() {
             </div>
             <div className="flex items-center justify-between px-6 py-4 border-t border-border-base bg-surface-subtle shrink-0">
               <div>
-                {editGrupoId && (
+                {editGrupoId && !grupoFijo && (
                   <button
                     type="button"
                     onClick={() => { const id = editGrupoId; setEditGrupo(null); setEditGrupoId(null); setDeleteConfirm({ type: 'grupo', id }); }}
@@ -569,7 +592,7 @@ export function TabContactos() {
                 <button
                   type="button"
                   onClick={handleSaveGrupo}
-                  disabled={savingGrupo || !editGrupo.nombre || editGrupo.miembros.length < 2}
+                  disabled={savingGrupo || (!grupoFijo && (!editGrupo.nombre || editGrupo.miembros.length < 2))}
                   className="flex items-center gap-2 px-6 py-2.5 bg-primary text-white text-sm font-semibold rounded-xl hover:bg-primary/90 disabled:opacity-50 transition-colors"
                 >
                   {savingGrupo ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}

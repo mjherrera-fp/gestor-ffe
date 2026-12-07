@@ -120,6 +120,7 @@ beforeAll(async () => {
     await crear('/api/intereses', { alumnoId: ids[a], empresaId: ids.empresa, interesado: 'alumno' });
   }
   ids.contacto = (await crear('/api/contactos', { nombre: 'Carla Contacto', email: 'carla@test.local' })).id;
+  ids.otroContacto = (await crear('/api/contactos', { nombre: 'Otto Otro', email: 'otto@test.local' })).id;
 }, 90_000);
 
 afterAll(async () => {
@@ -175,8 +176,28 @@ describe('etiquetas de las tareas', () => {
   });
 });
 
+describe('grupo de tareas', () => {
+  it('existe, va primero, empieza vacio y no se borra ni se renombra', async () => {
+    const grupos = await (await pedir('/api/grupos-contactos')).json();
+    expect(grupos[0]).toMatchObject({ nombre: 'Grupo de tareas', sistema: 'tareas', miembros: [] });
+    ids.grupoTareas = grupos[0].id;
+    expect((await pedir(`/api/grupos-contactos/${ids.grupoTareas}`, 'DELETE')).status).toBe(400);
+  });
+
+  it('solo admite contactos, aunque sea uno, y conserva su nombre', async () => {
+    const res = await pedir(`/api/grupos-contactos/${ids.grupoTareas}`, 'PUT', {
+      nombre: 'Otro nombre',
+      miembros: [{ tipoOrigen: 'contacto', origenId: ids.contacto }, { tipoOrigen: 'empresa', origenId: ids.empresa }],
+    });
+    expect(res.status).toBe(200);
+    const g = (await (await pedir('/api/grupos-contactos')).json())[0];
+    expect(g.nombre).toBe('Grupo de tareas');
+    expect(g.miembros.map((m: any) => `${m.tipoOrigen}:${m.nombre}`)).toEqual(['contacto:Carla Contacto']);
+  });
+});
+
 describe('asignacion de tareas', () => {
-  it('ofrece profesor, empresa, tutor, alumnos asociados o que han aplicado (una vez) y contactos', async () => {
+  it('ofrece profesor, empresa, tutor, alumnos asociados o que han aplicado (una vez) y los contactos del grupo de tareas', async () => {
     const res = await pedir(`/api/tareas/asignables?alumnoIds=${ids.Asociado},${ids.Ambos}&empresaIds=${ids.empresa}`);
     expect(res.status, `Salida:\n${salida}`).toBe(200);
     const lista: Array<{ tipo: string; refId: number; nombre: string }> = await res.json();

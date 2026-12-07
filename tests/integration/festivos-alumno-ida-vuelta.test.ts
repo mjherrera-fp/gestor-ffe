@@ -509,7 +509,7 @@ describe('migracion de una instalacion anterior', () => {
     expect(tablaSubtareas, 'La migracion no creo la tabla de subtareas').toBeTruthy();
     // GF-96: etiquetas y asignados de las tareas.
     expect(tablasGF96).toEqual(['etiquetas', 'tarea_asignados', 'tarea_etiquetas']);
-    expect(version).toBe(11);
+    expect(version).toBe(12);
   }, 90_000);
 
   afterAll(async () => {

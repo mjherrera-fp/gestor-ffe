@@ -92,5 +92,7 @@ export interface GrupoMiembroResolved {
 export interface GrupoContacto {
   id: number;
   nombre: string;
+  /** GF-96: 'tareas' en el «Grupo de tareas» (fijo); null en los demas. */
+  sistema?: string | null;
   miembros: GrupoMiembroResolved[];
 }

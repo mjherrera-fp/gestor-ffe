@@ -224,7 +224,7 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, etiquetas, on
           seleccion={asignados}
           onChange={setAsignados}
           vacio={candidatos === null ? 'Cargando...' : 'No hay a quién asignarla'}
-          ayuda="Además del profesor, puedes asignarla a las empresas asociadas, sus tutores, los alumnos asociados o que han aplicado a esas empresas, y tus contactos. Si no eliges a nadie, queda sin asignar."
+          ayuda="Además del profesor, puedes asignarla a las empresas asociadas, sus tutores, los alumnos asociados o que han aplicado a esas empresas, y los contactos del «Grupo de tareas» (Configuración › Contactos). Si no eliges a nadie, queda sin asignar."
         />
         <p className="text-xs text-text-muted">
           La tarea puede no estar asociada a nada. Al llegar la fecha de vencimiento se crea un aviso, que se puede posponer y desaparece al marcar la tarea como realizada.
