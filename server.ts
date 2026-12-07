@@ -1355,14 +1355,21 @@ async function startServer() {
   });
   app.put('/api/etiquetas/:id', (req, res) => {
     const id = Number(req.params.id);
-    const error = errorEtiqueta(req.body);
+    const actual = EtiquetasDAO.get(id);
+    if (!actual) return res.status(404).json({ error: 'Etiqueta no encontrada' });
+    // Las fijas conservan su nombre: solo se valida (y cambia) el color.
+    const nombre = actual.sistema ? actual.nombre : req.body?.nombre;
+    const error = errorEtiqueta({ ...req.body, nombre });
     if (error) return res.status(400).json({ error });
-    if (EtiquetasDAO.existeNombre(req.body.nombre, id)) return res.status(400).json({ error: 'Ya existe una etiqueta con ese nombre.' });
-    if (!EtiquetasDAO.actualizar(id, req.body.nombre, req.body.color)) return res.status(404).json({ error: 'Etiqueta no encontrada' });
+    if (!actual.sistema && EtiquetasDAO.existeNombre(nombre, id)) return res.status(400).json({ error: 'Ya existe una etiqueta con ese nombre.' });
+    EtiquetasDAO.actualizar(id, nombre, req.body.color);
     res.json({ success: true });
   });
   app.delete('/api/etiquetas/:id', (req, res) => {
-    if (!EtiquetasDAO.borrar(Number(req.params.id))) return res.status(404).json({ error: 'Etiqueta no encontrada' });
+    const actual = EtiquetasDAO.get(Number(req.params.id));
+    if (!actual) return res.status(404).json({ error: 'Etiqueta no encontrada' });
+    if (actual.sistema) return res.status(400).json({ error: 'Esta etiqueta es fija: no se puede eliminar.' });
+    EtiquetasDAO.borrar(actual.id);
     res.json({ success: true });
   });
 

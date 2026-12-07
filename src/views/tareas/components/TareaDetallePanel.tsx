@@ -269,6 +269,7 @@ export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar, 
             <UserCheck className="h-3.5 w-3.5" /> Asignada a
           </p>
           <div className="flex flex-wrap gap-1.5">
+            {(tarea.asignados ?? []).length === 0 && <span className="text-xs text-text-muted italic">Sin asignar</span>}
             {(tarea.asignados ?? []).map(a => (
               <span key={`${a.tipo}:${a.refId}`} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-hover text-xs text-text-main max-w-full">
                 <span className="truncate">{a.nombre}</span>

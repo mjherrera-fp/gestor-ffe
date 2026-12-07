@@ -8,7 +8,9 @@ import path from 'path';
 // ─────────────────────────────────────────────────────────────────────
 // GF-96: etiquetas de las tareas (comunes a todas) y a quien se asigna cada
 // tarea: el profesor por defecto, y ademas empresas, sus tutores, los alumnos
-// asociados o que han aplicado a esas empresas, y los contactos.
+// asociados o que han aplicado a esas empresas, y los contactos. Las
+// etiquetas fijas «Asignada a mí» y «Asignada a otros» se ponen solas segun
+// los asignados; no se borran ni se renombran, solo cambian de color.
 //
 // La BBDD es una copia temporal desechable (PORTABLE_EXECUTABLE_DIR).
 // ─────────────────────────────────────────────────────────────────────
@@ -155,7 +157,21 @@ describe('etiquetas de las tareas', () => {
     const editada = await pedir(`/api/etiquetas/${ids.llamada}`, 'PUT', { nombre: 'Llamadas', color: '#0ea5e9' });
     expect(editada.status).toBe(200);
     const lista = await (await pedir('/api/etiquetas')).json();
-    expect(lista.map((e: any) => e.nombre)).toEqual(['Llamadas', 'Urgente']);
+    expect(lista.map((e: any) => e.nombre)).toEqual(['Asignada a mí', 'Asignada a otros', 'Llamadas', 'Urgente']);
+    ids.mi = lista[0].id;
+    ids.otros = lista[1].id;
+    expect(lista.slice(0, 2).map((e: any) => e.sistema)).toEqual(['asignada_mi', 'asignada_otros']);
+  });
+
+  it('las fijas no se borran ni se renombran, pero cambian de color', async () => {
+    const borrar = await pedir(`/api/etiquetas/${ids.mi}`, 'DELETE');
+    expect(borrar.status).toBe(400);
+    const editar = await pedir(`/api/etiquetas/${ids.mi}`, 'PUT', { nombre: 'Mías', color: '#f97316' });
+    expect(editar.status).toBe(200);
+    const mi = (await (await pedir('/api/etiquetas')).json()).find((e: any) => e.id === ids.mi);
+    expect(mi).toMatchObject({ nombre: 'Asignada a mí', color: '#f97316', sistema: 'asignada_mi' });
+    // Nadie puede crear otra con su nombre.
+    expect((await pedir('/api/etiquetas', 'POST', { nombre: 'asignada a mí', color: '#10b981' })).status).toBe(400);
   });
 });
 
@@ -175,10 +191,18 @@ describe('asignacion de tareas', () => {
     ]);
   });
 
-  it('una tarea nueva sin asignar es del profesor', async () => {
-    ids.tareaSola = (await crear('/api/tareas', { titulo: 'Sin asignar' })).id;
+  it('una tarea nueva sin elegir asignados es del profesor y lleva «Asignada a mí»', async () => {
+    ids.tareaSola = (await crear('/api/tareas', { titulo: 'Del profesor', etiquetaIds: [ids.otros] })).id;
     const t = await leerTarea(ids.tareaSola);
     expect(t.asignados).toEqual([{ tipo: 'profesor', refId: 0, nombre: 'Profe De Prueba' }]);
+    // La fija no se elige a mano: solo sale la que toca.
+    expect(t.etiquetas.map((e: any) => e.nombre)).toEqual(['Asignada a mí']);
+  });
+
+  it('asignada a nadie no lleva etiqueta fija', async () => {
+    ids.tareaNadie = (await crear('/api/tareas', { titulo: 'De nadie', asignados: [] })).id;
+    const t = await leerTarea(ids.tareaNadie);
+    expect(t.asignados).toEqual([]);
     expect(t.etiquetas).toEqual([]);
   });
 
@@ -195,14 +219,23 @@ describe('asignacion de tareas', () => {
       ],
     })).id;
     const t = await leerTarea(ids.tarea);
-    expect(t.etiquetas.map((e: any) => e.nombre)).toEqual(['Llamadas', 'Urgente']);
+    expect(t.etiquetas.map((e: any) => e.nombre)).toEqual(['Asignada a otros', 'Llamadas', 'Urgente']);
     expect(t.asignados.map((a: any) => `${a.tipo}:${a.nombre}`)).toEqual(['tutor:Tere Tutora', 'contacto:Carla Contacto']);
 
     const listado = await (await pedir('/api/tareas?estado=PENDIENTE')).json();
     const fila = listado.find((x: any) => x.id === ids.tarea);
-    expect(fila.etiquetas).toHaveLength(2);
+    expect(fila.etiquetas.map((e: any) => e.sistema ?? null)).toEqual(['asignada_otros', null, null]);
     expect(fila.asignados).toHaveLength(2);
-    expect(listado.find((x: any) => x.id === ids.tareaSola).asignados[0].tipo).toBe('profesor');
+    expect(listado.find((x: any) => x.id === ids.tareaSola).etiquetas[0]).toMatchObject({ sistema: 'asignada_mi', color: '#f97316' });
+    expect(listado.find((x: any) => x.id === ids.tareaNadie).etiquetas).toEqual([]);
+  });
+
+  it('con el profesor entre los asignados es «Asignada a mí»', async () => {
+    const res = await pedir(`/api/tareas/${ids.tareaNadie}`, 'PUT', {
+      titulo: 'De nadie', asignados: [{ tipo: 'contacto', refId: ids.contacto }, { tipo: 'profesor', refId: 0 }],
+    });
+    expect(res.status).toBe(200);
+    expect((await leerTarea(ids.tareaNadie)).etiquetas.map((e: any) => e.nombre)).toEqual(['Asignada a mí']);
   });
 
   it('al editar sin mandar etiquetas ni asignados se conservan', async () => {
@@ -210,7 +243,7 @@ describe('asignacion de tareas', () => {
     expect(res.status).toBe(200);
     const t = await leerTarea(ids.tarea);
     expect(t.titulo).toBe('Llamar a Acme hoy');
-    expect(t.etiquetas).toHaveLength(2);
+    expect(t.etiquetas).toHaveLength(3);
     expect(t.asignados).toHaveLength(2);
   });
 
@@ -218,7 +251,19 @@ describe('asignacion de tareas', () => {
     expect((await pedir(`/api/etiquetas/${ids.urgente}`, 'DELETE')).status).toBe(200);
     expect((await pedir(`/api/contactos/${ids.contacto}`, 'DELETE')).status).toBe(200);
     const t = await leerTarea(ids.tarea);
-    expect(t.etiquetas.map((e: any) => e.nombre)).toEqual(['Llamadas']);
+    expect(t.etiquetas.map((e: any) => e.nombre)).toEqual(['Asignada a otros', 'Llamadas']);
     expect(t.asignados.map((a: any) => a.tipo)).toEqual(['tutor']);
+  });
+
+  it('las tareas automaticas son del profesor', async () => {
+    // Alumno y empresa interesados el uno en el otro: tarea de match.
+    await crear('/api/intereses', { alumnoId: ids.Aplicado, empresaId: ids.empresa, interesado: 'empresa' });
+    const res = await pedir('/api/tareas?estado=PENDIENTE');
+    const automaticas = (await res.json()).filter((x: any) => x.origenTipo);
+    expect(automaticas.length).toBeGreaterThan(0);
+    for (const a of automaticas) {
+      expect(a.asignados.map((x: any) => x.tipo)).toEqual(['profesor']);
+      expect(a.etiquetas[0].sistema).toBe('asignada_mi');
+    }
   });
 });

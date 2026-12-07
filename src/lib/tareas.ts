@@ -86,14 +86,26 @@ export interface DatosTarea {
   empresaIds?: number[];
   /** GF-96. Sin mandar, se conservan las que tenga. */
   etiquetaIds?: number[];
-  /** GF-96. Sin mandar, se conservan; vacio equivale al profesor. */
+  /** GF-96. Sin mandar: al crear, el profesor; al editar, se conservan. Vacio: sin asignar. */
   asignados?: Asignado[];
 }
 
 export interface AsociadoResumen { id: number; nombre: string }
 
+/**
+ * Etiquetas fijas (GF-96): se ponen solas segun a quien este asignada la
+ * tarea. No se borran ni se renombran; solo se cambia su color.
+ */
+export type EtiquetaSistema = 'asignada_mi' | 'asignada_otros';
+
 /** Etiqueta de las tareas (GF-96): comun a todas, se gestiona en Configuracion. */
-export interface Etiqueta { id: number; nombre: string; color: string }
+export interface Etiqueta { id: number; nombre: string; color: string; sistema?: EtiquetaSistema | null }
+
+/** Asignada al profesor -> "a mi"; solo a otros -> "a otros"; a nadie -> ninguna. */
+export function etiquetaDeAsignacion(asignados: Pick<Asignado, 'tipo'>[]): EtiquetaSistema | null {
+  if (asignados.some(a => a.tipo === 'profesor')) return 'asignada_mi';
+  return asignados.length > 0 ? 'asignada_otros' : null;
+}
 
 /** A quien se asigna una tarea (GF-96). El profesor va con refId 0. */
 export type TipoAsignado = 'profesor' | 'empresa' | 'tutor' | 'alumno' | 'contacto';
@@ -123,7 +135,7 @@ export function errorEtiqueta(e: { nombre?: unknown; color?: unknown } | null | 
   return null;
 }
 
-/** Asignados validos y sin repetir; vacio se queda vacio (el profesor). */
+/** Asignados validos y sin repetir; vacio se queda vacio (sin asignar). */
 export function normalizarAsignados(v: unknown): Asignado[] {
   if (!Array.isArray(v)) return [];
   const vistos = new Set<string>();

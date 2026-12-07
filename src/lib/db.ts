@@ -265,7 +265,9 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
       CREATE TABLE IF NOT EXISTS etiquetas (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
-        color TEXT NOT NULL
+        color TEXT NOT NULL,
+        -- GF-96: 'asignada_mi' / 'asignada_otros' en las fijas; NULL en las del profesor.
+        sistema TEXT UNIQUE
       );
       CREATE TABLE IF NOT EXISTS tarea_etiquetas (
         tareaId INTEGER NOT NULL,
@@ -282,6 +284,8 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
         FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE
       );
     `);
+    // Las tareas que ya habia son del profesor.
+    db.exec("INSERT OR IGNORE INTO tarea_asignados (tareaId, tipo, refId) SELECT id, 'profesor', 0 FROM tareas");
   },
 ];
 
@@ -718,7 +722,9 @@ function setupTables() {
     CREATE TABLE IF NOT EXISTS etiquetas (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
-      color TEXT NOT NULL
+      color TEXT NOT NULL,
+      -- GF-96: 'asignada_mi' / 'asignada_otros' en las fijas; NULL en las del profesor.
+      sistema TEXT UNIQUE
     );
     CREATE TABLE IF NOT EXISTS tarea_etiquetas (
       tareaId INTEGER NOT NULL,
@@ -812,6 +818,13 @@ function setupTables() {
 
 // Migraciones de esquema versionadas (PRAGMA user_version)
   runMigrations();
+
+  // GF-96: etiquetas fijas de asignacion. No se borran ni se renombran.
+  db.exec(`
+    INSERT OR IGNORE INTO etiquetas (nombre, color, sistema) VALUES
+      ('Asignada a mí', '#6366f1', 'asignada_mi'),
+      ('Asignada a otros', '#64748b', 'asignada_otros');
+  `);
 
   // Plantilla de correo de Convenios. Se declara fuera porque hace falta tanto
   // en el seed de instalaciones nuevas como en la migración de las que ya

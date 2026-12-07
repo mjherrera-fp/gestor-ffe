@@ -40,7 +40,7 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, etiquetas, on
   const [dinamica, setDinamica] = useState(false);
   const [alumnoIds, setAlumnoIds] = useState<number[]>([]);
   const [empresaIds, setEmpresaIds] = useState<number[]>([]);
-  // GF-96: etiquetas y a quien se asigna (por defecto, al profesor).
+  // GF-96: etiquetas y a quien se asigna (una tarea nueva, al profesor).
   const [etiquetaIds, setEtiquetaIds] = useState<number[]>([]);
   const [asignados, setAsignados] = useState<string[]>([claveAsignado(ASIGNADO_PROFESOR)]);
   const [candidatos, setCandidatos] = useState<Candidato[] | null>(null);
@@ -57,7 +57,7 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, etiquetas, on
     setAlumnoIds(inicial?.alumnoIds ?? []);
     setEmpresaIds(inicial?.empresaIds ?? []);
     setEtiquetaIds(inicial?.etiquetaIds ?? []);
-    setAsignados((inicial?.asignados?.length ? inicial.asignados : [ASIGNADO_PROFESOR]).map(claveAsignado));
+    setAsignados((inicial?.asignados ?? [ASIGNADO_PROFESOR]).map(claveAsignado));
     setCandidatos(null);
     setError('');
   }, [open, inicial]);
@@ -81,19 +81,22 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, etiquetas, on
     detalle: [TIPOS_ASIGNADO[c.tipo], c.detalle].filter(Boolean).join(' · '),
   }));
 
+  // Las fijas (asignada a mi / a otros) se ponen solas: no se eligen.
+  const elegibles = etiquetas.filter(e => !e.sistema);
+
   const alternarEtiqueta = (id: number) =>
     setEtiquetaIds(prev => (prev.includes(id) ? prev.filter(e => e !== id) : [...prev, id]));
 
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault();
     // Solo cuenta quien sigue siendo asignable (al quitar una empresa se van
-    // su tutor y sus alumnos); sin nadie, la tarea es del profesor.
+    // su tutor y sus alumnos); sin nadie, la tarea queda sin asignar.
     const validos = candidatos ? new Set(candidatos.map(claveAsignado)) : null;
     const elegidos = normalizarAsignados(asignados.filter(k => !validos || validos.has(k)).map(desdeClave));
     const datos: DatosTarea = {
       titulo, descripcion, fechaVencimiento: fecha || null, prioridad, prioridadDinamica: dinamica, alumnoIds, empresaIds,
-      etiquetaIds: etiquetaIds.filter(id => etiquetas.some(e => e.id === id)),
-      asignados: elegidos.length > 0 ? elegidos : [ASIGNADO_PROFESOR],
+      etiquetaIds: etiquetaIds.filter(id => elegibles.some(e => e.id === id)),
+      asignados: elegidos,
     };
     const fallo = errorTarea(datos);
     if (fallo) { setError(fallo); return; }
@@ -172,11 +175,11 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, etiquetas, on
         </div>
         <div>
           <label className={labelCls}>Etiquetas {etiquetaIds.length > 0 && <span className="text-primary">({etiquetaIds.length})</span>}</label>
-          {etiquetas.length === 0 ? (
+          {elegibles.length === 0 ? (
             <p className="text-xs text-text-muted">No hay etiquetas. Puedes crearlas en Configuración › General.</p>
           ) : (
             <div className="flex flex-wrap gap-1.5">
-              {etiquetas.map(e => {
+              {elegibles.map(e => {
                 const activa = etiquetaIds.includes(e.id);
                 return (
                   <button
@@ -221,7 +224,7 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, etiquetas, on
           seleccion={asignados}
           onChange={setAsignados}
           vacio={candidatos === null ? 'Cargando...' : 'No hay a quién asignarla'}
-          ayuda="Además del profesor, puedes asignarla a las empresas asociadas, sus tutores, los alumnos asociados o que han aplicado a esas empresas, y tus contactos. Si no eliges a nadie, queda asignada al profesor."
+          ayuda="Además del profesor, puedes asignarla a las empresas asociadas, sus tutores, los alumnos asociados o que han aplicado a esas empresas, y tus contactos. Si no eliges a nadie, queda sin asignar."
         />
         <p className="text-xs text-text-muted">
           La tarea puede no estar asociada a nada. Al llegar la fecha de vencimiento se crea un aviso, que se puede posponer y desaparece al marcar la tarea como realizada.

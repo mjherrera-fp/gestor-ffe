@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Check, Edit2, Loader2, Plus, Tags, Trash2, X } from 'lucide-react';
+import { Check, Edit2, Loader2, Lock, Plus, Tags, Trash2, X } from 'lucide-react';
 import { Title } from '../../../components/Title.tsx';
 import { ConfirmarEliminarModal } from '../../../components/ConfirmarEliminarModal.tsx';
 import { COLORES_ETIQUETA, errorEtiqueta, type Etiqueta } from '../../../lib/tareas.ts';
@@ -11,12 +11,16 @@ const labelCls = 'block text-[11px] font-bold text-text-muted uppercase tracking
 /**
  * Configuracion -> General -> Etiquetas de tareas (GF-96). Las etiquetas son
  * comunes a todas las tareas; se asignan desde el formulario de la tarea.
+ * Las fijas («Asignada a mí» y «Asignada a otros») se ponen solas segun a
+ * quien este asignada la tarea: no se borran ni se renombran, solo cambian
+ * de color.
  */
 export function EtiquetasTareas() {
   const [etiquetas, setEtiquetas] = useState<Etiqueta[]>([]);
   const [nombre, setNombre] = useState('');
   const [color, setColor] = useState(COLORES_ETIQUETA[0]);
   const [editando, setEditando] = useState<number | null>(null);
+  const [editandoFija, setEditandoFija] = useState(false);
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
   const [aEliminar, setAEliminar] = useState<Etiqueta | null>(null);
@@ -31,7 +35,7 @@ export function EtiquetasTareas() {
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
 
-  const limpiar = () => { setNombre(''); setColor(COLORES_ETIQUETA[0]); setEditando(null); setError(''); };
+  const limpiar = () => { setNombre(''); setColor(COLORES_ETIQUETA[0]); setEditando(null); setEditandoFija(false); setError(''); };
 
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -58,7 +62,7 @@ export function EtiquetasTareas() {
     }
   };
 
-  const editar = (e: Etiqueta) => { setEditando(e.id); setNombre(e.nombre); setColor(e.color); setError(''); };
+  const editar = (e: Etiqueta) => { setEditando(e.id); setEditandoFija(!!e.sistema); setNombre(e.nombre); setColor(e.color); setError(''); };
 
   const borrar = async (e: Etiqueta) => {
     setAEliminar(null);
@@ -78,6 +82,7 @@ export function EtiquetasTareas() {
             <h3 className="text-lg font-bold text-text-main">Etiquetas de tareas</h3>
             <p className="text-sm text-text-muted">
               Etiquetas para clasificar las tareas. Se asignan al crear o editar una tarea.
+              «Asignada a mí» y «Asignada a otros» son fijas: se ponen solas según a quién esté asignada la tarea y solo se les puede cambiar el color.
             </p>
           </div>
         </div>
@@ -88,7 +93,8 @@ export function EtiquetasTareas() {
           <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto] gap-3 items-end">
             <div>
               <label className={labelCls} htmlFor="etiqueta-nombre">Nombre</label>
-              <input id="etiqueta-nombre" className={inputCls} value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Ej: Llamadas" maxLength={40} />
+              <input id="etiqueta-nombre" className={`${inputCls} disabled:opacity-60 disabled:cursor-not-allowed`} value={nombre} onChange={e => setNombre(e.target.value)} placeholder="Ej: Llamadas" maxLength={40} disabled={editandoFija} />
+              {editandoFija && <p className="mt-1 text-[11px] text-text-muted">Etiqueta fija: solo se puede cambiar el color.</p>}
             </div>
             <div>
               <span className={labelCls}>Vista previa</span>
@@ -150,17 +156,28 @@ export function EtiquetasTareas() {
             <ul className="divide-y divide-border-base">
               {etiquetas.map(e => (
                 <li key={e.id} className={`flex items-center gap-3 py-2.5 ${editando === e.id ? 'bg-primary-light/30 -mx-2 px-2 rounded-lg' : ''}`}>
-                  <div className="min-w-0 flex-1"><EtiquetaChip etiqueta={e} /></div>
-                  <Title text="Editar">
+                  <div className="min-w-0 flex-1 flex items-center gap-2">
+                    <EtiquetaChip etiqueta={e} />
+                    {e.sistema && (
+                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-text-muted">
+                        <Lock className="h-3 w-3" /> Fija
+                      </span>
+                    )}
+                  </div>
+                  <Title text={e.sistema ? 'Cambiar color' : 'Editar'}>
                     <button type="button" onClick={() => editar(e)} className="p-1.5 text-text-muted hover:text-primary rounded-lg transition-colors" aria-label={`Editar ${e.nombre}`}>
                       <Edit2 className="h-4 w-4" />
                     </button>
                   </Title>
-                  <Title text="Eliminar">
-                    <button type="button" onClick={() => setAEliminar(e)} className="p-1.5 text-text-muted hover:text-danger rounded-lg transition-colors" aria-label={`Eliminar ${e.nombre}`}>
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </Title>
+                  {e.sistema ? (
+                    <span className="w-7" aria-hidden />
+                  ) : (
+                    <Title text="Eliminar">
+                      <button type="button" onClick={() => setAEliminar(e)} className="p-1.5 text-text-muted hover:text-danger rounded-lg transition-colors" aria-label={`Eliminar ${e.nombre}`}>
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </Title>
+                  )}
                 </li>
               ))}
             </ul>

@@ -184,7 +184,7 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
     prioridadDinamica: editando.prioridadDinamica,
     alumnoIds: editando.alumnos.map(a => a.id),
     empresaIds: editando.empresas.map(e => e.id),
-    etiquetaIds: editando.etiquetas.map(e => e.id),
+    etiquetaIds: editando.etiquetas.filter(e => !e.sistema).map(e => e.id),
     asignados: editando.asignados.map(({ tipo, refId }) => ({ tipo, refId })),
   } : null, [editando]);
 
@@ -309,12 +309,14 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
                             </span>
                           </Title>
                         )}
-                        <Title text={`Asignada a:\n${t.asignados.map(a => `${a.nombre} (${TIPOS_ASIGNADO[a.tipo]})`).join('\n')}`}>
-                          <span className="flex items-center gap-1 text-xs text-text-muted">
-                            <UserCheck className="h-3.5 w-3.5" />
-                            {t.asignados.length === 1 ? t.asignados[0].nombre : `${t.asignados[0].nombre} y ${t.asignados.length - 1} más`}
-                          </span>
-                        </Title>
+                        {t.asignados.length > 0 && (
+                          <Title text={`Asignada a:\n${t.asignados.map(a => `${a.nombre} (${TIPOS_ASIGNADO[a.tipo]})`).join('\n')}`}>
+                            <span className="flex items-center gap-1 text-xs text-text-muted">
+                              <UserCheck className="h-3.5 w-3.5" />
+                              {t.asignados.length === 1 ? t.asignados[0].nombre : `${t.asignados[0].nombre} y ${t.asignados.length - 1} más`}
+                            </span>
+                          </Title>
+                        )}
                       </div>
                     </div>
                   </li>

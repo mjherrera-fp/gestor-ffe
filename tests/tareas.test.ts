@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, listaNombres, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, errorTarea, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
+import { calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, listaNombres, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, errorTarea, etiquetaDeAsignacion, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
 
 describe('errorTarea', () => {
   it('exige título', () => {
@@ -202,5 +202,13 @@ describe('tareas de match con varios alumnos (GF-87)', () => {
     expect(c.alumnoIds).toEqual([7, 8, 9]);
     const r = tareaDeMatchRelacion({ numConvenio: 'CV-1' }, empresa, [ana, luis]);
     expect(r.descripcion).toBe('Gestionar para la empresa Acme la relación de Ana López y Luis Gil, que han hecho match con ella');
+  });
+});
+
+describe('etiquetaDeAsignacion (GF-96)', () => {
+  it('a mí si el profesor está; a otros si solo hay otros; ninguna sin asignar', () => {
+    expect(etiquetaDeAsignacion([{ tipo: 'contacto' }, { tipo: 'profesor' }])).toBe('asignada_mi');
+    expect(etiquetaDeAsignacion([{ tipo: 'tutor' }, { tipo: 'alumno' }])).toBe('asignada_otros');
+    expect(etiquetaDeAsignacion([])).toBeNull();
   });
 });
