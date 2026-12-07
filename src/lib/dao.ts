@@ -2229,6 +2229,20 @@ export const TareasDAO = {
     })();
   },
 
+  /**
+   * Cambia solo a quien esta asignada una tarea pendiente (GF-96, desde el
+   * detalle). Se quedan los que se pueden asignar con sus alumnos y empresas.
+   */
+  asignar: (id: number, asignados: Asignado[]): boolean => db.transaction(() => {
+    const tarea = TareasDAO.get(id);
+    if (!tarea || tarea.estado !== 'PENDIENTE') return false;
+    const alumnoIds = (db.prepare('SELECT alumnoId FROM tarea_alumnos WHERE tareaId = ?').all(id) as Array<{ alumnoId: number }>).map(r => r.alumnoId);
+    const empresaIds = (db.prepare('SELECT empresaId FROM tarea_empresas WHERE tareaId = ?').all(id) as Array<{ empresaId: number }>).map(r => r.empresaId);
+    const validos = new Set(TareasDAO.asignables(alumnoIds, empresaIds).map(a => `${a.tipo}:${a.refId}`));
+    guardarAsignadosTarea(id, asignados.filter(a => validos.has(`${a.tipo}:${a.refId}`)));
+    return true;
+  })(),
+
   guardarAsociaciones: (id: number, alumnoIds: number[], empresaIds: number[]) => {
     db.prepare('DELETE FROM tarea_alumnos WHERE tareaId = ?').run(id);
     db.prepare('DELETE FROM tarea_empresas WHERE tareaId = ?').run(id);

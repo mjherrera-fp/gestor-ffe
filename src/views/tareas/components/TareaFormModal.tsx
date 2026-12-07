@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import { Modal } from '../../../components/ui/Modal.tsx';
 import {
-  ASIGNADO_PROFESOR, calcularPrioridadDinamica, claveAsignado, errorTarea, normalizarAsignados, PRIORIDAD_POR_DEFECTO, PRIORIDADES, TIPOS_ASIGNADO,
+  ASIGNADO_PROFESOR, asignadoDeClave, calcularPrioridadDinamica, claveAsignado, errorTarea, normalizarAsignados, PRIORIDAD_POR_DEFECTO, PRIORIDADES, TIPOS_ASIGNADO,
   type Asignado, type AsignadoResumen, type DatosTarea, type Etiqueta, type PrioridadTarea,
 } from '../../../lib/tareas.ts';
 import { EtiquetaChip } from './EtiquetaChip.tsx';
@@ -26,11 +26,7 @@ interface Props {
 
 type Candidato = AsignadoResumen & { detalle?: string };
 
-/** "tipo:refId" -> Asignado. */
-const desdeClave = (k: string): Asignado => {
-  const [tipo, refId] = k.split(':');
-  return { tipo: tipo as Asignado['tipo'], refId: Number(refId) };
-};
+const desdeClave = asignadoDeClave;
 
 export function TareaFormModal({ open, inicial, alumnos, empresas, etiquetas, onClose, onGuardada }: Props) {
   const [titulo, setTitulo] = useState('');
