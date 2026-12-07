@@ -287,6 +287,21 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
     // Las tareas que ya habia son del profesor.
     db.exec("INSERT OR IGNORE INTO tarea_asignados (tareaId, tipo, refId) SELECT id, 'profesor', 0 FROM tareas");
   },
+  // v10 -> v11: etiquetas fijas (GF-96). Las bases que pasaron por la primera
+  // version de v10 no tienen la columna `sistema`, y en ellas una tarea sin
+  // asignados era del profesor: ahora significa "sin asignar".
+  (db) => {
+    const columnas = db.prepare('PRAGMA table_info(etiquetas)').all() as Array<{ name: string }>;
+    if (!columnas.some(c => c.name === 'sistema')) {
+      // ADD COLUMN no admite UNIQUE: se garantiza con un indice.
+      db.exec('ALTER TABLE etiquetas ADD COLUMN sistema TEXT');
+      db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_etiquetas_sistema ON etiquetas(sistema)');
+      db.exec(`
+        INSERT OR IGNORE INTO tarea_asignados (tareaId, tipo, refId)
+        SELECT id, 'profesor', 0 FROM tareas WHERE id NOT IN (SELECT tareaId FROM tarea_asignados)
+      `);
+    }
+  },
 ];
 
 const CURRENT_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
