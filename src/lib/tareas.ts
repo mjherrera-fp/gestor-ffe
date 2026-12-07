@@ -121,6 +121,12 @@ export interface AsignadoResumen extends Asignado { nombre: string }
 export const ASIGNADO_PROFESOR: Asignado = { tipo: 'profesor', refId: 0 };
 export const claveAsignado = (a: Asignado) => `${a.tipo}:${a.refId}`;
 
+/** "tipo:refId" -> Asignado (lo contrario de claveAsignado). */
+export const asignadoDeClave = (k: string): Asignado => {
+  const [tipo, refId] = k.split(':');
+  return { tipo: tipo as TipoAsignado, refId: Number(refId) };
+};
+
 /** Colores que se ofrecen al crear una etiqueta. */
 export const COLORES_ETIQUETA = ['#6366f1', '#0ea5e9', '#10b981', '#84cc16', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#64748b'];
 const COLOR_HEX = /^#[0-9a-fA-F]{6}$/;

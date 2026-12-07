@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { Building2, CalendarClock, CheckCircle2, Clock, Edit2, Mail, MapPin, Phone, RotateCcw, Send, Trash2, User, UserCheck, Users } from 'lucide-react';
 import { Title } from '../../../components/Title.tsx';
-import { fechaCorta, localISO, tareaVencida, TIPOS_ASIGNADO, type AlumnoTarea, type EmpresaTarea, type TareaDetalle } from '../../../lib/tareas.ts';
+import { fechaCorta, localISO, tareaVencida, type AlumnoTarea, type EmpresaTarea, type TareaDetalle } from '../../../lib/tareas.ts';
 import { EtiquetaChip } from './EtiquetaChip.tsx';
 import { OrigenBadge, PrioridadBadge } from './PrioridadBadge.tsx';
 import { SubtareasLista } from './SubtareasLista.tsx';
+import { AsignadosTarea } from './AsignadosTarea.tsx';
 
 interface Props {
   tarea: TareaDetalle;
@@ -13,6 +14,8 @@ interface Props {
   onBorrar: () => void;
   /** Tras crear, marcar, ordenar o borrar una subtarea. */
   onSubtareasCambiadas: () => void;
+  /** Tras cambiar a quien esta asignada desde el detalle (GF-96). */
+  onAsignadosCambiados: () => void;
 }
 
 function Dato({ icono: Icono, children }: { icono: typeof Mail; children: React.ReactNode }) {
@@ -203,7 +206,7 @@ function TarjetaEmpresa({ empresa }: { empresa: EmpresaTarea }) {
 type PestanaDetalle = 'alumnos' | 'empresas';
 
 /** Detalle de una tarea: sus datos y la informacion de lo que tiene asociado. */
-export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar, onSubtareasCambiadas }: Props) {
+export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar, onSubtareasCambiadas, onAsignadosCambiados }: Props) {
   const realizada = tarea.estado === 'REALIZADA';
   const vencida = tareaVencida(tarea);
   const hoy = tarea.fechaVencimiento === localISO();
@@ -264,20 +267,7 @@ export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar, 
             {tarea.etiquetas.map(e => <EtiquetaChip key={e.id} etiqueta={e} />)}
           </div>
         )}
-        <div>
-          <p className="text-[11px] font-bold text-text-muted uppercase mb-1 flex items-center gap-1">
-            <UserCheck className="h-3.5 w-3.5" /> Asignada a
-          </p>
-          <div className="flex flex-wrap gap-1.5">
-            {(tarea.asignados ?? []).length === 0 && <span className="text-xs text-text-muted italic">Sin asignar</span>}
-            {(tarea.asignados ?? []).map(a => (
-              <span key={`${a.tipo}:${a.refId}`} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-hover text-xs text-text-main max-w-full">
-                <span className="truncate">{a.nombre}</span>
-                <span className="text-[10px] text-text-muted shrink-0">· {TIPOS_ASIGNADO[a.tipo]}</span>
-              </span>
-            ))}
-          </div>
-        </div>
+        <AsignadosTarea tarea={tarea} onCambiados={onAsignadosCambiados} />
 
         <div className="flex flex-wrap gap-2 pt-1">
           <button

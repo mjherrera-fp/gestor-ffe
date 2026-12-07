@@ -821,7 +821,8 @@ export const ContactoDAO = {
 
 export const GrupoContactoDAO = {
   getAll: (): GrupoContacto[] => {
-    return db.prepare('SELECT * FROM grupos_contactos ORDER BY nombre ASC').all() as GrupoContacto[];
+    // Los fijos (GF-96) primero.
+    return db.prepare('SELECT * FROM grupos_contactos ORDER BY sistema IS NULL, nombre ASC').all() as GrupoContacto[];
   },
   getById: (id: number): GrupoContacto | undefined => {
     return db.prepare('SELECT * FROM grupos_contactos WHERE id = ?').get(id) as GrupoContacto | undefined;
@@ -870,7 +871,8 @@ export const GrupoContactoDAO = {
   },
   update: (id: number, data: { nombre?: string; miembros?: Array<{ tipoOrigen: string; origenId: number }> }) => {
     if (data.nombre !== undefined) {
-      db.prepare('UPDATE grupos_contactos SET nombre = ? WHERE id = ?').run(data.nombre, id);
+      // Los fijos conservan su nombre.
+      db.prepare('UPDATE grupos_contactos SET nombre = ? WHERE id = ? AND sistema IS NULL').run(data.nombre, id);
     }
     if (data.miembros !== undefined) {
       db.prepare('DELETE FROM grupo_miembros WHERE grupoId = ?').run(id);
@@ -2153,7 +2155,8 @@ export const TareasDAO = {
   /**
    * A quien se puede asignar una tarea con esos alumnos y empresas (GF-96):
    * el profesor, las empresas, sus tutores, los alumnos asociados y los que
-   * han aplicado a esas empresas (una sola vez cada uno), y los contactos.
+   * han aplicado a esas empresas (una sola vez cada uno), y los contactos del
+ * «Grupo de tareas».
    */
   asignables: (alumnoIds: number[], empresaIds: number[]): Array<AsignadoResumen & { detalle?: string }> => {
     const marcas = (n: number) => Array(n).fill('?').join(',') || 'NULL';
@@ -2174,8 +2177,13 @@ export const TareasDAO = {
     const alumnos = new Map<number, { nombre: string; apellidos: string; detalle: string }>();
     for (const a of asociados) alumnos.set(a.id, { ...a, detalle: 'Asociado a la tarea' });
     for (const a of aplicados) if (!alumnos.has(a.id)) alumnos.set(a.id, { ...a, detalle: 'Ha aplicado' });
-    const contactos = db.prepare('SELECT id, nombre, email FROM contactos ORDER BY nombre COLLATE NOCASE')
-      .all() as Array<{ id: number; nombre: string; email: string }>;
+    // Solo los contactos del «Grupo de tareas», para no ofrecer todos.
+    const contactos = db.prepare(`
+      SELECT DISTINCT c.id, c.nombre, c.email FROM contactos c
+      JOIN grupo_miembros m ON m.tipoOrigen = 'contacto' AND m.origenId = c.id
+      JOIN grupos_contactos g ON g.id = m.grupoId AND g.sistema = 'tareas'
+      ORDER BY c.nombre COLLATE NOCASE
+    `).all() as Array<{ id: number; nombre: string; email: string }>;
 
     return [
       asignadoProfesor(),
@@ -2220,6 +2228,20 @@ export const TareasDAO = {
       return true;
     })();
   },
+
+  /**
+   * Cambia solo a quien esta asignada una tarea pendiente (GF-96, desde el
+   * detalle). Se quedan los que se pueden asignar con sus alumnos y empresas.
+   */
+  asignar: (id: number, asignados: Asignado[]): boolean => db.transaction(() => {
+    const tarea = TareasDAO.get(id);
+    if (!tarea || tarea.estado !== 'PENDIENTE') return false;
+    const alumnoIds = (db.prepare('SELECT alumnoId FROM tarea_alumnos WHERE tareaId = ?').all(id) as Array<{ alumnoId: number }>).map(r => r.alumnoId);
+    const empresaIds = (db.prepare('SELECT empresaId FROM tarea_empresas WHERE tareaId = ?').all(id) as Array<{ empresaId: number }>).map(r => r.empresaId);
+    const validos = new Set(TareasDAO.asignables(alumnoIds, empresaIds).map(a => `${a.tipo}:${a.refId}`));
+    guardarAsignadosTarea(id, asignados.filter(a => validos.has(`${a.tipo}:${a.refId}`)));
+    return true;
+  })(),
 
   guardarAsociaciones: (id: number, alumnoIds: number[], empresaIds: number[]) => {
     db.prepare('DELETE FROM tarea_alumnos WHERE tareaId = ?').run(id);

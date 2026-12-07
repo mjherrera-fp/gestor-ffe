@@ -302,6 +302,12 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
       `);
     }
   },
+  // v11 -> v12: grupos de contactos fijos (GF-96). 'tareas' marca el «Grupo
+  // de tareas»: solo sus contactos se pueden asignar a una tarea.
+  (db) => {
+    ensureColumn(db, 'grupos_contactos', 'sistema', 'sistema TEXT');
+    db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_grupos_contactos_sistema ON grupos_contactos(sistema)');
+  },
 ];
 
 const CURRENT_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
@@ -839,6 +845,11 @@ function setupTables() {
     INSERT OR IGNORE INTO etiquetas (nombre, color, sistema) VALUES
       ('Asignada a mí', '#6366f1', 'asignada_mi'),
       ('Asignada a otros', '#64748b', 'asignada_otros');
+  `);
+  // GF-96: el «Grupo de tareas», fijo; empieza vacio.
+  db.exec(`
+    INSERT INTO grupos_contactos (nombre, sistema)
+    SELECT 'Grupo de tareas', 'tareas' WHERE NOT EXISTS (SELECT 1 FROM grupos_contactos WHERE sistema = 'tareas');
   `);
 
   // Plantilla de correo de Convenios. Se declara fuera porque hace falta tanto

@@ -76,7 +76,7 @@ import {cvABuffer} from './src/lib/cv.ts';
 import {contentDispositionInline, nombresUnicos, normalizarAdjunto} from './src/lib/adjuntos.ts';
 import {escucharEnPrimerPuertoLibre} from './src/lib/escucharPuerto.ts';
 import {errorEnlace, normalizarUrl} from './src/lib/enlaces.ts';
-import {errorEtiqueta, errorSubtarea, errorTarea} from './src/lib/tareas.ts';
+import {errorEtiqueta, errorSubtarea, errorTarea, normalizarAsignados} from './src/lib/tareas.ts';
 import {conservarClavesAparte, estadoEnvioEmail} from './src/lib/envioEmail.ts';
 import {fileURLToPath} from 'url';
 
@@ -1190,11 +1190,22 @@ async function startServer() {
   });
   app.put('/api/grupos-contactos/:id', (req, res) => {
     const id = Number(req.params.id);
+    const grupo = GrupoContactoDAO.getById(id);
+    if (!grupo) return res.status(404).json({ error: 'Grupo no encontrado' });
     const { nombre, miembros } = req.body;
+    if (grupo.sistema === 'tareas') {
+      // GF-96: el «Grupo de tareas» no se renombra y solo admite contactos
+      // (puede quedarse vacio).
+      const soloContactos = (miembros ?? []).filter((m: { tipoOrigen: string }) => m.tipoOrigen === 'contacto');
+      GrupoContactoDAO.update(id, { miembros: miembros === undefined ? undefined : soloContactos });
+      return res.json({ success: true });
+    }
     GrupoContactoDAO.update(id, { nombre, miembros });
     res.json({ success: true });
   });
   app.delete('/api/grupos-contactos/:id', (req, res) => {
+    const grupo = GrupoContactoDAO.getById(Number(req.params.id));
+    if (grupo?.sistema) return res.status(400).json({ error: 'Este grupo es fijo: no se puede eliminar.' });
     GrupoContactoDAO.delete(Number(req.params.id));
     res.json({ success: true });
   });
@@ -1328,6 +1339,17 @@ async function startServer() {
     const error = errorTarea(req.body);
     if (error) return res.status(400).json({ error });
     TareasDAO.actualizar(id, req.body);
+    res.json({ success: true });
+  });
+  // GF-96: cambiar a quien esta asignada sin editar el resto de la tarea.
+  app.put('/api/tareas/:id/asignados', (req, res) => {
+    const id = Number(req.params.id);
+    const tarea = TareasDAO.get(id);
+    if (!tarea) return res.status(404).json({ error: 'Tarea no encontrada' });
+    if (tarea.estado !== 'PENDIENTE') {
+      return res.status(409).json({ error: 'Una tarea realizada no se puede editar. Vuelve a ponerla como pendiente.' });
+    }
+    TareasDAO.asignar(id, normalizarAsignados(req.body?.asignados));
     res.json({ success: true });
   });
   app.put('/api/tareas/:id/estado', (req, res) => {

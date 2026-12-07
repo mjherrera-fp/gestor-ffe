@@ -2,7 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import { Modal } from '../../../components/ui/Modal.tsx';
 import {
-  ASIGNADO_PROFESOR, calcularPrioridadDinamica, claveAsignado, errorTarea, normalizarAsignados, PRIORIDAD_POR_DEFECTO, PRIORIDADES, TIPOS_ASIGNADO,
+  ASIGNADO_PROFESOR, asignadoDeClave, calcularPrioridadDinamica, claveAsignado, errorTarea, normalizarAsignados, PRIORIDAD_POR_DEFECTO, PRIORIDADES, TIPOS_ASIGNADO,
   type Asignado, type AsignadoResumen, type DatosTarea, type Etiqueta, type PrioridadTarea,
 } from '../../../lib/tareas.ts';
 import { EtiquetaChip } from './EtiquetaChip.tsx';
@@ -26,11 +26,7 @@ interface Props {
 
 type Candidato = AsignadoResumen & { detalle?: string };
 
-/** "tipo:refId" -> Asignado. */
-const desdeClave = (k: string): Asignado => {
-  const [tipo, refId] = k.split(':');
-  return { tipo: tipo as Asignado['tipo'], refId: Number(refId) };
-};
+const desdeClave = asignadoDeClave;
 
 export function TareaFormModal({ open, inicial, alumnos, empresas, etiquetas, onClose, onGuardada }: Props) {
   const [titulo, setTitulo] = useState('');
@@ -224,7 +220,7 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, etiquetas, on
           seleccion={asignados}
           onChange={setAsignados}
           vacio={candidatos === null ? 'Cargando...' : 'No hay a quién asignarla'}
-          ayuda="Además del profesor, puedes asignarla a las empresas asociadas, sus tutores, los alumnos asociados o que han aplicado a esas empresas, y tus contactos. Si no eliges a nadie, queda sin asignar."
+          ayuda="Además del profesor, puedes asignarla a las empresas asociadas, sus tutores, los alumnos asociados o que han aplicado a esas empresas, y los contactos del «Grupo de tareas» (Configuración › Contactos). Si no eliges a nadie, queda sin asignar."
         />
         <p className="text-xs text-text-muted">
           La tarea puede no estar asociada a nada. Al llegar la fecha de vencimiento se crea un aviso, que se puede posponer y desaparece al marcar la tarea como realizada.

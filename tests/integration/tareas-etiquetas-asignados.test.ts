@@ -120,6 +120,7 @@ beforeAll(async () => {
     await crear('/api/intereses', { alumnoId: ids[a], empresaId: ids.empresa, interesado: 'alumno' });
   }
   ids.contacto = (await crear('/api/contactos', { nombre: 'Carla Contacto', email: 'carla@test.local' })).id;
+  ids.otroContacto = (await crear('/api/contactos', { nombre: 'Otto Otro', email: 'otto@test.local' })).id;
 }, 90_000);
 
 afterAll(async () => {
@@ -175,8 +176,28 @@ describe('etiquetas de las tareas', () => {
   });
 });
 
+describe('grupo de tareas', () => {
+  it('existe, va primero, empieza vacio y no se borra ni se renombra', async () => {
+    const grupos = await (await pedir('/api/grupos-contactos')).json();
+    expect(grupos[0]).toMatchObject({ nombre: 'Grupo de tareas', sistema: 'tareas', miembros: [] });
+    ids.grupoTareas = grupos[0].id;
+    expect((await pedir(`/api/grupos-contactos/${ids.grupoTareas}`, 'DELETE')).status).toBe(400);
+  });
+
+  it('solo admite contactos, aunque sea uno, y conserva su nombre', async () => {
+    const res = await pedir(`/api/grupos-contactos/${ids.grupoTareas}`, 'PUT', {
+      nombre: 'Otro nombre',
+      miembros: [{ tipoOrigen: 'contacto', origenId: ids.contacto }, { tipoOrigen: 'empresa', origenId: ids.empresa }],
+    });
+    expect(res.status).toBe(200);
+    const g = (await (await pedir('/api/grupos-contactos')).json())[0];
+    expect(g.nombre).toBe('Grupo de tareas');
+    expect(g.miembros.map((m: any) => `${m.tipoOrigen}:${m.nombre}`)).toEqual(['contacto:Carla Contacto']);
+  });
+});
+
 describe('asignacion de tareas', () => {
-  it('ofrece profesor, empresa, tutor, alumnos asociados o que han aplicado (una vez) y contactos', async () => {
+  it('ofrece profesor, empresa, tutor, alumnos asociados o que han aplicado (una vez) y los contactos del grupo de tareas', async () => {
     const res = await pedir(`/api/tareas/asignables?alumnoIds=${ids.Asociado},${ids.Ambos}&empresaIds=${ids.empresa}`);
     expect(res.status, `Salida:\n${salida}`).toBe(200);
     const lista: Array<{ tipo: string; refId: number; nombre: string }> = await res.json();
@@ -236,6 +257,33 @@ describe('asignacion de tareas', () => {
     });
     expect(res.status).toBe(200);
     expect((await leerTarea(ids.tareaNadie)).etiquetas.map((e: any) => e.nombre)).toEqual(['Asignada a mí']);
+  });
+
+  it('desde el detalle se cambian solo los asignados, y solo a quien se puede asignar', async () => {
+    const id = (await crear('/api/tareas', { titulo: 'Cambiar asignación', descripcion: 'Igual', empresaIds: [ids.empresa], etiquetaIds: [ids.llamada] })).id;
+    const res = await pedir(`/api/tareas/${id}/asignados`, 'PUT', {
+      asignados: [
+        { tipo: 'tutor', refId: ids.tutor },
+        { tipo: 'contacto', refId: ids.otroContacto }, // fuera del grupo de tareas
+        { tipo: 'alumno', refId: ids.Ajeno },          // ni asociado ni ha aplicado
+      ],
+    });
+    expect(res.status, `Salida:
+${salida}`).toBe(200);
+    const t = await leerTarea(id);
+    expect(t.asignados.map((a: any) => `${a.tipo}:${a.nombre}`)).toEqual(['tutor:Tere Tutora']);
+    expect(t.titulo).toBe('Cambiar asignación');
+    expect(t.descripcion).toBe('Igual');
+    expect(t.etiquetas.map((e: any) => e.nombre)).toEqual(['Asignada a otros', 'Llamadas']);
+
+    // Vacio: sin asignar.
+    expect((await pedir(`/api/tareas/${id}/asignados`, 'PUT', { asignados: [] })).status).toBe(200);
+    expect((await leerTarea(id)).asignados).toEqual([]);
+
+    // Realizada: no se toca.
+    await pedir(`/api/tareas/${id}/estado`, 'PUT', { estado: 'REALIZADA' });
+    expect((await pedir(`/api/tareas/${id}/asignados`, 'PUT', { asignados: [{ tipo: 'profesor', refId: 0 }] })).status).toBe(409);
+    expect((await pedir('/api/tareas/999999/asignados', 'PUT', { asignados: [] })).status).toBe(404);
   });
 
   it('al editar sin mandar etiquetas ni asignados se conservan', async () => {
