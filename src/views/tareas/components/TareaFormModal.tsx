@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { RefreshCw, X } from 'lucide-react';
 import { Modal } from '../../../components/ui/Modal.tsx';
-import { calcularPrioridadDinamica, errorTarea, PRIORIDAD_POR_DEFECTO, PRIORIDADES, type DatosTarea, type PrioridadTarea } from '../../../lib/tareas.ts';
+import {
+  ASIGNADO_PROFESOR, calcularPrioridadDinamica, claveAsignado, errorTarea, normalizarAsignados, PRIORIDAD_POR_DEFECTO, PRIORIDADES, TIPOS_ASIGNADO,
+  type Asignado, type AsignadoResumen, type DatosTarea, type Etiqueta, type PrioridadTarea,
+} from '../../../lib/tareas.ts';
+import { EtiquetaChip } from './EtiquetaChip.tsx';
 import { COLOR_PRIORIDAD, PrioridadBadge } from './PrioridadBadge.tsx';
 import { SelectorMultiple, type OpcionSelector } from './SelectorMultiple.tsx';
 
@@ -14,11 +18,21 @@ interface Props {
   inicial: (DatosTarea & { id: number }) | null;
   alumnos: OpcionSelector[];
   empresas: OpcionSelector[];
+  /** Etiquetas que se pueden asignar (GF-96). */
+  etiquetas: Etiqueta[];
   onClose: () => void;
   onGuardada: (id: number) => void;
 }
 
-export function TareaFormModal({ open, inicial, alumnos, empresas, onClose, onGuardada }: Props) {
+type Candidato = AsignadoResumen & { detalle?: string };
+
+/** "tipo:refId" -> Asignado. */
+const desdeClave = (k: string): Asignado => {
+  const [tipo, refId] = k.split(':');
+  return { tipo: tipo as Asignado['tipo'], refId: Number(refId) };
+};
+
+export function TareaFormModal({ open, inicial, alumnos, empresas, etiquetas, onClose, onGuardada }: Props) {
   const [titulo, setTitulo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [fecha, setFecha] = useState('');
@@ -26,6 +40,10 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, onClose, onGu
   const [dinamica, setDinamica] = useState(false);
   const [alumnoIds, setAlumnoIds] = useState<number[]>([]);
   const [empresaIds, setEmpresaIds] = useState<number[]>([]);
+  // GF-96: etiquetas y a quien se asigna (una tarea nueva, al profesor).
+  const [etiquetaIds, setEtiquetaIds] = useState<number[]>([]);
+  const [asignados, setAsignados] = useState<string[]>([claveAsignado(ASIGNADO_PROFESOR)]);
+  const [candidatos, setCandidatos] = useState<Candidato[] | null>(null);
   const [error, setError] = useState('');
   const [guardando, setGuardando] = useState(false);
 
@@ -38,12 +56,48 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, onClose, onGu
     setDinamica(inicial?.prioridadDinamica ?? false);
     setAlumnoIds(inicial?.alumnoIds ?? []);
     setEmpresaIds(inicial?.empresaIds ?? []);
+    setEtiquetaIds(inicial?.etiquetaIds ?? []);
+    setAsignados((inicial?.asignados ?? [ASIGNADO_PROFESOR]).map(claveAsignado));
+    setCandidatos(null);
     setError('');
   }, [open, inicial]);
 
+  // A quien se puede asignar depende de los alumnos y empresas elegidos.
+  useEffect(() => {
+    if (!open) return;
+    let vigente = true;
+    const t = setTimeout(() => {
+      fetch(`/api/tareas/asignables?alumnoIds=${alumnoIds.join(',')}&empresaIds=${empresaIds.join(',')}`)
+        .then(r => (r.ok ? r.json() : []))
+        .then((lista: Candidato[]) => { if (vigente) setCandidatos(lista); })
+        .catch(() => { if (vigente) setCandidatos([]); });
+    }, 200);
+    return () => { vigente = false; clearTimeout(t); };
+  }, [open, alumnoIds, empresaIds]);
+
+  const opcionesAsignados: OpcionSelector<string>[] = (candidatos ?? []).map(c => ({
+    id: claveAsignado(c),
+    etiqueta: c.nombre,
+    detalle: [TIPOS_ASIGNADO[c.tipo], c.detalle].filter(Boolean).join(' · '),
+  }));
+
+  // Las fijas (asignada a mi / a otros) se ponen solas: no se eligen.
+  const elegibles = etiquetas.filter(e => !e.sistema);
+
+  const alternarEtiqueta = (id: number) =>
+    setEtiquetaIds(prev => (prev.includes(id) ? prev.filter(e => e !== id) : [...prev, id]));
+
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault();
-    const datos: DatosTarea = { titulo, descripcion, fechaVencimiento: fecha || null, prioridad, prioridadDinamica: dinamica, alumnoIds, empresaIds };
+    // Solo cuenta quien sigue siendo asignable (al quitar una empresa se van
+    // su tutor y sus alumnos); sin nadie, la tarea queda sin asignar.
+    const validos = candidatos ? new Set(candidatos.map(claveAsignado)) : null;
+    const elegidos = normalizarAsignados(asignados.filter(k => !validos || validos.has(k)).map(desdeClave));
+    const datos: DatosTarea = {
+      titulo, descripcion, fechaVencimiento: fecha || null, prioridad, prioridadDinamica: dinamica, alumnoIds, empresaIds,
+      etiquetaIds: etiquetaIds.filter(id => elegibles.some(e => e.id === id)),
+      asignados: elegidos,
+    };
     const fallo = errorTarea(datos);
     if (fallo) { setError(fallo); return; }
     setGuardando(true);
@@ -120,6 +174,30 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, onClose, onGu
           )}
         </div>
         <div>
+          <label className={labelCls}>Etiquetas {etiquetaIds.length > 0 && <span className="text-primary">({etiquetaIds.length})</span>}</label>
+          {elegibles.length === 0 ? (
+            <p className="text-xs text-text-muted">No hay etiquetas. Puedes crearlas en Configuración › General.</p>
+          ) : (
+            <div className="flex flex-wrap gap-1.5">
+              {elegibles.map(e => {
+                const activa = etiquetaIds.includes(e.id);
+                return (
+                  <button
+                    key={e.id}
+                    type="button"
+                    aria-pressed={activa}
+                    onClick={() => alternarEtiqueta(e.id)}
+                    className={`rounded-full transition-opacity ${activa ? '' : 'opacity-45 hover:opacity-100'}`}
+                    style={activa ? { boxShadow: `0 0 0 2px ${e.color}` } : undefined}
+                  >
+                    <EtiquetaChip etiqueta={e} />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        <div>
           <label className={labelCls}>Descripción</label>
           <textarea value={descripcion} onChange={e => setDescripcion(e.target.value)} rows={4} placeholder="Qué hay que hacer..." className={`${inputCls} resize-y`} />
         </div>
@@ -140,6 +218,14 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, onClose, onGu
             vacio="No hay empresas"
           />
         </div>
+        <SelectorMultiple<string>
+          titulo="Asignada a"
+          opciones={opcionesAsignados}
+          seleccion={asignados}
+          onChange={setAsignados}
+          vacio={candidatos === null ? 'Cargando...' : 'No hay a quién asignarla'}
+          ayuda="Además del profesor, puedes asignarla a las empresas asociadas, sus tutores, los alumnos asociados o que han aplicado a esas empresas, y tus contactos. Si no eliges a nadie, queda sin asignar."
+        />
         <p className="text-xs text-text-muted">
           La tarea puede no estar asociada a nada. Al llegar la fecha de vencimiento se crea un aviso, que se puede posponer y desaparece al marcar la tarea como realizada.
         </p>

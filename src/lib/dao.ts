@@ -2,8 +2,8 @@ import {db, lockDB, unlockDB} from './db.ts';
 import { safeParse } from './json.ts';
 import { contarDiasCotizacion } from './seguridadSocial.ts';
 import type { Enlace } from './enlaces.ts';
-import { calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, ordenarSubtareas, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, ESTADO_MATCH, tareaDeConvenio, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
-import type { AlumnoDocumentos, OrigenMatch, Subtarea, DatosTarea, DatosTareaAutomatica, DocumentoAlumno, EstadoTarea, OrigenTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
+import { calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, etiquetaDeAsignacion, ordenarSubtareas, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, ESTADO_MATCH, tareaDeConvenio, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
+import type { AlumnoDocumentos, OrigenMatch, Subtarea, DatosTarea, Etiqueta, Asignado, AsignadoResumen, DatosTareaAutomatica, DocumentoAlumno, EstadoTarea, OrigenTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
 import {
   Alumno,
   AnulacionFFE,
@@ -1954,6 +1954,113 @@ function alumnosConHoras(filas: FilaAlumnoTarea[], hoy: Date = new Date()): Alum
 const filaTarea = (t: Tarea | undefined): Tarea | undefined =>
   t && { ...t, prioridadDinamica: !!t.prioridadDinamica };
 
+// ─── GF-96: etiquetas y asignados de las tareas ─────────────────────────────
+
+export const EtiquetasDAO = {
+  /** Las fijas (asignada a mi / a otros) primero; despues, por nombre. */
+  listar: (): Etiqueta[] =>
+    db.prepare(`SELECT id, nombre, color, sistema FROM etiquetas
+      ORDER BY CASE sistema WHEN 'asignada_mi' THEN 0 WHEN 'asignada_otros' THEN 1 ELSE 2 END, nombre COLLATE NOCASE`).all() as Etiqueta[],
+  get: (id: number): Etiqueta | undefined =>
+    db.prepare('SELECT id, nombre, color, sistema FROM etiquetas WHERE id = ?').get(id) as Etiqueta | undefined,
+  existeNombre: (nombre: string, salvoId = 0): boolean =>
+    !!db.prepare('SELECT 1 FROM etiquetas WHERE nombre = ? COLLATE NOCASE AND id <> ?').get(nombre.trim(), salvoId),
+  crear: (nombre: string, color: string): number =>
+    Number(db.prepare('INSERT INTO etiquetas (nombre, color) VALUES (?, ?)').run(nombre.trim(), color).lastInsertRowid),
+  /** A las fijas solo se les cambia el color: el nombre se conserva. */
+  actualizar: (id: number, nombre: string, color: string): boolean =>
+    db.prepare('UPDATE etiquetas SET nombre = CASE WHEN sistema IS NULL THEN ? ELSE nombre END, color = ? WHERE id = ?')
+      .run(nombre.trim(), color, id).changes > 0,
+  /** Se quita tambien de las tareas que la tenian (ON DELETE CASCADE). Las fijas no se borran. */
+  borrar: (id: number): boolean =>
+    db.prepare('DELETE FROM etiquetas WHERE id = ? AND sistema IS NULL').run(id).changes > 0,
+};
+
+/**
+ * Etiquetas de las tareas que cumplen `filtro` (una condicion sobre t, la
+ * tabla tareas), agrupadas por tarea.
+ */
+const etiquetasPorTarea = (filtro: string, ...params: unknown[]): Map<number, Etiqueta[]> => {
+  const filas = db.prepare(`
+    SELECT te.tareaId, e.id, e.nombre, e.color FROM tarea_etiquetas te
+    JOIN etiquetas e ON e.id = te.etiquetaId AND e.sistema IS NULL
+    JOIN tareas t ON t.id = te.tareaId
+    WHERE ${filtro} ORDER BY e.nombre COLLATE NOCASE
+  `).all(...params) as Array<Etiqueta & { tareaId: number }>;
+  const res = new Map<number, Etiqueta[]>();
+  for (const { tareaId, ...e } of filas) res.set(tareaId, [...(res.get(tareaId) ?? []), e]);
+  return res;
+};
+
+/**
+ * Asignados de las tareas que cumplen `filtro`, con su nombre. Los que ya no
+ * existen (un contacto o un alumno borrado) no salen; sin ninguno, la tarea
+ * esta sin asignar.
+ */
+const asignadosPorTarea = (filtro: string, ...params: unknown[]): Map<number, AsignadoResumen[]> => {
+  const filas = db.prepare(`
+    SELECT ta.tareaId, ta.tipo, ta.refId,
+      CASE ta.tipo
+        WHEN 'profesor' THEN (SELECT TRIM(nombre || ' ' || apellidos) FROM profesores ORDER BY id LIMIT 1)
+        WHEN 'empresa'  THEN (SELECT nombre FROM empresas WHERE id = ta.refId)
+        WHEN 'tutor'    THEN (SELECT TRIM(nombre || ' ' || apellidos) FROM empresa_tutores WHERE id = ta.refId)
+        WHEN 'alumno'   THEN (SELECT TRIM(nombre || ' ' || apellidos) FROM alumnos WHERE id = ta.refId)
+        WHEN 'contacto' THEN (SELECT nombre FROM contactos WHERE id = ta.refId)
+      END AS nombre,
+      CASE ta.tipo WHEN 'profesor' THEN 0 WHEN 'empresa' THEN 1 WHEN 'tutor' THEN 2 WHEN 'alumno' THEN 3 ELSE 4 END AS orden
+    FROM tarea_asignados ta JOIN tareas t ON t.id = ta.tareaId
+    WHERE ${filtro}
+  `).all(...params) as Array<AsignadoResumen & { tareaId: number; nombre: string | null; orden: number }>;
+  const res = new Map<number, Array<AsignadoResumen & { orden: number }>>();
+  for (const f of filas) {
+    if (f.nombre === null && f.tipo !== 'profesor') continue;
+    const a = { tipo: f.tipo, refId: f.refId, nombre: f.nombre || 'Profesor', orden: f.orden };
+    res.set(f.tareaId, [...(res.get(f.tareaId) ?? []), a]);
+  }
+  const ordenado = new Map<number, AsignadoResumen[]>();
+  for (const [id, lista] of res) {
+    ordenado.set(id, lista
+      .sort((x, y) => x.orden - y.orden || x.nombre.localeCompare(y.nombre, 'es'))
+      .map(({ orden: _o, ...a }) => a));
+  }
+  return ordenado;
+};
+
+/** El profesor, como asignable. */
+const asignadoProfesor = (): AsignadoResumen => {
+  const p = db.prepare('SELECT TRIM(nombre || \' \' || apellidos) AS nombre FROM profesores ORDER BY id LIMIT 1').get() as { nombre: string } | undefined;
+  return { tipo: 'profesor', refId: 0, nombre: p?.nombre || 'Profesor' };
+};
+
+const guardarEtiquetasTarea = (tareaId: number, etiquetaIds: number[]) => {
+  db.prepare('DELETE FROM tarea_etiquetas WHERE tareaId = ?').run(tareaId);
+  // Las fijas no se guardan: salen de a quien este asignada la tarea.
+  const ins = db.prepare('INSERT OR IGNORE INTO tarea_etiquetas (tareaId, etiquetaId) SELECT ?, id FROM etiquetas WHERE id = ? AND sistema IS NULL');
+  for (const e of etiquetaIds) ins.run(tareaId, e);
+};
+
+/** Las fijas, por su clave de sistema. */
+const etiquetasSistema = (): Map<string, Etiqueta> =>
+  new Map((db.prepare('SELECT id, nombre, color, sistema FROM etiquetas WHERE sistema IS NOT NULL').all() as Etiqueta[])
+    .map(e => [e.sistema!, e]));
+
+/** La etiqueta fija (si toca) delante de las que eligio el profesor. */
+const conEtiquetaFija = (fijas: Map<string, Etiqueta>, asignados: AsignadoResumen[], etiquetas: Etiqueta[]): Etiqueta[] => {
+  const clave = etiquetaDeAsignacion(asignados);
+  const fija = clave ? fijas.get(clave) : undefined;
+  return fija ? [fija, ...etiquetas] : etiquetas;
+};
+
+/** Las tareas automaticas (y las manuales sin elegir) son del profesor. */
+const asignarAlProfesor = (tareaId: number) =>
+  db.prepare("INSERT OR IGNORE INTO tarea_asignados (tareaId, tipo, refId) VALUES (?, 'profesor', 0)").run(tareaId);
+
+const guardarAsignadosTarea = (tareaId: number, asignados: Asignado[]) => {
+  db.prepare('DELETE FROM tarea_asignados WHERE tareaId = ?').run(tareaId);
+  const ins = db.prepare('INSERT OR IGNORE INTO tarea_asignados (tareaId, tipo, refId) VALUES (?, ?, ?)');
+  for (const a of asignados) ins.run(tareaId, a.tipo, a.refId);
+};
+
 export const TareasDAO = {
   /** Pendientes por vencimiento (las sin fecha al final); realizadas, la ultima primero. */
   listar: (estado: EstadoTarea): TareaListado[] => {
@@ -1982,10 +2089,16 @@ export const TareasDAO = {
       JOIN tareas t ON t.id = s.tareaId WHERE t.estado = ? GROUP BY s.tareaId
     `).all(estado) as Array<{ tareaId: number; total: number; hechas: number }>).map(p => [p.tareaId, p]));
 
+    const etiquetas = etiquetasPorTarea('t.estado = ?', estado);
+    const asignados = asignadosPorTarea('t.estado = ?', estado);
+    const fijas = etiquetasSistema();
+
     return tareas.map(t => ({
       ...t,
       alumnos: alumnos.filter(a => a.tareaId === t.id).map(a => ({ id: a.id, nombre: nombreAlumno(a) })),
       empresas: empresas.filter(e => e.tareaId === t.id).map(e => ({ id: e.id, nombre: e.nombre })),
+      etiquetas: conEtiquetaFija(fijas, asignados.get(t.id!) ?? [], etiquetas.get(t.id!) ?? []),
+      asignados: asignados.get(t.id!) ?? [],
       subtareasTotal: progreso.get(t.id!)?.total ?? 0,
       subtareasHechas: progreso.get(t.id!)?.hechas ?? 0,
     }));
@@ -2029,7 +2142,50 @@ export const TareasDAO = {
       alumnosElegidos: alumnosConHoras(interesadosDe.all(e.id, 'empresa') as FilaAlumnoTarea[]),
     }));
 
-    return { ...tarea, alumnos, empresas, subtareas: SubtareasDAO.listar(id) };
+    const asignados = asignadosPorTarea('t.id = ?', id).get(id) ?? [];
+    return {
+      ...tarea, alumnos, empresas, subtareas: SubtareasDAO.listar(id),
+      etiquetas: conEtiquetaFija(etiquetasSistema(), asignados, etiquetasPorTarea('t.id = ?', id).get(id) ?? []),
+      asignados,
+    };
+  },
+
+  /**
+   * A quien se puede asignar una tarea con esos alumnos y empresas (GF-96):
+   * el profesor, las empresas, sus tutores, los alumnos asociados y los que
+   * han aplicado a esas empresas (una sola vez cada uno), y los contactos.
+   */
+  asignables: (alumnoIds: number[], empresaIds: number[]): Array<AsignadoResumen & { detalle?: string }> => {
+    const marcas = (n: number) => Array(n).fill('?').join(',') || 'NULL';
+    const empresas = db.prepare(`SELECT id, nombre FROM empresas WHERE id IN (${marcas(empresaIds.length)}) ORDER BY nombre COLLATE NOCASE`)
+      .all(...empresaIds) as Array<{ id: number; nombre: string }>;
+    const tutores = db.prepare(`
+      SELECT t.id, TRIM(t.nombre || ' ' || t.apellidos) AS nombre, e.nombre AS empresa
+      FROM empresa_tutores t JOIN empresas e ON e.id = t.empresaId
+      WHERE t.empresaId IN (${marcas(empresaIds.length)}) ORDER BY t.apellidos, t.nombre
+    `).all(...empresaIds) as Array<{ id: number; nombre: string; empresa: string }>;
+    const asociados = db.prepare(`SELECT id, nombre, apellidos FROM alumnos WHERE id IN (${marcas(alumnoIds.length)})`)
+      .all(...alumnoIds) as Array<{ id: number; nombre: string; apellidos: string }>;
+    const aplicados = db.prepare(`
+      SELECT DISTINCT a.id, a.nombre, a.apellidos FROM alumnos a
+      JOIN intereses i ON i.alumnoId = a.id AND i.interesado = 'alumno'
+      WHERE i.empresaId IN (${marcas(empresaIds.length)})
+    `).all(...empresaIds) as Array<{ id: number; nombre: string; apellidos: string }>;
+    const alumnos = new Map<number, { nombre: string; apellidos: string; detalle: string }>();
+    for (const a of asociados) alumnos.set(a.id, { ...a, detalle: 'Asociado a la tarea' });
+    for (const a of aplicados) if (!alumnos.has(a.id)) alumnos.set(a.id, { ...a, detalle: 'Ha aplicado' });
+    const contactos = db.prepare('SELECT id, nombre, email FROM contactos ORDER BY nombre COLLATE NOCASE')
+      .all() as Array<{ id: number; nombre: string; email: string }>;
+
+    return [
+      asignadoProfesor(),
+      ...empresas.map(e => ({ tipo: 'empresa' as const, refId: e.id, nombre: e.nombre })),
+      ...tutores.map(t => ({ tipo: 'tutor' as const, refId: t.id, nombre: t.nombre, detalle: t.empresa })),
+      ...[...alumnos.entries()]
+        .sort(([, x], [, y]) => x.apellidos.localeCompare(y.apellidos, 'es') || x.nombre.localeCompare(y.nombre, 'es'))
+        .map(([id, a]) => ({ tipo: 'alumno' as const, refId: id, nombre: `${a.nombre} ${a.apellidos}`.trim(), detalle: a.detalle })),
+      ...contactos.map(c => ({ tipo: 'contacto' as const, refId: c.id, nombre: c.nombre, detalle: c.email })),
+    ];
   },
 
   crear: (datos: DatosTarea): number => {
@@ -2039,6 +2195,9 @@ export const TareasDAO = {
         .run(d.titulo, d.descripcion, d.fechaVencimiento, prioridadEfectiva(d), d.prioridadDinamica ? 1 : 0);
       const id = Number(info.lastInsertRowid);
       TareasDAO.guardarAsociaciones(id, d.alumnoIds, d.empresaIds);
+      if (d.etiquetaIds) guardarEtiquetasTarea(id, d.etiquetaIds);
+      if (d.asignados) guardarAsignadosTarea(id, d.asignados);
+      else asignarAlProfesor(id);
       return id;
     })();
   },
@@ -2053,6 +2212,8 @@ export const TareasDAO = {
       `).run(d.titulo, d.descripcion, d.fechaVencimiento, prioridadEfectiva(d), d.prioridadDinamica ? 1 : 0, id);
       if (info.changes === 0) return false;
       TareasDAO.guardarAsociaciones(id, d.alumnoIds, d.empresaIds);
+      if (d.etiquetaIds) guardarEtiquetasTarea(id, d.etiquetaIds);
+      if (d.asignados) guardarAsignadosTarea(id, d.asignados);
       // La fecha o el titulo pueden haber cambiado: el aviso se rehace (o
       // desaparece si ya no vence) en la siguiente generacion.
       TareasDAO.quitarAvisos(id);
@@ -2144,6 +2305,7 @@ export const TareasDAO = {
           VALUES (?, ?, ?, ?, 1, ?, ?, ?)
         `).run(datos.titulo, datos.descripcion, vence, calcularPrioridadDinamica(vence, hoy), tipo, origenId, datos.estado);
         TareasDAO.guardarAsociaciones(Number(info.lastInsertRowid), datos.alumnoIds, datos.empresaIds);
+        asignarAlProfesor(Number(info.lastInsertRowid));
         return;
       }
 
@@ -2323,6 +2485,7 @@ export const TareasDAO = {
         VALUES (?, ?, ?, ?, 1, ?, ?, ?)
       `).run(datos.titulo, datos.descripcion, vence, calcularPrioridadDinamica(vence, hoy), tipo, origenId, ESTADO_MATCH);
       TareasDAO.guardarAsociaciones(Number(info.lastInsertRowid), datos.alumnoIds, datos.empresaIds);
+      asignarAlProfesor(Number(info.lastInsertRowid));
     })();
   },
 

@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Building2, CalendarClock, CheckCircle2, Circle, ClipboardList, ListChecks, Loader2, Plus, Search, Users } from 'lucide-react';
+import { Building2, CalendarClock, CheckCircle2, Circle, ClipboardList, ListChecks, Loader2, Plus, Search, UserCheck, Users } from 'lucide-react';
+import { CustomSelect } from '../../components/CustomSelect.tsx';
 import { LimpiarBusqueda } from '../../components/LimpiarBusqueda.tsx';
 import { Title } from '../../components/Title.tsx';
 import { ConfirmarEliminarModal } from '../../components/ConfirmarEliminarModal.tsx';
-import { fechaCorta, localISO, tareaVencida, type EstadoTarea, type TareaDetalle, type TareaListado } from '../../lib/tareas.ts';
+import { claveAsignado, fechaCorta, localISO, tareaVencida, TIPOS_ASIGNADO, type AsignadoResumen, type Etiqueta, type EstadoTarea, type TareaDetalle, type TareaListado } from '../../lib/tareas.ts';
+import { EtiquetaChip } from './components/EtiquetaChip.tsx';
 import { TareaDetallePanel } from './components/TareaDetallePanel.tsx';
 import { TareaFormModal } from './components/TareaFormModal.tsx';
 import { OrigenBadge, PrioridadBadge } from './components/PrioridadBadge.tsx';
@@ -51,6 +53,10 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
   const [aEliminar, setAEliminar] = useState<TareaDetalle | null>(null);
   const [alumnos, setAlumnos] = useState<OpcionSelector[]>([]);
   const [empresas, setEmpresas] = useState<OpcionSelector[]>([]);
+  // GF-96: etiquetas y filtros por etiqueta y por asignado.
+  const [etiquetas, setEtiquetas] = useState<Etiqueta[]>([]);
+  const [filtroEtiqueta, setFiltroEtiqueta] = useState<number | ''>('');
+  const [filtroAsignado, setFiltroAsignado] = useState('');
 
   const cargarTareas = useCallback(async (estado: EstadoTarea) => {
     setCargando(true);
@@ -97,6 +103,10 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
           .map(a => ({ id: a.id, etiqueta: `${a.nombre} ${a.apellidos}`.trim(), detalle: a.dni }))
           .sort((x, y) => x.etiqueta.localeCompare(y.etiqueta, 'es'))))
       .catch(() => setAlumnos([]));
+    fetch('/api/etiquetas')
+      .then(r => (r.ok ? r.json() : []))
+      .then(setEtiquetas)
+      .catch(() => setEtiquetas([]));
     fetch('/api/empresas')
       .then(r => (r.ok ? r.json() : []))
       .then((lista: Array<{ id: number; nombre: string; ciudad?: string }>) =>
@@ -106,13 +116,26 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
       .catch(() => setEmpresas([]));
   }, [cursoId]);
 
+  // Quien sale en el filtro de asignado: los que tienen alguna tarea del listado.
+  const asignadosListado = useMemo(() => {
+    const vistos = new Map<string, AsignadoResumen>();
+    for (const t of tareas) for (const a of t.asignados) vistos.set(claveAsignado(a), a);
+    const orden = Object.keys(TIPOS_ASIGNADO);
+    return [...vistos.values()].sort((x, y) =>
+      orden.indexOf(x.tipo) - orden.indexOf(y.tipo) || x.nombre.localeCompare(y.nombre, 'es'));
+  }, [tareas]);
+
   const filtradas = useMemo(() => {
     const q = normalizar(busqueda.trim());
-    if (!q) return tareas;
-    return tareas.filter(t => normalizar([
-      t.titulo, t.descripcion, ...t.alumnos.map(a => a.nombre), ...t.empresas.map(e => e.nombre),
-    ].join(' ')).includes(q));
-  }, [tareas, busqueda]);
+    return tareas.filter(t =>
+      (filtroEtiqueta === '' || t.etiquetas.some(e => e.id === filtroEtiqueta))
+      && (!filtroAsignado || t.asignados.some(a => claveAsignado(a) === filtroAsignado))
+      && (!q || normalizar([
+        t.titulo, t.descripcion, ...t.alumnos.map(a => a.nombre), ...t.empresas.map(e => e.nombre),
+        ...t.etiquetas.map(e => e.nombre), ...t.asignados.map(a => a.nombre),
+      ].join(' ')).includes(q)));
+  }, [tareas, busqueda, filtroEtiqueta, filtroAsignado]);
+  const hayFiltros = !!busqueda.trim() || filtroEtiqueta !== '' || !!filtroAsignado;
 
   const trasCambio = async (id: number | null) => {
     await cargarTareas(vista);
@@ -161,6 +184,8 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
     prioridadDinamica: editando.prioridadDinamica,
     alumnoIds: editando.alumnos.map(a => a.id),
     empresaIds: editando.empresas.map(e => e.id),
+    etiquetaIds: editando.etiquetas.filter(e => !e.sistema).map(e => e.id),
+    asignados: editando.asignados.map(({ tipo, refId }) => ({ tipo, refId })),
   } : null, [editando]);
 
   return (
@@ -199,6 +224,25 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
               <input value={busqueda} onChange={e => setBusqueda(e.target.value)} placeholder="Buscar por título, alumno o empresa..." className="w-full bg-transparent text-sm outline-none" />
               <LimpiarBusqueda valor={busqueda} onLimpiar={() => setBusqueda('')} />
             </div>
+            <div className="flex flex-wrap gap-3 w-full">
+              <CustomSelect
+                flotante
+                wrapperClassName="flex-1 min-w-[10rem]"
+                value={filtroEtiqueta}
+                onChange={v => setFiltroEtiqueta(v === '' ? '' : Number(v))}
+                options={[{ id: '', label: 'Todas las etiquetas' }, ...etiquetas.map(e => ({ id: e.id, label: e.nombre }))]}
+              />
+              <CustomSelect
+                flotante
+                wrapperClassName="flex-1 min-w-[10rem]"
+                value={filtroAsignado}
+                onChange={v => setFiltroAsignado(String(v))}
+                options={[
+                  { id: '', label: 'Asignadas a cualquiera' },
+                  ...asignadosListado.map(a => ({ id: claveAsignado(a), label: `${a.nombre} (${TIPOS_ASIGNADO[a.tipo]})` })),
+                ]}
+              />
+            </div>
           </div>
 
           {cargando ? (
@@ -207,7 +251,7 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
             <div className="p-10 text-center">
               <ClipboardList className="h-8 w-8 text-text-muted/50 mx-auto mb-2" />
               <p className="text-sm text-text-muted">
-                {tareas.length > 0 ? 'Ninguna tarea coincide con la búsqueda.'
+                {tareas.length > 0 && hayFiltros ? 'Ninguna tarea coincide con la búsqueda o los filtros.'
                   : vista === 'PENDIENTE' ? 'No hay tareas pendientes.' : 'Todavía no hay tareas realizadas.'}
               </p>
             </div>
@@ -236,6 +280,11 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
                         <PrioridadBadge prioridad={t.prioridad} dinamica={t.prioridadDinamica} />
                       </div>
                       {t.descripcion && <p className="text-[13px] text-text-muted line-clamp-1">{t.descripcion}</p>}
+                      {t.etiquetas.length > 0 && (
+                        <div className="flex flex-wrap gap-1 mt-1">
+                          {t.etiquetas.map(e => <EtiquetaChip key={e.id} etiqueta={e} />)}
+                        </div>
+                      )}
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
                         <Vencimiento tarea={t} />
                         <OrigenBadge origen={t.origenTipo} />
@@ -259,6 +308,14 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
                             <span className="flex items-center gap-1 text-xs text-text-muted">
                               <Building2 className="h-3.5 w-3.5" />
                               {t.empresas.length === 1 ? t.empresas[0].nombre : `${t.empresas.length} empresas`}
+                            </span>
+                          </Title>
+                        )}
+                        {t.asignados.length > 0 && (
+                          <Title text={`Asignada a:\n${t.asignados.map(a => `${a.nombre} (${TIPOS_ASIGNADO[a.tipo]})`).join('\n')}`}>
+                            <span className="flex items-center gap-1 text-xs text-text-muted">
+                              <UserCheck className="h-3.5 w-3.5" />
+                              {t.asignados.length === 1 ? t.asignados[0].nombre : `${t.asignados[0].nombre} y ${t.asignados.length - 1} más`}
                             </span>
                           </Title>
                         )}
@@ -303,6 +360,7 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
         inicial={inicialForm}
         alumnos={opcionesAlumnos}
         empresas={empresas}
+        etiquetas={etiquetas}
         onClose={() => setFormAbierto(false)}
         onGuardada={async (id) => {
           setFormAbierto(false);

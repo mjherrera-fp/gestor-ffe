@@ -84,14 +84,81 @@ export interface DatosTarea {
   prioridadDinamica?: boolean;
   alumnoIds?: number[];
   empresaIds?: number[];
+  /** GF-96. Sin mandar, se conservan las que tenga. */
+  etiquetaIds?: number[];
+  /** GF-96. Sin mandar: al crear, el profesor; al editar, se conservan. Vacio: sin asignar. */
+  asignados?: Asignado[];
 }
 
 export interface AsociadoResumen { id: number; nombre: string }
+
+/**
+ * Etiquetas fijas (GF-96): se ponen solas segun a quien este asignada la
+ * tarea. No se borran ni se renombran; solo se cambia su color.
+ */
+export type EtiquetaSistema = 'asignada_mi' | 'asignada_otros';
+
+/** Etiqueta de las tareas (GF-96): comun a todas, se gestiona en Configuracion. */
+export interface Etiqueta { id: number; nombre: string; color: string; sistema?: EtiquetaSistema | null }
+
+/** Asignada al profesor -> "a mi"; solo a otros -> "a otros"; a nadie -> ninguna. */
+export function etiquetaDeAsignacion(asignados: Pick<Asignado, 'tipo'>[]): EtiquetaSistema | null {
+  if (asignados.some(a => a.tipo === 'profesor')) return 'asignada_mi';
+  return asignados.length > 0 ? 'asignada_otros' : null;
+}
+
+/** A quien se asigna una tarea (GF-96). El profesor va con refId 0. */
+export type TipoAsignado = 'profesor' | 'empresa' | 'tutor' | 'alumno' | 'contacto';
+export const TIPOS_ASIGNADO: Record<TipoAsignado, string> = {
+  profesor: 'Profesor',
+  empresa: 'Empresa',
+  tutor: 'Tutor de empresa',
+  alumno: 'Alumno',
+  contacto: 'Contacto',
+};
+export interface Asignado { tipo: TipoAsignado; refId: number }
+export interface AsignadoResumen extends Asignado { nombre: string }
+export const ASIGNADO_PROFESOR: Asignado = { tipo: 'profesor', refId: 0 };
+export const claveAsignado = (a: Asignado) => `${a.tipo}:${a.refId}`;
+
+/** Colores que se ofrecen al crear una etiqueta. */
+export const COLORES_ETIQUETA = ['#6366f1', '#0ea5e9', '#10b981', '#84cc16', '#f59e0b', '#f97316', '#ef4444', '#ec4899', '#a855f7', '#64748b'];
+const COLOR_HEX = /^#[0-9a-fA-F]{6}$/;
+export const esColorEtiqueta = (c: unknown): c is string => typeof c === 'string' && COLOR_HEX.test(c);
+
+/** Error a mostrar al guardar una etiqueta, o null si es valida. */
+export function errorEtiqueta(e: { nombre?: unknown; color?: unknown } | null | undefined): string | null {
+  const nombre = String(e?.nombre ?? '').trim();
+  if (!nombre) return 'El nombre es obligatorio.';
+  if (nombre.length > 40) return 'El nombre no puede tener más de 40 caracteres.';
+  if (!esColorEtiqueta(e?.color)) return 'El color no es válido.';
+  return null;
+}
+
+/** Asignados validos y sin repetir; vacio se queda vacio (sin asignar). */
+export function normalizarAsignados(v: unknown): Asignado[] {
+  if (!Array.isArray(v)) return [];
+  const vistos = new Set<string>();
+  const res: Asignado[] = [];
+  for (const x of v) {
+    const tipo = (x as any)?.tipo;
+    if (!(tipo in TIPOS_ASIGNADO)) continue;
+    const refId = tipo === 'profesor' ? 0 : Number((x as any)?.refId);
+    if (!Number.isInteger(refId) || refId < 0 || (tipo !== 'profesor' && refId === 0)) continue;
+    const a = { tipo, refId } as Asignado;
+    if (vistos.has(claveAsignado(a))) continue;
+    vistos.add(claveAsignado(a));
+    res.push(a);
+  }
+  return res;
+}
 
 /** Una fila del listado: la tarea con los nombres de lo que tiene asociado. */
 export interface TareaListado extends Tarea {
   alumnos: AsociadoResumen[];
   empresas: AsociadoResumen[];
+  etiquetas: Etiqueta[];
+  asignados: AsignadoResumen[];
   /** Progreso de sus subtareas (GF-82). */
   subtareasTotal: number;
   subtareasHechas: number;
@@ -153,6 +220,8 @@ export interface TareaDetalle extends Tarea {
   alumnos: AlumnoTarea[];
   empresas: EmpresaTarea[];
   subtareas: Subtarea[];
+  etiquetas: Etiqueta[];
+  asignados: AsignadoResumen[];
 }
 
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
@@ -172,7 +241,7 @@ export function localISO(d: Date = new Date()): string {
 }
 
 /** Normaliza lo que llega del formulario o de la API. */
-export function normalizarDatosTarea(datos: Partial<DatosTarea> | null | undefined): Required<DatosTarea> {
+export function normalizarDatosTarea(datos: Partial<DatosTarea> | null | undefined): Required<Omit<DatosTarea, 'etiquetaIds' | 'asignados'>> & Pick<DatosTarea, 'etiquetaIds' | 'asignados'> {
   const ids = (v: unknown) => Array.isArray(v)
     ? [...new Set(v.map(Number).filter(n => Number.isInteger(n) && n > 0))]
     : [];
@@ -185,6 +254,8 @@ export function normalizarDatosTarea(datos: Partial<DatosTarea> | null | undefin
     prioridadDinamica: datos?.prioridadDinamica === true,
     alumnoIds: ids(datos?.alumnoIds),
     empresaIds: ids(datos?.empresaIds),
+    etiquetaIds: datos?.etiquetaIds === undefined ? undefined : ids(datos.etiquetaIds),
+    asignados: datos?.asignados === undefined ? undefined : normalizarAsignados(datos.asignados),
   };
 }
 

@@ -257,6 +257,51 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
       CREATE INDEX IF NOT EXISTS idx_subtareas_tarea ON tarea_subtareas (tareaId);
     `);
   },
+  // v9 -> v10: etiquetas de las tareas y a quien se asignan (GF-96). Mismo
+  // DDL idempotente que en setupTables. Sin filas en tarea_asignados, la tarea
+  // es del profesor.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS etiquetas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        color TEXT NOT NULL,
+        -- GF-96: 'asignada_mi' / 'asignada_otros' en las fijas; NULL en las del profesor.
+        sistema TEXT UNIQUE
+      );
+      CREATE TABLE IF NOT EXISTS tarea_etiquetas (
+        tareaId INTEGER NOT NULL,
+        etiquetaId INTEGER NOT NULL,
+        PRIMARY KEY (tareaId, etiquetaId),
+        FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE,
+        FOREIGN KEY(etiquetaId) REFERENCES etiquetas(id) ON DELETE CASCADE
+      );
+      CREATE TABLE IF NOT EXISTS tarea_asignados (
+        tareaId INTEGER NOT NULL,
+        tipo TEXT NOT NULL CHECK (tipo IN ('profesor','empresa','tutor','alumno','contacto')),
+        refId INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (tareaId, tipo, refId),
+        FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE
+      );
+    `);
+    // Las tareas que ya habia son del profesor.
+    db.exec("INSERT OR IGNORE INTO tarea_asignados (tareaId, tipo, refId) SELECT id, 'profesor', 0 FROM tareas");
+  },
+  // v10 -> v11: etiquetas fijas (GF-96). Las bases que pasaron por la primera
+  // version de v10 no tienen la columna `sistema`, y en ellas una tarea sin
+  // asignados era del profesor: ahora significa "sin asignar".
+  (db) => {
+    const columnas = db.prepare('PRAGMA table_info(etiquetas)').all() as Array<{ name: string }>;
+    if (!columnas.some(c => c.name === 'sistema')) {
+      // ADD COLUMN no admite UNIQUE: se garantiza con un indice.
+      db.exec('ALTER TABLE etiquetas ADD COLUMN sistema TEXT');
+      db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_etiquetas_sistema ON etiquetas(sistema)');
+      db.exec(`
+        INSERT OR IGNORE INTO tarea_asignados (tareaId, tipo, refId)
+        SELECT id, 'profesor', 0 FROM tareas WHERE id NOT IN (SELECT tareaId FROM tarea_asignados)
+      `);
+    }
+  },
 ];
 
 const CURRENT_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
@@ -688,6 +733,29 @@ function setupTables() {
     );
     CREATE INDEX IF NOT EXISTS idx_subtareas_tarea ON tarea_subtareas (tareaId);
 
+    -- Etiquetas de las tareas y a quien se asignan (GF-96).
+    CREATE TABLE IF NOT EXISTS etiquetas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      color TEXT NOT NULL,
+      -- GF-96: 'asignada_mi' / 'asignada_otros' en las fijas; NULL en las del profesor.
+      sistema TEXT UNIQUE
+    );
+    CREATE TABLE IF NOT EXISTS tarea_etiquetas (
+      tareaId INTEGER NOT NULL,
+      etiquetaId INTEGER NOT NULL,
+      PRIMARY KEY (tareaId, etiquetaId),
+      FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE,
+      FOREIGN KEY(etiquetaId) REFERENCES etiquetas(id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS tarea_asignados (
+      tareaId INTEGER NOT NULL,
+      tipo TEXT NOT NULL CHECK (tipo IN ('profesor','empresa','tutor','alumno','contacto')),
+      refId INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (tareaId, tipo, refId),
+      FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE
+    );
+
     -- Enlaces del profesor que se listan en la cabecera (GF-75).
     CREATE TABLE IF NOT EXISTS enlaces (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -765,6 +833,13 @@ function setupTables() {
 
 // Migraciones de esquema versionadas (PRAGMA user_version)
   runMigrations();
+
+  // GF-96: etiquetas fijas de asignacion. No se borran ni se renombran.
+  db.exec(`
+    INSERT OR IGNORE INTO etiquetas (nombre, color, sistema) VALUES
+      ('Asignada a mí', '#6366f1', 'asignada_mi'),
+      ('Asignada a otros', '#64748b', 'asignada_otros');
+  `);
 
   // Plantilla de correo de Convenios. Se declara fuera porque hace falta tanto
   // en el seed de instalaciones nuevas como en la migración de las que ya
