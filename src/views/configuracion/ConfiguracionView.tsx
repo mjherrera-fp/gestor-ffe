@@ -31,7 +31,7 @@ interface Props {
 
 export default function ConfiguracionView({ initialTab, rangoCurso, onIrACursos }: Props = {}) {
   const [activeTab, setActiveTab] = useState<TabId>(initialTab || 'general');
-  // GF-96: en pantallas estrechas el menu se pliega en un desplegable.
+  // GF-96: en pantallas estrechas las pestanas se pliegan en un desplegable.
   const [menuAbierto, setMenuAbierto] = useState(false);
   const actual = tabs.find(t => t.id === activeTab) ?? tabs[0];
   const elegir = (id: TabId) => { setActiveTab(id); setMenuAbierto(false); };
@@ -66,8 +66,29 @@ export default function ConfiguracionView({ initialTab, rangoCurso, onIrACursos 
   const ctx = useConfiguracion();
 
   return (
-    <div className="flex flex-col lg:flex-row gap-6 items-start">
-      {/* Menu: desplegable en pantallas estrechas */}
+    <div className="space-y-6">
+      {/* Pestanas en pantallas anchas */}
+      <div className="hidden lg:flex gap-1 bg-surface-hover p-1 rounded-xl w-fit">
+        {tabs.map(tab => {
+          const Icon = tab.icon;
+          return (
+            <button
+              key={tab.id}
+              onClick={() => elegir(tab.id)}
+              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
+                activeTab === tab.id
+                  ? 'bg-surface-card text-text-main shadow-sm'
+                  : 'text-text-muted hover:text-text-main'
+              }`}
+            >
+              <Icon className="h-4 w-4" />
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Desplegable en pantallas estrechas */}
       <div className="lg:hidden w-full relative">
         <button
           onClick={() => setMenuAbierto(v => !v)}
@@ -89,12 +110,7 @@ export default function ConfiguracionView({ initialTab, rangoCurso, onIrACursos 
         )}
       </div>
 
-      {/* Menu lateral en pantallas anchas */}
-      <nav aria-label="Configuración" className="hidden lg:block w-52 shrink-0 sticky top-0 p-2 space-y-1 bg-surface-card border border-border-base rounded-xl shadow-sm">
-        {opciones}
-      </nav>
-
-      <div className="flex-1 min-w-0 w-full space-y-6">
+      <div className="space-y-6">
       {/* Contenido */}
       {activeTab === 'general' && <TabGeneral rangoCurso={rangoCurso} onIrACursos={onIrACursos} />}
       {activeTab === 'documentos' && <TabDocumentos />}
