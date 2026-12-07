@@ -59,6 +59,7 @@ import {
   EnlaceDAO,
   TareasDAO,
   SubtareasDAO,
+  EtiquetasDAO,
   PanelDAO,
   PlantillaCorreoDAO,
   ProfesorDAO,
@@ -75,7 +76,7 @@ import {cvABuffer} from './src/lib/cv.ts';
 import {contentDispositionInline, nombresUnicos, normalizarAdjunto} from './src/lib/adjuntos.ts';
 import {escucharEnPrimerPuertoLibre} from './src/lib/escucharPuerto.ts';
 import {errorEnlace, normalizarUrl} from './src/lib/enlaces.ts';
-import {errorSubtarea, errorTarea} from './src/lib/tareas.ts';
+import {errorEtiqueta, errorSubtarea, errorTarea} from './src/lib/tareas.ts';
 import {conservarClavesAparte, estadoEnvioEmail} from './src/lib/envioEmail.ts';
 import {fileURLToPath} from 'url';
 
@@ -1302,6 +1303,11 @@ async function startServer() {
   app.get('/api/tareas/pendientes/total', (_req, res) => {
     res.json({ pendientes: TareasDAO.contarPendientes() });
   });
+  // GF-96: a quien se puede asignar una tarea con esos alumnos y empresas.
+  app.get('/api/tareas/asignables', (req, res) => {
+    const ids = (v: unknown) => String(v ?? '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0);
+    res.json(TareasDAO.asignables(ids(req.query.alumnoIds), ids(req.query.empresaIds)));
+  });
   app.get('/api/tareas/:id', (req, res) => {
     const tarea = TareasDAO.detalle(Number(req.params.id));
     if (!tarea) return res.status(404).json({ error: 'Tarea no encontrada' });
@@ -1336,6 +1342,27 @@ async function startServer() {
   });
   app.delete('/api/tareas/:id', (req, res) => {
     if (!TareasDAO.borrar(Number(req.params.id))) return res.status(404).json({ error: 'Tarea no encontrada' });
+    res.json({ success: true });
+  });
+
+  // ─── ETIQUETAS DE LAS TAREAS (GF-96) ───────────────────
+  app.get('/api/etiquetas', (_req, res) => res.json(EtiquetasDAO.listar()));
+  app.post('/api/etiquetas', (req, res) => {
+    const error = errorEtiqueta(req.body);
+    if (error) return res.status(400).json({ error });
+    if (EtiquetasDAO.existeNombre(req.body.nombre)) return res.status(400).json({ error: 'Ya existe una etiqueta con ese nombre.' });
+    res.json({ id: EtiquetasDAO.crear(req.body.nombre, req.body.color) });
+  });
+  app.put('/api/etiquetas/:id', (req, res) => {
+    const id = Number(req.params.id);
+    const error = errorEtiqueta(req.body);
+    if (error) return res.status(400).json({ error });
+    if (EtiquetasDAO.existeNombre(req.body.nombre, id)) return res.status(400).json({ error: 'Ya existe una etiqueta con ese nombre.' });
+    if (!EtiquetasDAO.actualizar(id, req.body.nombre, req.body.color)) return res.status(404).json({ error: 'Etiqueta no encontrada' });
+    res.json({ success: true });
+  });
+  app.delete('/api/etiquetas/:id', (req, res) => {
+    if (!EtiquetasDAO.borrar(Number(req.params.id))) return res.status(404).json({ error: 'Etiqueta no encontrada' });
     res.json({ success: true });
   });
 

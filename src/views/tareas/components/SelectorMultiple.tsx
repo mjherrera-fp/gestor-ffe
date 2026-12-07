@@ -2,18 +2,20 @@ import { useMemo, useState } from 'react';
 import { Check, Search, X } from 'lucide-react';
 import { LimpiarBusqueda } from '../../../components/LimpiarBusqueda.tsx';
 
-export interface OpcionSelector {
-  id: number;
+export interface OpcionSelector<K extends number | string = number> {
+  id: K;
   etiqueta: string;
   detalle?: string;
 }
 
-interface Props {
+interface Props<K extends number | string> {
   titulo: string;
-  opciones: OpcionSelector[];
-  seleccion: number[];
-  onChange: (ids: number[]) => void;
+  opciones: OpcionSelector<K>[];
+  seleccion: K[];
+  onChange: (ids: K[]) => void;
   vacio: string;
+  /** Texto bajo la lista (por ejemplo, de donde salen las opciones). */
+  ayuda?: string;
 }
 
 const normalizar = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
@@ -22,7 +24,7 @@ const normalizar = (t: string) => t.normalize('NFD').replace(/[̀-ͯ]/g, '').toL
  * Lista con buscador para elegir varios elementos (alumnos o empresas) de
  * una tarea. Lo elegido sale arriba como etiquetas que se pueden quitar.
  */
-export function SelectorMultiple({ titulo, opciones, seleccion, onChange, vacio }: Props) {
+export function SelectorMultiple<K extends number | string = number>({ titulo, opciones, seleccion, onChange, vacio, ayuda }: Props<K>) {
   const [busqueda, setBusqueda] = useState('');
   const elegidos = useMemo(() => new Set(seleccion), [seleccion]);
 
@@ -32,7 +34,7 @@ export function SelectorMultiple({ titulo, opciones, seleccion, onChange, vacio 
     return opciones.filter(o => normalizar(`${o.etiqueta} ${o.detalle ?? ''}`).includes(q));
   }, [opciones, busqueda]);
 
-  const alternar = (id: number) =>
+  const alternar = (id: K) =>
     onChange(elegidos.has(id) ? seleccion.filter(s => s !== id) : [...seleccion, id]);
 
   const seleccionadas = opciones.filter(o => elegidos.has(o.id));
@@ -88,6 +90,7 @@ export function SelectorMultiple({ titulo, opciones, seleccion, onChange, vacio 
           })}
         </ul>
       </div>
+      {ayuda && <p className="mt-1 text-xs text-text-muted">{ayuda}</p>}
     </div>
   );
 }

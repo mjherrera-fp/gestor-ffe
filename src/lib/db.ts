@@ -257,6 +257,32 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
       CREATE INDEX IF NOT EXISTS idx_subtareas_tarea ON tarea_subtareas (tareaId);
     `);
   },
+  // v9 -> v10: etiquetas de las tareas y a quien se asignan (GF-96). Mismo
+  // DDL idempotente que en setupTables. Sin filas en tarea_asignados, la tarea
+  // es del profesor.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS etiquetas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
+        color TEXT NOT NULL
+      );
+      CREATE TABLE IF NOT EXISTS tarea_etiquetas (
+        tareaId INTEGER NOT NULL,
+        etiquetaId INTEGER NOT NULL,
+        PRIMARY KEY (tareaId, etiquetaId),
+        FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE,
+        FOREIGN KEY(etiquetaId) REFERENCES etiquetas(id) ON DELETE CASCADE
+      );
+      CREATE TABLE IF NOT EXISTS tarea_asignados (
+        tareaId INTEGER NOT NULL,
+        tipo TEXT NOT NULL CHECK (tipo IN ('profesor','empresa','tutor','alumno','contacto')),
+        refId INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (tareaId, tipo, refId),
+        FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE
+      );
+    `);
+  },
 ];
 
 const CURRENT_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
@@ -687,6 +713,27 @@ function setupTables() {
       FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE
     );
     CREATE INDEX IF NOT EXISTS idx_subtareas_tarea ON tarea_subtareas (tareaId);
+
+    -- Etiquetas de las tareas y a quien se asignan (GF-96).
+    CREATE TABLE IF NOT EXISTS etiquetas (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      nombre TEXT NOT NULL UNIQUE COLLATE NOCASE,
+      color TEXT NOT NULL
+    );
+    CREATE TABLE IF NOT EXISTS tarea_etiquetas (
+      tareaId INTEGER NOT NULL,
+      etiquetaId INTEGER NOT NULL,
+      PRIMARY KEY (tareaId, etiquetaId),
+      FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE,
+      FOREIGN KEY(etiquetaId) REFERENCES etiquetas(id) ON DELETE CASCADE
+    );
+    CREATE TABLE IF NOT EXISTS tarea_asignados (
+      tareaId INTEGER NOT NULL,
+      tipo TEXT NOT NULL CHECK (tipo IN ('profesor','empresa','tutor','alumno','contacto')),
+      refId INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (tareaId, tipo, refId),
+      FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE
+    );
 
     -- Enlaces del profesor que se listan en la cabecera (GF-75).
     CREATE TABLE IF NOT EXISTS enlaces (

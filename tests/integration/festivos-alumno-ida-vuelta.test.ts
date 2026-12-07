@@ -492,6 +492,7 @@ describe('migracion de una instalacion anterior', () => {
     const tablaEnlaces = dbFinal.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='enlaces'").get();
     const tablaTareas = dbFinal.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='tareas'").get();
     const tablaSubtareas = dbFinal.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name='tarea_subtareas'").get();
+    const tablasGF96 = (dbFinal.prepare("SELECT name FROM sqlite_master WHERE type='table' AND name IN ('etiquetas','tarea_etiquetas','tarea_asignados') ORDER BY name").all() as Array<{ name: string }>).map(t => t.name);
     const columnasAvisos = (dbFinal.prepare('PRAGMA table_info(avisos)').all() as Array<{ name: string }>).map(c => c.name);
     const tareaAnterior = dbFinal.prepare("SELECT prioridad, prioridadDinamica, origenTipo FROM tareas WHERE titulo = 'Tarea anterior'").get();
     const version = Number(dbFinal.pragma('user_version', { simple: true }));
@@ -506,7 +507,9 @@ describe('migracion de una instalacion anterior', () => {
     // GF-79: las tareas que ya habia quedan en P2 con prioridad fija.
     expect(tareaAnterior).toEqual({ prioridad: 'P2', prioridadDinamica: 0, origenTipo: null });
     expect(tablaSubtareas, 'La migracion no creo la tabla de subtareas').toBeTruthy();
-    expect(version).toBe(9);
+    // GF-96: etiquetas y asignados de las tareas.
+    expect(tablasGF96).toEqual(['etiquetas', 'tarea_asignados', 'tarea_etiquetas']);
+    expect(version).toBe(10);
   }, 90_000);
 
   afterAll(async () => {

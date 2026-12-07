@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Building2, CalendarClock, CheckCircle2, Clock, Edit2, Mail, MapPin, Phone, RotateCcw, Send, Trash2, User, UserCheck, Users } from 'lucide-react';
 import { Title } from '../../../components/Title.tsx';
-import { fechaCorta, localISO, tareaVencida, type AlumnoTarea, type EmpresaTarea, type TareaDetalle } from '../../../lib/tareas.ts';
+import { fechaCorta, localISO, tareaVencida, TIPOS_ASIGNADO, type AlumnoTarea, type EmpresaTarea, type TareaDetalle } from '../../../lib/tareas.ts';
+import { EtiquetaChip } from './EtiquetaChip.tsx';
 import { OrigenBadge, PrioridadBadge } from './PrioridadBadge.tsx';
 import { SubtareasLista } from './SubtareasLista.tsx';
 
@@ -257,6 +258,25 @@ export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar, 
         {tarea.descripcion
           ? <p className="text-sm text-text-main whitespace-pre-line">{tarea.descripcion}</p>
           : <p className="text-sm text-text-muted italic">Sin descripción</p>}
+
+        {(tarea.etiquetas ?? []).length > 0 && (
+          <div className="flex flex-wrap gap-1">
+            {tarea.etiquetas.map(e => <EtiquetaChip key={e.id} etiqueta={e} />)}
+          </div>
+        )}
+        <div>
+          <p className="text-[11px] font-bold text-text-muted uppercase mb-1 flex items-center gap-1">
+            <UserCheck className="h-3.5 w-3.5" /> Asignada a
+          </p>
+          <div className="flex flex-wrap gap-1.5">
+            {(tarea.asignados ?? []).map(a => (
+              <span key={`${a.tipo}:${a.refId}`} className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-surface-hover text-xs text-text-main max-w-full">
+                <span className="truncate">{a.nombre}</span>
+                <span className="text-[10px] text-text-muted shrink-0">· {TIPOS_ASIGNADO[a.tipo]}</span>
+              </span>
+            ))}
+          </div>
+        </div>
 
         <div className="flex flex-wrap gap-2 pt-1">
           <button

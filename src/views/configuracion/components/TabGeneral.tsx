@@ -5,6 +5,7 @@ import { Modal } from '../../../components/ui/Modal.tsx';
 import { useTheme } from '../../../hooks/useTheme.tsx';
 import { allLocalidades } from '../../../data/geo/geoData.ts';
 import type { RangoCurso } from '../../../lib/calendarioFestivos.ts';
+import { EtiquetasTareas } from './EtiquetasTareas.tsx';
 
 const labelClass = 'block text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1.5';
 const inputClass = 'w-full bg-surface-card border border-border-base rounded-lg px-4 py-2.5 text-text-main text-sm outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary transition-all font-sans';
@@ -734,6 +735,9 @@ export function TabGeneral({ rangoCurso, onIrACursos }: TabGeneralProps = {}) {
           </form>
         </div>
       </div>
+
+      {/* ─── SECCIÓN ETIQUETAS DE TAREAS (GF-96) ─── */}
+      <EtiquetasTareas />
 
       {/* ─── MODAL CONFIRMAR ELIMINACIÓN ─── */}
       <Modal open={!!deleteConfirm} onClose={() => setDeleteConfirm(null)} maxWidth="sm">
