@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
-import { CalendarDays, FilePlus2, Loader2 } from 'lucide-react';
+import { CalendarDays, Files, FilePlus2, Loader2 } from 'lucide-react';
 import { Title } from '../../../components/Title.tsx';
 import type { Adenda } from '../../../lib/adendas.ts';
 
@@ -32,7 +32,12 @@ export function BotonCalendario({ nombre, onDescargar }: { nombre: string; onDes
  * GF-101: generar una adenda al Anexo I para el alumno. Al pulsar se elige el
  * tipo de adenda (se crean en Configuracion > Documentos).
  */
-export function BotonAdenda({ nombre, onGenerar }: { nombre: string; onGenerar: (a: Adenda) => Promise<void> }) {
+export function BotonAdenda({ nombre, onGenerar, onGenerarTodas }: {
+  nombre: string;
+  onGenerar: (a: Adenda) => Promise<void>;
+  /** GF-102: una adenda por cada tipo, de una vez. */
+  onGenerarTodas: (adendas: Adenda[]) => Promise<void>;
+}) {
   const [adendas, setAdendas] = useState<Adenda[] | null>(null);
   const [generando, setGenerando] = useState(false);
 
@@ -45,14 +50,14 @@ export function BotonAdenda({ nombre, onGenerar }: { nombre: string; onGenerar: 
       .catch(() => setAdendas([]));
   };
 
-  const generar = async (a: Adenda) => {
+  const generar = async (accion: () => Promise<void>) => {
     setGenerando(true);
-    try { await onGenerar(a); } finally { setGenerando(false); }
+    try { await accion(); } finally { setGenerando(false); }
   };
 
   return (
     <Menu>
-      <Title text={`Generar una adenda al Anexo I para ${nombre} (Word)\nElige el tipo; se configuran en Configuración > Documentos`}>
+      <Title text={`Generar adendas al Anexo I para ${nombre} (Word)\nElige un tipo o genéralas todas; se configuran en Configuración > Documentos`}>
         <MenuButton
           onClick={cargar}
           disabled={generando}
@@ -66,18 +71,32 @@ export function BotonAdenda({ nombre, onGenerar }: { nombre: string; onGenerar: 
         anchor="bottom end"
         className="z-50 mt-1 w-64 max-h-72 overflow-y-auto rounded-xl border border-border-base bg-surface-card p-1 shadow-lg focus:outline-none [--anchor-gap:4px]"
       >
-        <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-text-muted">Adenda para {nombre}</p>
+        <p className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider text-text-muted">Adendas para {nombre}</p>
         {adendas === null && (
           <p className="px-3 py-2 text-xs text-text-muted flex items-center gap-2"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Cargando...</p>
         )}
         {adendas?.length === 0 && (
           <p className="px-3 py-2 text-xs text-text-muted">No hay adendas. Créalas en Configuración &gt; Documentos.</p>
         )}
+        {adendas && adendas.length > 1 && (
+          <>
+            <MenuItem>
+              <button
+                type="button"
+                onClick={() => generar(() => onGenerarTodas(adendas))}
+                className="w-full flex items-center gap-2 text-left px-3 py-2 rounded-lg text-xs font-bold text-primary data-[focus]:bg-primary-light"
+              >
+                <Files className="h-3.5 w-3.5 shrink-0" /> Generar todas ({adendas.length})
+              </button>
+            </MenuItem>
+            <div className="my-1 border-t border-border-base" role="separator" />
+          </>
+        )}
         {adendas?.map(a => (
           <MenuItem key={a.id}>
             <button
               type="button"
-              onClick={() => generar(a)}
+              onClick={() => generar(() => onGenerar(a))}
               className="w-full text-left px-3 py-2 rounded-lg text-xs font-medium text-text-main data-[focus]:bg-primary-light data-[focus]:text-primary"
             >
               {a.titulo}

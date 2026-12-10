@@ -105,6 +105,8 @@ interface RelacionDetalleProps {
   onDescargarCalendario: (alumno: Alumno) => Promise<void>;
   /** GF-101: adenda al Anexo I del alumno, del tipo elegido. */
   onDescargarAdenda: (alumno: Alumno, adenda: Adenda) => Promise<void>;
+  /** GF-102: todas las adendas del alumno a la vez. */
+  onDescargarTodasAdendas: (alumno: Alumno, adendas: Adenda[]) => Promise<void>;
   onHandleDescargarTodo: (relaciones: RelacionAlumno[]) => Promise<void>;
   setTargetDownloadRelaciones: React.Dispatch<React.SetStateAction<RelacionAlumno[]>>;
   targetDownloadRelaciones: RelacionAlumno[];
@@ -127,7 +129,7 @@ export function RelacionDetalle({
   onDescargarValoracion, onAdvanceValoracionIndividual, onMoveBackValoracionIndividual,
   onEmailRelacion, onEmailPlanFormativo, onEmailSeguimiento, onEmailValoracion,
   onEmailCarta, onEmailCalendario,
-  onDescargarCarta, onDescargarCalendario, onDescargarAdenda, onDescargarRelacion, onHandleDescargarTodo,
+  onDescargarCarta, onDescargarCalendario, onDescargarAdenda, onDescargarTodasAdendas, onDescargarRelacion, onHandleDescargarTodo,
   setTargetDownloadRelaciones, targetDownloadRelaciones, setSelectedDocs, selectedDocs,
   setTargetEmailRelaciones,
                                   onUpdateFirma,
@@ -761,7 +763,7 @@ export function RelacionDetalle({
                 {/* Acciones de Descarga: solo iconos; lo que hacen va en el tooltip (GF-101) */}
                 <div className="flex items-center gap-1.5 shrink-0">
                   <BotonCalendario nombre={`${alumno.nombre} ${alumno.apellidos}`.trim()} onDescargar={() => onDescargarCalendario(alumno)} />
-                  <BotonAdenda nombre={`${alumno.nombre} ${alumno.apellidos}`.trim()} onGenerar={a => onDescargarAdenda(alumno, a)} />
+                  <BotonAdenda nombre={`${alumno.nombre} ${alumno.apellidos}`.trim()} onGenerar={a => onDescargarAdenda(alumno, a)} onGenerarTodas={l => onDescargarTodasAdendas(alumno, l)} />
                   {emailHabilitado && (
                     <Title text="Enviar por correo">
                       <button

@@ -30,7 +30,7 @@ import {
 } from '../utils/relacionesUtils.ts';
 import {EmailAttachment} from '../../../types/email.ts';
 import {crearResolutorFechas} from '../../../lib/calculoFechas.ts';
-import {nombreFicheroAdenda, type Adenda} from '../../../lib/adendas.ts';
+import {nombreFicheroAdenda, nombreZipAdendas, type Adenda} from '../../../lib/adendas.ts';
 import {
     aplicarPersonalizados,
     deltaPersonalizados,
@@ -1243,6 +1243,46 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
         }
     };
 
+    /**
+     * GF-102: todas las adendas del alumno, una por tipo. Al descargar van en
+     * un ZIP; al guardar en docs, cada una en su carpeta.
+     */
+    const descargarTodasAdendas = async (alumno: Alumno, adendas: Adenda[]) => {
+        if (!selectedRelacion || adendas.length === 0) return;
+        const nombre = `${alumno.nombre} ${alumno.apellidos}`.trim();
+        const url = (a: Adenda) => `/api/relaciones-alumnos/${selectedRelacion.id}/adenda?alumnoId=${alumno.id}&adendaId=${a.id}&t=${Date.now()}`;
+        try {
+            if (modoCreacion === 'crear') {
+                const rutas: string[] = [];
+                for (const a of adendas) {
+                    const response = await fetch(url(a));
+                    if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
+                    const data = await response.json();
+                    if (data.success) rutas.push(data.path);
+                }
+                mostrarToastDocumentos(`${rutas.length} adendas de ${nombre} guardadas en docs/`, rutas);
+                return;
+            }
+            const zip = new JSZip();
+            for (const a of adendas) {
+                const response = await fetch(`${url(a)}&raw=1`);
+                if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
+                zip.file(nombreFicheroAdenda(a.titulo, alumno), await response.blob());
+            }
+            const blob = await zip.generateAsync({ type: 'blob' });
+            const downloadUrl = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = downloadUrl;
+            link.download = nombreZipAdendas(alumno);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(downloadUrl);
+        } catch {
+            mostrarToast(`Error al generar las adendas de ${nombre}`, 'error');
+        }
+    };
+
     // ── Estadísticas handlers ──
     const handleOpenEstadistica = async (rel: RelacionAlumno) => {
         const conv = convenios.find(c => c.id === rel.convenioId);
@@ -2265,7 +2305,7 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
         // Descargas
         descargarRelacion, descargarPlanFormativo,
         descargarSeguimiento, descargarValoracion,
-        descargarCarta, descargarCalendario, descargarAdenda, handleDescargarTodo,
+        descargarCarta, descargarCalendario, descargarAdenda, descargarTodasAdendas, handleDescargarTodo,
         isDownloadingMasivo, downloadProgress, downloadStatus,
         targetDownloadRelaciones, setTargetDownloadRelaciones, setSelectedDocs, selectedDocs,
         // Email

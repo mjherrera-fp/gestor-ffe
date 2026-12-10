@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { errorAdenda, nombreFicheroAdenda, normalizarAdenda, textoFechas, textoHorario } from '../src/lib/adendas.ts';
+import { errorAdenda, nombreFicheroAdenda, nombreZipAdendas, normalizarAdenda, textoFechas, textoHorario } from '../src/lib/adendas.ts';
 
 const dia = (inicio = '', fin = '') => ({ inicio, fin, horas: 0 });
 
@@ -29,5 +29,6 @@ describe('adendas (GF-101)', () => {
     expect(textoFechas(null, null)).toBe('');
     expect(nombreFicheroAdenda('Modalidad de teletrabajo', { nombre: 'Ana María', apellidos: 'López Núñez' }))
       .toBe('Adenda_Modalidad_de_teletrabajo_Ana_Maria_Lopez_Nunez.docx');
+    expect(nombreZipAdendas({ nombre: 'Ana María', apellidos: 'López Núñez' })).toBe('Adendas_Ana_Maria_Lopez_Nunez.zip');
   });
 });

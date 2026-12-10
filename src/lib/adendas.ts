@@ -70,9 +70,16 @@ export function textoFechas(inicio: string | null | undefined, fin: string | nul
   return '';
 }
 
+/** Sin tildes ni caracteres raros, para nombres de fichero. */
+const limpio = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '')
+  .replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+
 /** Nombre del fichero: Adenda_<titulo>_<nombre>_<apellidos>.docx, sin caracteres raros. */
 export function nombreFicheroAdenda(titulo: string, alumno: { nombre: string; apellidos: string }): string {
-  const limpio = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '')
-    .replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
   return `Adenda_${limpio(titulo)}_${limpio(alumno.nombre)}_${limpio(alumno.apellidos)}.docx`;
+}
+
+/** GF-102: el ZIP con todas las adendas de un alumno. */
+export function nombreZipAdendas(alumno: { nombre: string; apellidos: string }): string {
+  return `Adendas_${limpio(alumno.nombre)}_${limpio(alumno.apellidos)}.zip`;
 }
