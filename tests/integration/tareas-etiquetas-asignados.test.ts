@@ -309,6 +309,56 @@ ${salida}`).toBe(200);
     expect(t.asignados).toHaveLength(2);
   });
 
+  it('desde el detalle se cambia un campo sin tocar el resto (GF-103)', async () => {
+    const e1 = (await crear('/api/etiquetas', { nombre: 'Detalle uno', color: '#2563eb' })).id;
+    const e2 = (await crear('/api/etiquetas', { nombre: 'Detalle dos', color: '#16a34a' })).id;
+    const { id } = await crear('/api/tareas', {
+      titulo: 'Revisar convenio', descripcion: 'Antes del viernes', fechaVencimiento: '2026-12-20',
+      prioridad: 'P3', prioridadDinamica: true, empresaIds: [ids.empresa], alumnoIds: [ids.Asociado], etiquetaIds: [e1],
+      asignados: [{ tipo: 'profesor', refId: 0 }, { tipo: 'empresa', refId: ids.empresa }],
+    });
+    const patch = (cuerpo: unknown) => pedir(`/api/tareas/${id}`, 'PATCH', cuerpo);
+
+    let res = await patch({ titulo: '  Revisar convenio Acme  ' });
+    expect(res.status, `Salida:\n${salida}`).toBe(200);
+    expect((await res.json()).titulo).toBe('Revisar convenio Acme');
+    let t = await leerTarea(id);
+    expect(t.descripcion).toBe('Antes del viernes');
+    expect(t.fechaVencimiento).toBe('2026-12-20');
+    expect(t.alumnos.map((a: any) => a.id)).toEqual([ids.Asociado]);
+    expect(t.empresas.map((e: any) => e.id)).toEqual([ids.empresa]);
+    expect(t.asignados).toHaveLength(2);
+
+    expect((await patch({ descripcion: 'Llamar antes' })).status).toBe(200);
+    expect((await patch({ etiquetaIds: [e2] })).status).toBe(200);
+    t = await leerTarea(id);
+    expect(t.descripcion).toBe('Llamar antes');
+    expect(t.titulo).toBe('Revisar convenio Acme');
+    // La fija de asignación sigue; la propia se cambia.
+    expect(t.etiquetas.filter((e: any) => !e.sistema).map((e: any) => e.id)).toEqual([e2]);
+    expect(t.etiquetas.some((e: any) => e.sistema === 'asignada_mi')).toBe(true);
+
+    expect((await patch({ fechaVencimiento: '2027-03-01' })).status).toBe(200);
+    t = await leerTarea(id);
+    expect(t.fechaVencimiento).toBe('2027-03-01');
+    expect(t.prioridadDinamica).toBe(true);
+    // Sin fecha deja de ser dinámica.
+    expect((await patch({ fechaVencimiento: null })).status).toBe(200);
+    t = await leerTarea(id);
+    expect(t.fechaVencimiento).toBeNull();
+    expect(t.prioridadDinamica).toBe(false);
+
+    // Errores: título vacío, fecha mala, no existe, realizada.
+    res = await patch({ titulo: '' });
+    expect(res.status).toBe(400);
+    expect((await res.json()).error).toBe('El título es obligatorio.');
+    expect((await patch({ fechaVencimiento: '2027-13-40' })).status).toBe(400);
+    expect((await leerTarea(id)).titulo).toBe('Revisar convenio Acme');
+    expect((await pedir('/api/tareas/999999', 'PATCH', { titulo: 'x' })).status).toBe(404);
+    await pedir(`/api/tareas/${id}/estado`, 'PUT', { estado: 'REALIZADA' });
+    expect((await patch({ titulo: 'Otra' })).status).toBe(409);
+  });
+
   it('borrar una etiqueta la quita de las tareas; borrar un contacto, de los asignados', async () => {
     expect((await pedir(`/api/etiquetas/${ids.urgente}`, 'DELETE')).status).toBe(200);
     expect((await pedir(`/api/contactos/${ids.contacto}`, 'DELETE')).status).toBe(200);

@@ -382,6 +382,8 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
               onCambiarEstado={() => cambiarEstado(detalle)}
               onSubtareasCambiadas={() => { cargarTareas(vista); cargarDetalle(seleccionadaId); }}
               onAsignadosCambiados={() => { cargarTareas(vista); cargarDetalle(seleccionadaId); }}
+              etiquetas={etiquetas}
+              onCamposCambiados={() => { cargarTareas(vista); cargarDetalle(seleccionadaId); }}
               onBorrar={() => setAEliminar(detalle)}
             />
           ) : (

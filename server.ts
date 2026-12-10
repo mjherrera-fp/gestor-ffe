@@ -78,7 +78,7 @@ import {cvABuffer} from './src/lib/cv.ts';
 import {contentDispositionInline, nombresUnicos, normalizarAdjunto} from './src/lib/adjuntos.ts';
 import {escucharEnPrimerPuertoLibre} from './src/lib/escucharPuerto.ts';
 import {errorEnlace, normalizarUrl} from './src/lib/enlaces.ts';
-import {errorEtiqueta, errorSubtarea, errorTarea, normalizarAsignados} from './src/lib/tareas.ts';
+import {errorEtiqueta, errorSubtarea, errorTarea, fusionarCambiosTarea, normalizarAsignados} from './src/lib/tareas.ts';
 import {conservarClavesAparte, estadoEnvioEmail} from './src/lib/envioEmail.ts';
 import {fileURLToPath} from 'url';
 
@@ -1362,6 +1362,20 @@ async function startServer() {
     if (error) return res.status(400).json({ error });
     TareasDAO.actualizar(id, req.body);
     res.json({ success: true });
+  });
+  // GF-103: cambiar algun campo desde el detalle, sin pasar por el formulario.
+  app.patch('/api/tareas/:id', (req, res) => {
+    const id = Number(req.params.id);
+    const tarea = TareasDAO.get(id);
+    if (!tarea) return res.status(404).json({ error: 'Tarea no encontrada' });
+    if (tarea.estado !== 'PENDIENTE') {
+      return res.status(409).json({ error: 'Una tarea realizada no se puede editar. Vuelve a ponerla como pendiente.' });
+    }
+    const cambios = req.body ?? {};
+    const error = errorTarea(fusionarCambiosTarea(tarea, cambios));
+    if (error) return res.status(400).json({ error });
+    TareasDAO.cambiarCampos(id, cambios);
+    res.json(TareasDAO.detalle(id));
   });
   // GF-96: cambiar a quien esta asignada sin editar el resto de la tarea.
   app.put('/api/tareas/:id/asignados', (req, res) => {
