@@ -230,6 +230,38 @@ export interface TareaDetalle extends Tarea {
   asignados: AsignadoResumen[];
 }
 
+export type DestinoRapido = 'profesor' | 'empresa' | 'alumnos';
+export interface AsignacionRapida { destino: DestinoRapido; etiqueta: string; asignados: Asignado[] }
+
+const sinRepetir = (ids: number[]) => [...new Set(ids)];
+const mismaAsignacion = (a: Asignado[], b: Asignado[]) => {
+  const ka = new Set(a.map(claveAsignado));
+  return ka.size === new Set(b.map(claveAsignado)).size && b.every(x => ka.has(claveAsignado(x)));
+};
+
+/**
+ * Enlaces de asignacion rapida del detalle (GF-100): a mi (el profesor), a la
+ * empresa (todas las de la tarea) y a los estudiantes, que son los elegidos
+ * por la empresa; si no hay, los asociados a la tarea; si no, los que han
+ * aplicado. No sale el enlace de lo que ya esta asignado, ni el de empresa o
+ * estudiantes si la tarea no tiene a quien.
+ */
+export function asignacionesRapidas(tarea: Pick<TareaDetalle, 'alumnos' | 'empresas' | 'asignados'>): AsignacionRapida[] {
+  const elegidos = sinRepetir(tarea.empresas.flatMap(e => e.alumnosElegidos.map(a => a.id)));
+  const asociados = sinRepetir(tarea.alumnos.map(a => a.id));
+  const aplicados = sinRepetir(tarea.empresas.flatMap(e => e.alumnosAplicados.map(a => a.id)));
+  const alumnos = [elegidos, asociados, aplicados].find(l => l.length > 0) ?? [];
+
+  const opciones: AsignacionRapida[] = [
+    { destino: 'profesor', etiqueta: 'Asignar a mí', asignados: [ASIGNADO_PROFESOR] },
+    { destino: 'empresa', etiqueta: tarea.empresas.length > 1 ? 'Asignar a las empresas' : 'Asignar a la empresa',
+      asignados: tarea.empresas.map(e => ({ tipo: 'empresa' as const, refId: e.id })) },
+    { destino: 'alumnos', etiqueta: alumnos.length > 1 ? 'Asignar a los estudiantes' : 'Asignar al estudiante',
+      asignados: alumnos.map(id => ({ tipo: 'alumno' as const, refId: id })) },
+  ];
+  return opciones.filter(o => o.asignados.length > 0 && !mismaAsignacion(o.asignados, tarea.asignados));
+}
+
 const FECHA = /^\d{4}-\d{2}-\d{2}$/;
 
 /** Formato YYYY-MM-DD y dia que existe (descarta 2026-02-30). */

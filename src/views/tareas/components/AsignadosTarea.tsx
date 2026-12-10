@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react';
-import { Check, Edit2, Loader2, UserCheck, X } from 'lucide-react';
+import { Building2, Check, Edit2, GraduationCap, Loader2, User, UserCheck, X } from 'lucide-react';
 import { Title } from '../../../components/Title.tsx';
-import { asignadoDeClave, claveAsignado, TIPOS_ASIGNADO, type AsignadoResumen, type TareaDetalle } from '../../../lib/tareas.ts';
+import { asignacionesRapidas, asignadoDeClave, claveAsignado, TIPOS_ASIGNADO, type Asignado, type AsignadoResumen, type DestinoRapido, type TareaDetalle } from '../../../lib/tareas.ts';
 import { SelectorMultiple, type OpcionSelector } from './SelectorMultiple.tsx';
 
 type Candidato = AsignadoResumen & { detalle?: string };
+
+const ICONO_RAPIDO: Record<DestinoRapido, typeof User> = { profesor: User, empresa: Building2, alumnos: GraduationCap };
 
 interface Props {
   tarea: TareaDetalle;
@@ -24,6 +26,7 @@ export function AsignadosTarea({ tarea, onCambiados }: Props) {
   const [candidatos, setCandidatos] = useState<Candidato[] | null>(null);
   const [guardando, setGuardando] = useState(false);
   const [error, setError] = useState('');
+  const [rapida, setRapida] = useState<DestinoRapido | null>(null);
 
   // Al cambiar de tarea se cierra la edicion.
   useEffect(() => { setEditando(false); setError(''); }, [tarea.id]);
@@ -41,28 +44,41 @@ export function AsignadosTarea({ tarea, onCambiados }: Props) {
       .catch(() => setCandidatos([]));
   };
 
-  const guardar = async () => {
-    setGuardando(true);
+  /** Guarda la asignacion; devuelve si ha ido bien. */
+  const enviar = async (nuevos: Asignado[]): Promise<boolean> => {
     setError('');
     try {
       const res = await fetch(`/api/tareas/${tarea.id}/asignados`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ asignados: seleccion.map(asignadoDeClave) }),
+        body: JSON.stringify({ asignados: nuevos }),
       });
       if (!res.ok) {
         const { error: msg } = await res.json().catch(() => ({ error: 'No se pudo guardar.' }));
         setError(msg);
-        return;
+        return false;
       }
-      setEditando(false);
       onCambiados();
+      return true;
     } catch {
       setError('Error de conexión.');
-    } finally {
-      setGuardando(false);
+      return false;
     }
   };
+
+  const guardar = async () => {
+    setGuardando(true);
+    if (await enviar(seleccion.map(asignadoDeClave))) setEditando(false);
+    setGuardando(false);
+  };
+
+  // GF-100: asignacion rapida con un clic.
+  const asignarRapido = async (destino: DestinoRapido, nuevos: Asignado[]) => {
+    setRapida(destino);
+    await enviar(nuevos);
+    setRapida(null);
+  };
+  const rapidas = editable ? asignacionesRapidas(tarea) : [];
 
   const opciones: OpcionSelector<string>[] = (candidatos ?? []).map(c => ({
     id: claveAsignado(c),
@@ -126,6 +142,26 @@ export function AsignadosTarea({ tarea, onCambiados }: Props) {
           </span>
         ))}
       </div>
+      {rapidas.length > 0 && (
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1.5">
+          {rapidas.map(r => {
+            const Icono = ICONO_RAPIDO[r.destino];
+            return (
+              <button
+                key={r.destino}
+                type="button"
+                onClick={() => asignarRapido(r.destino, r.asignados)}
+                disabled={rapida !== null}
+                className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary hover:underline disabled:opacity-50 disabled:no-underline"
+              >
+                {rapida === r.destino ? <Loader2 className="h-3 w-3 animate-spin" /> : <Icono className="h-3 w-3" />}
+                {r.etiqueta}
+              </button>
+            );
+          })}
+        </div>
+      )}
+      {error && <p className="text-xs font-medium text-danger mt-1">{error}</p>}
     </div>
   );
 }
