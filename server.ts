@@ -3321,7 +3321,10 @@ async function startServer() {
         EMPRESA_TUTOR_EMAIL: tutorEmpresa?.email || "",
         CICLO: detalle?.ciclo || "",
         GRADO: detalle?.grado || "",
-        CICLO_CODIGO: detalle?.codigo || ""
+        CICLO_CODIGO: detalle?.codigo || "",
+        // GF-97: «Nº de horas realizadas»; como en el plan formativo, las
+        // horas de FFE del alumno.
+        TOTAL_HORAS: alumno?.totalHorasFFE || 0
       };
 
       // 4. Mapeo RAs
