@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, listaNombres, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, errorTarea, etiquetaDeAsignacion, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
+import { asignacionesRapidas, calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, listaNombres, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, errorTarea, etiquetaDeAsignacion, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
 
 describe('errorTarea', () => {
   it('exige título', () => {
@@ -210,5 +210,41 @@ describe('etiquetaDeAsignacion (GF-96)', () => {
     expect(etiquetaDeAsignacion([{ tipo: 'contacto' }, { tipo: 'profesor' }])).toBe('asignada_mi');
     expect(etiquetaDeAsignacion([{ tipo: 'tutor' }, { tipo: 'alumno' }])).toBe('asignada_otros');
     expect(etiquetaDeAsignacion([])).toBeNull();
+  });
+});
+
+describe('asignación rápida (GF-100)', () => {
+  const al = (id: number) => ({ id }) as any;
+  const emp = (id: number, elegidos: number[] = [], aplicados: number[] = []) =>
+    ({ id, alumnosElegidos: elegidos.map(al), alumnosAplicados: aplicados.map(al) }) as any;
+  const destinos = (t: any) => asignacionesRapidas(t).map(r => `${r.destino}:${r.asignados.map(a => `${a.tipo}${a.refId}`).join(',')}`);
+
+  it('asignada a mí: enlaces a empresa y estudiantes', () => {
+    expect(destinos({ alumnos: [], empresas: [emp(1, [5])], asignados: [{ tipo: 'profesor', refId: 0 }] }))
+      .toEqual(['empresa:empresa1', 'alumnos:alumno5']);
+  });
+
+  it('asignada a la empresa: enlaces a mí y estudiantes; a los estudiantes: a mí y empresa', () => {
+    expect(destinos({ alumnos: [], empresas: [emp(1, [5])], asignados: [{ tipo: 'empresa', refId: 1 }] }))
+      .toEqual(['profesor:profesor0', 'alumnos:alumno5']);
+    expect(destinos({ alumnos: [], empresas: [emp(1, [5])], asignados: [{ tipo: 'alumno', refId: 5 }] }))
+      .toEqual(['profesor:profesor0', 'empresa:empresa1']);
+  });
+
+  it('estudiantes: elegidos por la empresa, si no asociados, si no los que han aplicado, sin repetir', () => {
+    const sinAsignar = { asignados: [] };
+    expect(destinos({ ...sinAsignar, alumnos: [al(7)], empresas: [emp(1, [5, 6], [8]), emp(2, [6])] }).at(-1)).toBe('alumnos:alumno5,alumno6');
+    expect(destinos({ ...sinAsignar, alumnos: [al(7)], empresas: [emp(1, [], [8])] }).at(-1)).toBe('alumnos:alumno7');
+    expect(destinos({ ...sinAsignar, alumnos: [], empresas: [emp(1, [], [8])] }).at(-1)).toBe('alumnos:alumno8');
+  });
+
+  it('sin alumnos ni empresas no salen esos enlaces', () => {
+    expect(destinos({ alumnos: [], empresas: [emp(1)], asignados: [] })).toEqual(['profesor:profesor0', 'empresa:empresa1']);
+    expect(destinos({ alumnos: [], empresas: [], asignados: [{ tipo: 'profesor', refId: 0 }] })).toEqual([]);
+  });
+
+  it('con una asignación mixta salen todos los enlaces', () => {
+    expect(destinos({ alumnos: [al(7)], empresas: [emp(1)], asignados: [{ tipo: 'profesor', refId: 0 }, { tipo: 'empresa', refId: 1 }] }))
+      .toEqual(['profesor:profesor0', 'empresa:empresa1', 'alumnos:alumno7']);
   });
 });

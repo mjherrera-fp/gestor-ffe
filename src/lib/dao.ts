@@ -2154,8 +2154,9 @@ export const TareasDAO = {
 
   /**
    * A quien se puede asignar una tarea con esos alumnos y empresas (GF-96):
-   * el profesor, las empresas, sus tutores, los alumnos asociados y los que
-   * han aplicado a esas empresas (una sola vez cada uno), y los contactos del
+   * el profesor, las empresas, sus tutores, los alumnos asociados, los
+   * elegidos por esas empresas y los que han aplicado a ellas (una sola vez
+   * cada uno), y los contactos del
  * «Grupo de tareas».
    */
   asignables: (alumnoIds: number[], empresaIds: number[]): Array<AsignadoResumen & { detalle?: string }> => {
@@ -2174,8 +2175,16 @@ export const TareasDAO = {
       JOIN intereses i ON i.alumnoId = a.id AND i.interesado = 'alumno'
       WHERE i.empresaId IN (${marcas(empresaIds.length)})
     `).all(...empresaIds) as Array<{ id: number; nombre: string; apellidos: string }>;
+    // GF-100: tambien los elegidos por la empresa (la asignacion rapida a
+    // estudiantes empieza por ellos).
+    const elegidos = db.prepare(`
+      SELECT DISTINCT a.id, a.nombre, a.apellidos FROM alumnos a
+      JOIN intereses i ON i.alumnoId = a.id AND i.interesado = 'empresa'
+      WHERE i.empresaId IN (${marcas(empresaIds.length)})
+    `).all(...empresaIds) as Array<{ id: number; nombre: string; apellidos: string }>;
     const alumnos = new Map<number, { nombre: string; apellidos: string; detalle: string }>();
     for (const a of asociados) alumnos.set(a.id, { ...a, detalle: 'Asociado a la tarea' });
+    for (const a of elegidos) if (!alumnos.has(a.id)) alumnos.set(a.id, { ...a, detalle: 'Elegido por la empresa' });
     for (const a of aplicados) if (!alumnos.has(a.id)) alumnos.set(a.id, { ...a, detalle: 'Ha aplicado' });
     // Solo los contactos del «Grupo de tareas», para no ofrecer todos.
     const contactos = db.prepare(`

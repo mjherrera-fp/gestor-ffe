@@ -116,9 +116,12 @@ beforeAll(async () => {
   await alumno('Aplicado');
   await alumno('Ambos');
   await alumno('Ajeno');
+  await alumno('Elegido');
   for (const a of ['Aplicado', 'Ambos']) {
     await crear('/api/intereses', { alumnoId: ids[a], empresaId: ids.empresa, interesado: 'alumno' });
   }
+  // GF-100: elegido por la empresa (interes de la empresa, sin el del alumno).
+  await crear('/api/intereses', { alumnoId: ids.Elegido, empresaId: ids.empresa, interesado: 'empresa' });
   ids.contacto = (await crear('/api/contactos', { nombre: 'Carla Contacto', email: 'carla@test.local' })).id;
   ids.otroContacto = (await crear('/api/contactos', { nombre: 'Otto Otro', email: 'otto@test.local' })).id;
 }, 90_000);
@@ -197,7 +200,7 @@ describe('grupo de tareas', () => {
 });
 
 describe('asignacion de tareas', () => {
-  it('ofrece profesor, empresa, tutor, alumnos asociados o que han aplicado (una vez) y los contactos del grupo de tareas', async () => {
+  it('ofrece profesor, empresa, tutor, alumnos asociados, elegidos o que han aplicado (una vez) y los contactos del grupo de tareas', async () => {
     const res = await pedir(`/api/tareas/asignables?alumnoIds=${ids.Asociado},${ids.Ambos}&empresaIds=${ids.empresa}`);
     expect(res.status, `Salida:\n${salida}`).toBe(200);
     const lista: Array<{ tipo: string; refId: number; nombre: string }> = await res.json();
@@ -208,8 +211,19 @@ describe('asignacion de tareas', () => {
       'alumno:Ambos Prueba',
       'alumno:Aplicado Prueba',
       'alumno:Asociado Prueba',
+      'alumno:Elegido Prueba',
       'contacto:Carla Contacto',
     ]);
+  });
+
+  it('asignación rápida a los estudiantes elegidos por la empresa (GF-100)', async () => {
+    const id = (await crear('/api/tareas', { titulo: 'Rápida', empresaIds: [ids.empresa], alumnoIds: [ids.Asociado] })).id;
+    const t = await leerTarea(id);
+    expect(t.empresas[0].alumnosElegidos.map((a: any) => a.id)).toEqual([ids.Elegido]);
+    expect((await pedir(`/api/tareas/${id}/asignados`, 'PUT', { asignados: [{ tipo: 'alumno', refId: ids.Elegido }] })).status).toBe(200);
+    expect((await leerTarea(id)).asignados.map((a: any) => `${a.tipo}:${a.nombre}`)).toEqual(['alumno:Elegido Prueba']);
+    expect((await pedir(`/api/tareas/${id}/asignados`, 'PUT', { asignados: [{ tipo: 'empresa', refId: ids.empresa }] })).status).toBe(200);
+    expect((await leerTarea(id)).asignados.map((a: any) => `${a.tipo}:${a.nombre}`)).toEqual(['empresa:Acme']);
   });
 
   it('una tarea nueva sin elegir asignados es del profesor y lleva «Asignada a mí»', async () => {
