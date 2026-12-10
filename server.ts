@@ -1624,6 +1624,8 @@ async function startServer() {
     // GF-84: la tarea de match de la empresa pasa a ser la del convenio.
     sincronizarTareaAutomatica(() => TareasDAO.adoptarMatchConvenio(Number(id)));
     sincronizarTareaAutomatica(() => TareasDAO.sincronizarConvenio(Number(id), true));
+    // GF-98: si ya nace completado, los matches pasan a gestionar la relacion.
+    sincronizarTareaAutomatica(() => TareasDAO.matchesAlCompletarConvenio(Number(id)));
     res.json({ id });
   });
 
@@ -1634,6 +1636,11 @@ async function startServer() {
     ConvenioDAO.update(Number(req.params.id), convenio);
     // Al cambiar de estado se crea la tarea si no la tenia (o se borro).
     sincronizarTareaAutomatica(() => TareasDAO.sincronizarConvenio(Number(req.params.id), !!old && old.estado !== convenio.estado));
+    // GF-98: al validarlo (pasa a completado), los alumnos con match con la
+    // empresa reciben la tarea de gestionar la relacion.
+    if (old && old.estado !== 'COMPLETADO' && convenio.estado === 'COMPLETADO') {
+      sincronizarTareaAutomatica(() => TareasDAO.matchesAlCompletarConvenio(Number(req.params.id)));
+    }
     try {
       HistoricoDAO.logOperacionConvenio('UPDATE', Number(req.params.id), convenio.numConvenio);
       if (old && old.estado !== convenio.estado) {

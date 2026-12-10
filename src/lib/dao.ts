@@ -2538,6 +2538,29 @@ export const TareasDAO = {
   },
 
   /**
+   * GF-98: al completarse (validarse) un convenio, los alumnos que ya habian
+   * hecho match con la empresa y no tienen relacion reciben la tarea de
+   * «Gestionar relacion», igual que si el match se hiciera ahora. Solo los del
+   * curso de ese convenio (el que les toca por convenioDeMatch).
+   */
+  matchesAlCompletarConvenio: (convenioId: number, hoy: string = localISO()) => {
+    const c = ConvenioDAO.getById(convenioId);
+    if (!c || c.estado !== 'COMPLETADO') return;
+    const alumnos = db.prepare(`
+      SELECT a.id, a.cursoId FROM alumnos a
+      WHERE a.relacionId IS NULL AND a.id IN (
+        SELECT alumnoId FROM intereses WHERE empresaId = ? AND interesado IN ('alumno', 'empresa')
+        GROUP BY alumnoId HAVING COUNT(DISTINCT interesado) = 2
+      )
+      ORDER BY a.id
+    `).all(c.empresaId) as Array<{ id: number; cursoId: number | null }>;
+    for (const a of alumnos) {
+      if (TareasDAO.convenioDeMatch(c.empresaId, a.cursoId)?.id !== convenioId) continue;
+      TareasDAO.sincronizarMatch(a.id, c.empresaId, hoy);
+    }
+  },
+
+  /**
    * Al crear el convenio, su tarea de match pasa a ser la del convenio en vez
    * de crear otra. Se llama antes de sincronizarConvenio.
    */
