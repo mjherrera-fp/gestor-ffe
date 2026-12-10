@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { AdendasConfig } from './AdendasConfig.tsx';
 import { Settings, Loader2, FileDown, FolderOpen, Square, CheckSquare, Circle, CheckCircle2, FileText, ExternalLink, FolderUp, Info, Handshake } from 'lucide-react';
 
 const labelClass = 'block text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1.5';
@@ -536,6 +537,9 @@ export function TabDocumentos() {
           </form>
         </div>
       </div>
+
+      {/* ─── SECCIÓN ADENDAS (GF-101) ─── */}
+      <AdendasConfig />
 
     </div>
   );

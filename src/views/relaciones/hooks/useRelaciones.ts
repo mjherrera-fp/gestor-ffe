@@ -30,6 +30,7 @@ import {
 } from '../utils/relacionesUtils.ts';
 import {EmailAttachment} from '../../../types/email.ts';
 import {crearResolutorFechas} from '../../../lib/calculoFechas.ts';
+import {nombreFicheroAdenda, type Adenda} from '../../../lib/adendas.ts';
 import {
     aplicarPersonalizados,
     deltaPersonalizados,
@@ -1213,6 +1214,35 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
         } catch (error) { alert(`Error al descargar la valoración de ${nombreAlumno}`); }
     };
 
+    // GF-101: adenda al Anexo I de un alumno, del tipo elegido.
+    const descargarAdenda = async (alumno: Alumno, adenda: Adenda) => {
+        if (!selectedRelacion || !adenda.id) return;
+        const nombre = `${alumno.nombre} ${alumno.apellidos}`.trim();
+        const url = `/api/relaciones-alumnos/${selectedRelacion.id}/adenda?alumnoId=${alumno.id}&adendaId=${adenda.id}&t=${Date.now()}`;
+        try {
+            if (modoCreacion === 'crear') {
+                const response = await fetch(url);
+                if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
+                const data = await response.json();
+                if (data.success) mostrarToastDocumentos(`Adenda guardada en docs/${data.filename}`, [data.path]);
+                return;
+            }
+            const response = await fetch(`${url}&raw=1`);
+            if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
+            const blob = await response.blob();
+            const downloadUrl = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = downloadUrl;
+            link.download = nombreFicheroAdenda(adenda.titulo, alumno);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(downloadUrl);
+        } catch {
+            mostrarToast(`Error al generar la adenda de ${nombre}`, 'error');
+        }
+    };
+
     // ── Estadísticas handlers ──
     const handleOpenEstadistica = async (rel: RelacionAlumno) => {
         const conv = convenios.find(c => c.id === rel.convenioId);
@@ -2235,7 +2265,7 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
         // Descargas
         descargarRelacion, descargarPlanFormativo,
         descargarSeguimiento, descargarValoracion,
-        descargarCarta, descargarCalendario, handleDescargarTodo,
+        descargarCarta, descargarCalendario, descargarAdenda, handleDescargarTodo,
         isDownloadingMasivo, downloadProgress, downloadStatus,
         targetDownloadRelaciones, setTargetDownloadRelaciones, setSelectedDocs, selectedDocs,
         // Email

@@ -308,6 +308,17 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
     ensureColumn(db, 'grupos_contactos', 'sistema', 'sistema TEXT');
     db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_grupos_contactos_sistema ON grupos_contactos(sistema)');
   },
+  // v12 -> v13: tipos de adenda al Anexo I (GF-101), con su titulo y el texto
+  // de la modificacion. Todas comparten la plantilla adenda.docx.
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS adendas (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        titulo TEXT NOT NULL,
+        texto TEXT NOT NULL
+      );
+    `);
+  },
 ];
 
 const CURRENT_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
