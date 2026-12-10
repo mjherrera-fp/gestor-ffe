@@ -3303,8 +3303,9 @@ async function startServer() {
     }
   });
 
-  // --- GF-101: ADENDA AL ANEXO I DE UN ALUMNO ---
-  app.get('/api/relaciones-alumnos/:id/adenda', (req, res) => {
+  // --- GF-101: ADENDA AL ANEXO I DE UN ALUMNO (GF-102: en Word o PDF) ---
+  app.get('/api/relaciones-alumnos/:id/adenda', async (req, res) => {
+    let browser;
     try {
       const relacion = RelacionAlumnoDAO.getById(Number(req.params.id));
       const alumnoId = Number(req.query.alumnoId);
@@ -3312,6 +3313,7 @@ async function startServer() {
       if (!relacion || !alumno) return res.status(404).json({ error: 'El alumno no está en esta relación' });
       const adenda = AdendaDAO.getById(Number(req.query.adendaId));
       if (!adenda) return res.status(404).json({ error: 'Adenda no encontrada' });
+      const formato = req.query.formato === 'pdf' ? 'pdf' : 'docx';
 
       const convenio = ConvenioDAO.getById(relacion.convenioId);
       const empresa = convenio ? EmpresaDAO.getById(convenio.empresaId) : undefined;
@@ -3323,13 +3325,8 @@ async function startServer() {
       const localidad = [empresa?.ciudad, empresa?.provincia].map(v => v?.trim()).filter(Boolean)
         .filter((v, i, todos) => todos.indexOf(v) === i).join(', ');
 
-      const templatePath = isProd
-        ? path.join(__dirname, '..', 'templates', 'docs', 'adenda.docx')
-        : path.join(process.cwd(), 'templates', 'docs', 'adenda.docx');
-      const doc = new Docxtemplater(new PizZip(fs.readFileSync(templatePath, 'binary')), {
-        paragraphLoop: true, linebreaks: true, nullGetter: () => '',
-      });
-      doc.render({
+      // Los mismos datos para las dos plantillas (adenda.docx y adenda.html).
+      const datos = {
         TITULO: adenda.titulo.toUpperCase(),
         TEXTO: adenda.texto,
         num_convenio: convenio?.numConvenio || '',
@@ -3347,9 +3344,26 @@ async function startServer() {
         fechas: textoFechas(alumno.fechaInicio, alumno.fechaFin),
         horario: textoHorario(relacion.horario as any),
         total_horas: alumno.totalHorasFFE || datosAlumno?.totalHorasFFE || 0,
-      });
-      const buf = doc.getZip().generate({ type: 'nodebuffer', compression: 'DEFLATE' });
-      const filename = nombreFicheroAdenda(adenda.titulo, alumno);
+      };
+      const templatesDir = isProd ? path.join(__dirname, '..', 'templates', 'docs') : path.join(process.cwd(), 'templates', 'docs');
+
+      let buf: Buffer;
+      if (formato === 'pdf') {
+        const html = Handlebars.compile(fs.readFileSync(path.join(templatesDir, 'adenda.html'), 'utf8'))(datos);
+        browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox', '--font-render-hinting=none'] });
+        const page = await browser.newPage();
+        await page.setContent(html, { waitUntil: 'load', timeout: 30000 });
+        buf = Buffer.from(await page.pdf({ format: 'A4', printBackground: true, preferCSSPageSize: true }));
+        await browser.close();
+        browser = undefined;
+      } else {
+        const doc = new Docxtemplater(new PizZip(fs.readFileSync(path.join(templatesDir, 'adenda.docx'), 'binary')), {
+          paragraphLoop: true, linebreaks: true, nullGetter: () => '',
+        });
+        doc.render(datos);
+        buf = doc.getZip().generate({ type: 'nodebuffer', compression: 'DEFLATE' });
+      }
+      const filename = nombreFicheroAdenda(adenda.titulo, alumno, formato);
 
       if (getCreacionFicherosModo() === 'crear' && req.query.raw !== '1') {
         const cfg = getCreacionFicherosConfig();
@@ -3360,13 +3374,14 @@ async function startServer() {
       }
 
       res.writeHead(200, {
-        'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'Content-Type': formato === 'pdf' ? 'application/pdf' : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
         'Content-Disposition': `attachment; filename=${filename}`,
         'Content-Length': buf.length,
       });
       res.end(buf);
     } catch (error) {
       console.error('Error generando la adenda:', error);
+      if (browser) await browser.close().catch(() => {});
       res.status(500).json({ error: 'No se pudo generar la adenda' });
     }
   });

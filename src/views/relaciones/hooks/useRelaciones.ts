@@ -30,7 +30,7 @@ import {
 } from '../utils/relacionesUtils.ts';
 import {EmailAttachment} from '../../../types/email.ts';
 import {crearResolutorFechas} from '../../../lib/calculoFechas.ts';
-import {nombreFicheroAdenda, nombreZipAdendas, type Adenda} from '../../../lib/adendas.ts';
+import {nombreFicheroAdenda, nombreZipAdendas, type Adenda, type FormatoAdenda} from '../../../lib/adendas.ts';
 import {
     aplicarPersonalizados,
     deltaPersonalizados,
@@ -1215,10 +1215,10 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
     };
 
     // GF-101: adenda al Anexo I de un alumno, del tipo elegido.
-    const descargarAdenda = async (alumno: Alumno, adenda: Adenda) => {
+    const descargarAdenda = async (alumno: Alumno, adenda: Adenda, formato: FormatoAdenda = 'docx') => {
         if (!selectedRelacion || !adenda.id) return;
         const nombre = `${alumno.nombre} ${alumno.apellidos}`.trim();
-        const url = `/api/relaciones-alumnos/${selectedRelacion.id}/adenda?alumnoId=${alumno.id}&adendaId=${adenda.id}&t=${Date.now()}`;
+        const url = `/api/relaciones-alumnos/${selectedRelacion.id}/adenda?alumnoId=${alumno.id}&adendaId=${adenda.id}&formato=${formato}&t=${Date.now()}`;
         try {
             if (modoCreacion === 'crear') {
                 const response = await fetch(url);
@@ -1233,7 +1233,7 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
             const downloadUrl = window.URL.createObjectURL(blob);
             const link = document.createElement('a');
             link.href = downloadUrl;
-            link.download = nombreFicheroAdenda(adenda.titulo, alumno);
+            link.download = nombreFicheroAdenda(adenda.titulo, alumno, formato);
             document.body.appendChild(link);
             link.click();
             link.remove();
@@ -1247,10 +1247,10 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
      * GF-102: todas las adendas del alumno, una por tipo. Al descargar van en
      * un ZIP; al guardar en docs, cada una en su carpeta.
      */
-    const descargarTodasAdendas = async (alumno: Alumno, adendas: Adenda[]) => {
+    const descargarTodasAdendas = async (alumno: Alumno, adendas: Adenda[], formato: FormatoAdenda = 'docx') => {
         if (!selectedRelacion || adendas.length === 0) return;
         const nombre = `${alumno.nombre} ${alumno.apellidos}`.trim();
-        const url = (a: Adenda) => `/api/relaciones-alumnos/${selectedRelacion.id}/adenda?alumnoId=${alumno.id}&adendaId=${a.id}&t=${Date.now()}`;
+        const url = (a: Adenda) => `/api/relaciones-alumnos/${selectedRelacion.id}/adenda?alumnoId=${alumno.id}&adendaId=${a.id}&formato=${formato}&t=${Date.now()}`;
         try {
             if (modoCreacion === 'crear') {
                 const rutas: string[] = [];
@@ -1267,7 +1267,7 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
             for (const a of adendas) {
                 const response = await fetch(`${url(a)}&raw=1`);
                 if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
-                zip.file(nombreFicheroAdenda(a.titulo, alumno), await response.blob());
+                zip.file(nombreFicheroAdenda(a.titulo, alumno, formato), await response.blob());
             }
             const blob = await zip.generateAsync({ type: 'blob' });
             const downloadUrl = window.URL.createObjectURL(blob);

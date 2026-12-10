@@ -29,6 +29,7 @@ describe('adendas (GF-101)', () => {
     expect(textoFechas(null, null)).toBe('');
     expect(nombreFicheroAdenda('Modalidad de teletrabajo', { nombre: 'Ana María', apellidos: 'López Núñez' }))
       .toBe('Adenda_Modalidad_de_teletrabajo_Ana_Maria_Lopez_Nunez.docx');
+    expect(nombreFicheroAdenda('Cambio', { nombre: 'Ana', apellidos: 'Horas' }, 'pdf')).toBe('Adenda_Cambio_Ana_Horas.pdf');
     expect(nombreZipAdendas({ nombre: 'Ana María', apellidos: 'López Núñez' })).toBe('Adendas_Ana_Maria_Lopez_Nunez.zip');
   });
 });

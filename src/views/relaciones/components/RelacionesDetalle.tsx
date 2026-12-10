@@ -38,7 +38,7 @@ import {
 import {Title} from '@/src/components/Title.tsx';
 import {Copiable} from '@/src/components/Copiable.tsx';
 import {BotonAdenda, BotonCalendario} from './OtrosDocumentosAlumno.tsx';
-import type {Adenda} from '@/src/lib/adendas.ts';
+import type {Adenda, FormatoAdenda} from '@/src/lib/adendas.ts';
 import {Modal} from '../../../components/ui/Modal.tsx';
 import {mostrarToast} from '../../../utils/toast.ts';
 import { useEmailHabilitado } from '../../../hooks/useEnvioEmail.ts';
@@ -104,9 +104,9 @@ interface RelacionDetalleProps {
   onDescargarRelacion: (tipo: 'docx' | 'pdf') => Promise<void>;
   onDescargarCalendario: (alumno: Alumno) => Promise<void>;
   /** GF-101: adenda al Anexo I del alumno, del tipo elegido. */
-  onDescargarAdenda: (alumno: Alumno, adenda: Adenda) => Promise<void>;
+  onDescargarAdenda: (alumno: Alumno, adenda: Adenda, formato: FormatoAdenda) => Promise<void>;
   /** GF-102: todas las adendas del alumno a la vez. */
-  onDescargarTodasAdendas: (alumno: Alumno, adendas: Adenda[]) => Promise<void>;
+  onDescargarTodasAdendas: (alumno: Alumno, adendas: Adenda[], formato: FormatoAdenda) => Promise<void>;
   onHandleDescargarTodo: (relaciones: RelacionAlumno[]) => Promise<void>;
   setTargetDownloadRelaciones: React.Dispatch<React.SetStateAction<RelacionAlumno[]>>;
   targetDownloadRelaciones: RelacionAlumno[];
@@ -763,7 +763,7 @@ export function RelacionDetalle({
                 {/* Acciones de Descarga: solo iconos; lo que hacen va en el tooltip (GF-101) */}
                 <div className="flex items-center gap-1.5 shrink-0">
                   <BotonCalendario nombre={`${alumno.nombre} ${alumno.apellidos}`.trim()} onDescargar={() => onDescargarCalendario(alumno)} />
-                  <BotonAdenda nombre={`${alumno.nombre} ${alumno.apellidos}`.trim()} onGenerar={a => onDescargarAdenda(alumno, a)} onGenerarTodas={l => onDescargarTodasAdendas(alumno, l)} />
+                  <BotonAdenda nombre={`${alumno.nombre} ${alumno.apellidos}`.trim()} onGenerar={(a, f) => onDescargarAdenda(alumno, a, f)} onGenerarTodas={(l, f) => onDescargarTodasAdendas(alumno, l, f)} />
                   {emailHabilitado && (
                     <Title text="Enviar por correo">
                       <button

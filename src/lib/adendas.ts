@@ -74,9 +74,12 @@ export function textoFechas(inicio: string | null | undefined, fin: string | nul
 const limpio = (s: string) => s.normalize('NFD').replace(/\p{M}/gu, '')
   .replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 
-/** Nombre del fichero: Adenda_<titulo>_<nombre>_<apellidos>.docx, sin caracteres raros. */
-export function nombreFicheroAdenda(titulo: string, alumno: { nombre: string; apellidos: string }): string {
-  return `Adenda_${limpio(titulo)}_${limpio(alumno.nombre)}_${limpio(alumno.apellidos)}.docx`;
+/** GF-102: la adenda se genera en Word o en PDF. */
+export type FormatoAdenda = 'docx' | 'pdf';
+
+/** Nombre del fichero: Adenda_<titulo>_<nombre>_<apellidos>.<docx|pdf>, sin caracteres raros. */
+export function nombreFicheroAdenda(titulo: string, alumno: { nombre: string; apellidos: string }, formato: FormatoAdenda = 'docx'): string {
+  return `Adenda_${limpio(titulo)}_${limpio(alumno.nombre)}_${limpio(alumno.apellidos)}.${formato}`;
 }
 
 /** GF-102: el ZIP con todas las adendas de un alumno. */

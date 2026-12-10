@@ -187,6 +187,17 @@ describe('adenda al Anexo I', () => {
     expect(texto).not.toMatch(/undefined|\{[a-zA-Z_]+\}/);
   });
 
+  it('también se genera en PDF (GF-102)', async () => {
+    const adenda = await crear('/api/adendas', { titulo: 'Teletrabajo PDF', texto: 'Texto en PDF.' });
+    const res = await pedir(`/api/relaciones-alumnos/${relacionId}/adenda?alumnoId=${alumnoId}&adendaId=${adenda.id}&formato=pdf&raw=1`);
+    expect(res.status, `Salida:\n${salida}`).toBe(200);
+    expect(res.headers.get('content-type')).toBe('application/pdf');
+    expect(res.headers.get('content-disposition')).toContain('Adenda_Teletrabajo_PDF_Ana_Horas.pdf');
+    const buf = Buffer.from(await res.arrayBuffer());
+    expect(buf.subarray(0, 5).toString()).toBe('%PDF-');
+    expect(buf.length).toBeGreaterThan(20_000); // lleva la cabecera con los logos
+  }, 60_000);
+
   it('404 si el alumno no está en la relación o la adenda no existe', async () => {
     const adenda = await crear('/api/adendas', { titulo: 'Cambio de horario', texto: 'Nuevo horario.' });
     expect((await pedir(`/api/relaciones-alumnos/${relacionId}/adenda?alumnoId=${otroAlumnoId}&adendaId=${adenda.id}&raw=1`)).status).toBe(404);
