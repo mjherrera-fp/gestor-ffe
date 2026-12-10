@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { Alumno, FFEMotivoNoRealizacion } from '../../../types/index.ts';
 import { Title } from '../../../components/Title.tsx';
+import { Copiable } from '../../../components/Copiable.tsx';
 import { Modal } from '../../../components/ui/Modal.tsx';
 import { Casilla } from '../../../components/BarraSeleccion.tsx';
 import { useEmailHabilitado } from '../../../hooks/useEnvioEmail.ts';
@@ -129,9 +130,9 @@ export function AlumnoGridCard({
         {/* Nombre */}
         <div className="mb-4">
           <h3 className="font-bold text-base text-text-main leading-tight mb-0.5">
-            {alumno.nombre} {alumno.apellidos}
+            <Copiable texto={`${alumno.nombre} ${alumno.apellidos}`.trim()} />
           </h3>
-          <p className="text-[10px] font-bold text-text-muted uppercase tracking-wider">DNI: {alumno.dni}</p>
+          <p className="text-[10px] font-bold text-text-muted uppercase tracking-wider">DNI: <Copiable texto={alumno.dni} /></p>
           <div className="mt-1.5 flex flex-wrap items-stretch gap-1.5">
             {alumno.comentario?.trim() && (
               <Title text={alumno.comentario} className="flex">
@@ -166,11 +167,11 @@ export function AlumnoGridCard({
         {/* Datos contacto + estado */}
         <div className="space-y-2 border-t border-border-base pt-4 mt-auto">
           <div className="flex items-center gap-2.5 text-xs text-text-main font-medium">
-            <Mail className="h-3.5 w-3.5 text-text-muted" />
-            <span className="truncate">{alumno.emailEduca}</span>
+            <Mail className="h-3.5 w-3.5 text-text-muted shrink-0" />
+            <Copiable texto={alumno.emailEduca} truncar />
           </div>
           <div className="flex items-center gap-2.5 text-xs text-text-main font-medium">
-            <Phone className="h-3.5 w-3.5 text-text-muted" /> {alumno.tlfn}
+            <Phone className="h-3.5 w-3.5 text-text-muted shrink-0" /> <Copiable texto={alumno.tlfn} />
           </div>
           {(alumno.totalHorasFFE || 0) > 0 ? (
             <div className="flex items-center gap-2.5 text-xs font-bold text-warning-strong bg-warning-soft px-2 py-1 rounded-md mt-1 border border-warning/20">

@@ -2,6 +2,7 @@ import React from 'react';
 import { FileText, ArrowLeft, CheckCircle2 } from 'lucide-react';
 import { ConvenioEstado, ConvenioEstadoLabels, FirmaTipo, FirmaTipoLabels } from '../../../types/index.ts';
 import { Title } from '../../../components/Title.tsx';
+import { Copiable } from '../../../components/Copiable.tsx';
 import { ConvenioExtendido } from '../hooks/useConvenios.ts';
 import { getStatusButton } from '../utils/conveniosUtils.ts';
 
@@ -64,7 +65,7 @@ export function ConvenioDetalle({
       {/* Cabecera */}
       <div className="p-6 border-b border-border-base shrink-0">
         <h2 className="text-lg font-bold text-text-main leading-tight">Detalle del Convenio</h2>
-        <p className="text-sm text-text-muted mt-1">Ref: {selectedConvenio.empresaNombre}</p>
+        <p className="text-sm text-text-muted mt-1">Ref: <Copiable texto={selectedConvenio.empresaNombre} /></p>
       </div>
 
       {/* Cuerpo */}
@@ -82,12 +83,12 @@ export function ConvenioDetalle({
 
         <div>
           <div className="text-[10px] font-bold text-text-muted uppercase tracking-widest mb-1">Centro Educativo</div>
-          <div className="text-sm font-bold text-text-main">{selectedConvenio.centroNombre}</div>
+          <div className="text-sm font-bold text-text-main"><Copiable texto={selectedConvenio.centroNombre} /></div>
         </div>
 
         <div>
           <div className="text-[10px] font-bold text-text-muted uppercase tracking-widest mb-1">Empresa Colaboradora</div>
-          <div className="text-sm font-bold text-text-main">{selectedConvenio.empresaNombre}</div>
+          <div className="text-sm font-bold text-text-main"><Copiable texto={selectedConvenio.empresaNombre} /></div>
         </div>
 
         {/* Acciones de estado */}

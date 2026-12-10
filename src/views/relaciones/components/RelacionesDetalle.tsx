@@ -37,6 +37,7 @@ import {
   getValoracionStatusButton
 } from '../utils/relacionesUtils.ts';
 import {Title} from '@/src/components/Title.tsx';
+import {Copiable} from '@/src/components/Copiable.tsx';
 import {Modal} from '../../../components/ui/Modal.tsx';
 import {mostrarToast} from '../../../utils/toast.ts';
 import { useEmailHabilitado } from '../../../hooks/useEnvioEmail.ts';
@@ -423,8 +424,8 @@ export function RelacionDetalle({
                       onClick={() => toggleCard(`plan-${alumno.id}`)}
                       className="w-full flex items-center justify-between text-left"
                     >
-                      <span className="text-xs font-bold text-text-main truncate pr-2">
-                        {alumno.nombre} {alumno.apellidos}
+                      <span className="text-xs font-bold text-text-main flex min-w-0 pr-2">
+                        <Copiable texto={`${alumno.nombre} ${alumno.apellidos}`.trim()} truncar />
                       </span>
                       <StatusBadge estado={estadoPlan} type="plan" />
                     </button>
@@ -530,8 +531,8 @@ export function RelacionDetalle({
                       onClick={() => toggleCard(`seg-${alumno.id}`)}
                       className="w-full flex items-center justify-between text-left"
                     >
-                      <span className="text-xs font-bold text-text-main truncate pr-2">
-                        {alumno.nombre} {alumno.apellidos}
+                      <span className="text-xs font-bold text-text-main flex min-w-0 pr-2">
+                        <Copiable texto={`${alumno.nombre} ${alumno.apellidos}`.trim()} truncar />
                       </span>
                       <StatusBadge estado={estadoSeguimiento} type="seguimiento" />
                     </button>
@@ -630,8 +631,8 @@ export function RelacionDetalle({
                       onClick={() => toggleCard(`val-${alumno.id}`)}
                       className="w-full flex items-center justify-between text-left"
                     >
-                      <span className="text-xs font-bold text-text-main truncate pr-2">
-                        {alumno.nombre} {alumno.apellidos}
+                      <span className="text-xs font-bold text-text-main flex min-w-0 pr-2">
+                        <Copiable texto={`${alumno.nombre} ${alumno.apellidos}`.trim()} truncar />
                       </span>
                       <StatusBadge estado={estadoValoracion} type="valoracion" />
                     </button>
@@ -748,8 +749,8 @@ export function RelacionDetalle({
                 {/* Información del Alumno */}
                 <div className="flex items-center gap-2 overflow-hidden">
                   <div className="flex flex-col min-w-0">
-                    <span className="text-xs font-bold text-text-main truncate pr-2">
-                      {alumno.nombre} {alumno.apellidos}
+                    <span className="text-xs font-bold text-text-main flex min-w-0 pr-2">
+                      <Copiable texto={`${alumno.nombre} ${alumno.apellidos}`.trim()} truncar />
                     </span>
                   </div>
                 </div>

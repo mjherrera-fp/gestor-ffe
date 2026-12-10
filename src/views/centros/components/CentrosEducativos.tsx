@@ -4,6 +4,7 @@ import {
   Target, Layers,
 } from 'lucide-react';
 import { Title } from '../../../components/Title.tsx';
+import { Copiable } from '../../../components/Copiable.tsx';
 import { CentroEducativo, DetalleAcademico, ResultadoAprendizaje } from '../../../types/index.ts';
 import { CentroWithDetalles } from '../hooks/useCentros.ts';
 
@@ -81,16 +82,16 @@ export function CentrosEducativos({
                     {centro.nombre.charAt(0)}
                   </div>
                   <div className="min-w-0">
-                    <h4 className="font-black text-text-main leading-tight truncate">{centro.nombre}</h4>
+                    <h4 className="font-black text-text-main leading-tight flex min-w-0"><Copiable texto={centro.nombre} truncar /></h4>
                     <div className="flex flex-wrap items-center gap-x-4 gap-y-1 mt-1">
                       <span className="flex items-center gap-1.5 text-[9px] sm:text-[10px] text-text-muted font-bold whitespace-nowrap">
-                        <MapPin className="h-3 w-3" /> {centro.ciudad}
+                        <MapPin className="h-3 w-3" /> <Copiable texto={centro.ciudad} />
                       </span>
                       <span className="flex items-center gap-1.5 text-[9px] sm:text-[10px] text-text-muted font-bold whitespace-nowrap">
-                        <Phone className="h-3 w-3" /> {centro.telefono}
+                        <Phone className="h-3 w-3" /> <Copiable texto={centro.telefono} />
                       </span>
                       <span className="flex items-center gap-1.5 text-[9px] sm:text-[10px] text-text-muted font-bold whitespace-nowrap">
-                        <Mail className="h-3 w-3" /> {centro.email}
+                        <Mail className="h-3 w-3" /> <Copiable texto={centro.email} />
                       </span>
                       {nFestivos > 0 && (
                         <span className="flex items-center gap-1.5 text-[9px] sm:text-[10px] text-danger font-bold whitespace-nowrap">

@@ -1,6 +1,7 @@
 import React from 'react';
 import { Building2, UserPlus, Edit2, Trash2, Mail, Phone, TriangleAlert } from 'lucide-react';
 import { Empresa, TutorEmpresa } from '../../../types/index.ts';
+import { Copiable } from '../../../components/Copiable.tsx';
 
 interface TutoresPanelProps {
   selectedEmpresa: Empresa | null;
@@ -49,7 +50,7 @@ export function TutoresPanel({
           >
             <div className="flex items-center justify-between mb-3">
               <div className="font-bold text-sm text-text-main leading-tight">
-                {tutor.nombre} {tutor.apellidos}
+                <Copiable texto={`${tutor.nombre} ${tutor.apellidos ?? ''}`.trim()} />
                 {(!tutor.apellidos?.trim() || !tutor.nif?.trim() || !tutor.email?.trim() || !tutor.tlfn?.trim()) && (
                   <span className="ml-2 inline-flex items-center gap-1 px-2 py-0.5 bg-warning-soft text-warning-strong border border-warning/20 rounded-full text-[9px] font-bold uppercase tracking-wide align-middle">
                     <TriangleAlert className="h-2.5 w-2.5" /> Datos incompletos
@@ -73,13 +74,13 @@ export function TutoresPanel({
             </div>
             <div className="space-y-1.5">
               <div className="flex items-center gap-2 text-xs text-text-muted">
-                <Mail className="h-3 w-3" /> {tutor.email}
+                <Mail className="h-3 w-3 shrink-0" /> <Copiable texto={tutor.email} />
               </div>
               <div className="flex items-center gap-2 text-xs text-text-muted">
-                <Phone className="h-3 w-3" /> {tutor.tlfn}
+                <Phone className="h-3 w-3 shrink-0" /> <Copiable texto={tutor.tlfn} />
               </div>
               <div className="text-[10px] font-bold text-text-muted uppercase mt-2 tracking-wider">
-                DNI/NIF: {tutor.nif}
+                DNI/NIF: <Copiable texto={tutor.nif}>{tutor.nif}</Copiable>
               </div>
             </div>
           </div>

@@ -2,6 +2,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { User, Phone, GraduationCap, Edit2, Trash2, Send, CheckCircle, Clock, Search, Mail, BadgeX, Loader2, X, FileText, Upload, TriangleAlert, MessageSquare } from 'lucide-react';
 import { Alumno, FFEMotivoNoRealizacion } from '../../../types/index.ts';
 import { Title } from '../../../components/Title.tsx';
+import { Copiable } from '../../../components/Copiable.tsx';
 import { Modal } from '../../../components/ui/Modal.tsx';
 import { Casilla } from '../../../components/BarraSeleccion.tsx';
 import type { Seleccion } from '../../../hooks/useSeleccion.ts';
@@ -223,19 +224,19 @@ export function AlumnosTable({ alumnos, onEdit, onDelete, onAcademicDetail, onEm
 
                 {/* DNI */}
                 <td className="px-6 py-4 border-b border-border-base">
-                  <span className="text-sm font-medium text-text-main">{alumno.dni}</span>
+                  <span className="text-sm font-medium text-text-main"><Copiable texto={alumno.dni} /></span>
                 </td>
 
                 {/* Teléfono */}
                 <td className="px-6 py-4 border-b border-border-base">
                   <div className="text-sm text-text-main flex items-center gap-1.5 font-medium">
-                    <Phone className="h-3.5 w-3.5 text-text-muted" /> {alumno.tlfn}
+                    <Phone className="h-3.5 w-3.5 text-text-muted shrink-0" /> <Copiable texto={alumno.tlfn} />
                   </div>
                 </td>
 
                 {/* Email */}
                 <td className="px-6 py-4 border-b border-border-base">
-                  <div className="text-sm text-text-main truncate font-medium" title={alumno.emailEduca}>{alumno.emailEduca}</div>
+                  <div className="text-sm text-text-main font-medium flex min-w-0" title={alumno.emailEduca}><Copiable texto={alumno.emailEduca} truncar /></div>
                 </td>
 
                 {/* Estado asignación */}
