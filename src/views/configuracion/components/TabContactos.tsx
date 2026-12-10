@@ -1,6 +1,7 @@
 import React, {useCallback, useEffect, useState} from 'react';
 import {CheckSquare, Loader2, Lock, Pencil, Phone, Plus, Save, Trash2, User, Users, X} from 'lucide-react';
 import { LimpiarBusqueda } from '../../../components/LimpiarBusqueda.tsx';
+import { Copiable } from '../../../components/Copiable.tsx';
 import {Contacto, GrupoContacto} from '../../../types/email.ts';
 
 // GF-96: los contactos y sus grupos salen de Correo a su propia opcion para
@@ -246,13 +247,13 @@ export function TabContactos() {
                 >
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="text-sm font-semibold text-text-main">{c.nombre}</p>
+                      <p className="text-sm font-semibold text-text-main min-w-0"><Copiable texto={c.nombre} /></p>
                     </div>
                     <div className="flex items-center gap-3 mt-1">
-                      <span className="text-xs text-primary">{c.email}</span>
+                      <span className="text-xs text-primary min-w-0"><Copiable texto={c.email} /></span>
                       {c.telefono && (
                         <span className="text-xs text-text-muted flex items-center gap-1">
-                          <Phone className="h-3 w-3" /> {c.telefono}
+                          <Phone className="h-3 w-3" /> <Copiable texto={c.telefono} />
                         </span>
                       )}
                     </div>

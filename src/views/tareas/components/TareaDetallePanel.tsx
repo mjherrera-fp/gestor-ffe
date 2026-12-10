@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Building2, CalendarClock, CheckCircle2, Clock, Edit2, Mail, MapPin, Phone, RotateCcw, Send, Trash2, User, UserCheck, Users } from 'lucide-react';
 import { Title } from '../../../components/Title.tsx';
+import { Copiable } from '../../../components/Copiable.tsx';
 import { fechaCorta, localISO, tareaVencida, type AlumnoTarea, type EmpresaTarea, type TareaDetalle } from '../../../lib/tareas.ts';
 import { EtiquetaChip } from './EtiquetaChip.tsx';
 import { OrigenBadge, PrioridadBadge } from './PrioridadBadge.tsx';
@@ -18,11 +19,12 @@ interface Props {
   onAsignadosCambiados: () => void;
 }
 
-function Dato({ icono: Icono, children }: { icono: typeof Mail; children: React.ReactNode }) {
+/** Dato de contacto que se puede copiar (GF-99). */
+function Dato({ icono: Icono, texto }: { icono: typeof Mail; texto: string }) {
   return (
     <p className="flex items-center gap-1.5 text-xs text-text-muted min-w-0">
       <Icono className="h-3.5 w-3.5 shrink-0" />
-      <span className="truncate">{children}</span>
+      <Copiable texto={texto} truncar />
     </p>
   );
 }
@@ -60,7 +62,7 @@ function TarjetaAlumno({ alumno: a }: { alumno: AlumnoTarea }) {
   return (
     <div className="rounded-lg border border-border-base p-3 min-w-0">
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-bold text-text-main min-w-0 break-words">{a.nombre} {a.apellidos}</p>
+        <p className="text-sm font-bold text-text-main min-w-0 break-words"><Copiable texto={`${a.nombre} ${a.apellidos}`.trim()} /></p>
         <Title
           text={a.conRelacion
             ? `${a.horasRealizadas} h realizadas de ${a.totalHorasFFE} h`
@@ -75,11 +77,11 @@ function TarjetaAlumno({ alumno: a }: { alumno: AlumnoTarea }) {
         </span>
         </Title>
       </div>
-      {a.dni && <p className="text-[11px] text-text-muted">DNI: {a.dni}</p>}
+      {a.dni && <p className="text-[11px] text-text-muted">DNI: <Copiable texto={a.dni} /></p>}
       <div className="mt-1.5 space-y-0.5">
-        {a.emailEduca && <Dato icono={Mail}>{a.emailEduca}</Dato>}
-        {a.emailPersonal && <Dato icono={Mail}>{a.emailPersonal}</Dato>}
-        {a.tlfn && <Dato icono={Phone}>{a.tlfn}</Dato>}
+        {a.emailEduca && <Dato icono={Mail} texto={a.emailEduca} />}
+        {a.emailPersonal && <Dato icono={Mail} texto={a.emailPersonal} />}
+        {a.tlfn && <Dato icono={Phone} texto={a.tlfn} />}
       </div>
     </div>
   );
@@ -170,13 +172,13 @@ function TarjetaEmpresa({ empresa }: { empresa: EmpresaTarea }) {
   return (
     <div className="rounded-lg border border-border-base p-3 space-y-3">
       <div className="min-w-0">
-        <p className="text-[15px] font-bold text-text-main break-words">{empresa.nombre}</p>
-        {empresa.cif && <p className="text-[11px] text-text-muted">CIF: {empresa.cif}</p>}
+        <p className="text-[15px] font-bold text-text-main break-words"><Copiable texto={empresa.nombre} /></p>
+        {empresa.cif && <p className="text-[11px] text-text-muted">CIF: <Copiable texto={empresa.cif} /></p>}
         <div className="mt-1.5 grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-0.5">
-          {empresa.personaContacto && <Dato icono={User}>{empresa.personaContacto}</Dato>}
-          {empresa.email && <Dato icono={Mail}>{empresa.email}</Dato>}
-          {empresa.tlfn && <Dato icono={Phone}>{empresa.tlfn}</Dato>}
-          {(empresa.direccion || empresa.ciudad) && <Dato icono={MapPin}>{[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ')}</Dato>}
+          {empresa.personaContacto && <Dato icono={User} texto={empresa.personaContacto} />}
+          {empresa.email && <Dato icono={Mail} texto={empresa.email} />}
+          {empresa.tlfn && <Dato icono={Phone} texto={empresa.tlfn} />}
+          {(empresa.direccion || empresa.ciudad) && <Dato icono={MapPin} texto={[empresa.direccion, empresa.ciudad].filter(Boolean).join(', ')} />}
         </div>
         {empresa.comentarios && <p className="text-xs text-text-muted mt-1.5 whitespace-pre-line">{empresa.comentarios}</p>}
       </div>
@@ -191,9 +193,11 @@ function TarjetaEmpresa({ empresa }: { empresa: EmpresaTarea }) {
           : (
             <ul className="space-y-1">
               {empresa.tutores.map(t => (
-                <li key={t.id} className="text-xs">
-                  <span className="font-semibold text-text-main">{t.nombre} {t.apellidos}</span>
-                  <span className="text-text-muted">{[t.email, t.tlfn].filter(Boolean).map(v => ` · ${v}`).join('')}</span>
+                <li key={t.id} className="text-xs flex flex-wrap items-center gap-x-1">
+                  <span className="font-semibold text-text-main"><Copiable texto={`${t.nombre} ${t.apellidos}`.trim()} /></span>
+                  {[t.email, t.tlfn].filter((v): v is string => !!v).map(v => (
+                    <span key={v} className="text-text-muted">· <Copiable texto={v} /></span>
+                  ))}
                 </li>
               ))}
             </ul>

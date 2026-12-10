@@ -2,6 +2,7 @@ import React from 'react';
 import {Archive, ArrowLeft, CheckCircle2, FileText} from 'lucide-react';
 import {ComunicacionDAT, ComunicacionDATEstado} from '../../../types/index.ts';
 import {COM_DAT_STATUS_LABELS, getStatusButton} from '../utils/comunicacionesDatUtils.ts';
+import {Copiable} from '../../../components/Copiable.tsx';
 
 interface Props {
     item: ComunicacionDAT | null;
@@ -63,8 +64,8 @@ export function ComunicacionDatDetalle({item, onOpenDocManager, onAdvanceStatus,
                         {item.alumnos?.map(a => (
                             <div key={a.id}
                                  className="flex items-center justify-between bg-surface-subtle border border-border-base rounded-lg px-3 py-1.5">
-                                <span className="text-xs font-medium text-text-main">{a.apellidos}, {a.nombre}</span>
-                                <span className="text-[10px] text-text-muted">{a.dni}</span>
+                                <span className="text-xs font-medium text-text-main min-w-0"><Copiable texto={`${a.nombre} ${a.apellidos}`.trim()}>{a.apellidos}, {a.nombre}</Copiable></span>
+                                <span className="text-[10px] text-text-muted shrink-0"><Copiable texto={a.dni} /></span>
                             </div>
                         ))}
                         {(!item.alumnos || item.alumnos.length === 0) && (

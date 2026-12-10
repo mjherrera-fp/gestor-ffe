@@ -1,6 +1,7 @@
 import React from 'react';
 import { Edit2, Mail, MapPin, MessageSquare, Phone, TriangleAlert, User } from 'lucide-react';
 import { Empresa } from '../../../types/index.ts';
+import { Copiable } from '../../../components/Copiable.tsx';
 
 interface EmpresaInfoPanelProps {
   empresa: Empresa;
@@ -15,7 +16,7 @@ function Dato({ etiqueta, valor, enlace }: { etiqueta: string; valor?: string | 
       <dt className="text-[9px] font-bold text-text-muted uppercase tracking-widest">{etiqueta}</dt>
       <dd className={`text-sm font-medium mt-0.5 break-words ${texto ? 'text-text-main' : 'text-text-muted italic'}`}>
         {texto
-          ? enlace ? <a href={enlace} className="text-primary hover:underline">{texto}</a> : texto
+          ? <Copiable texto={texto}>{enlace ? <a href={enlace} className="text-primary hover:underline">{texto}</a> : texto}</Copiable>
           : 'Sin indicar'}
       </dd>
     </div>
@@ -49,9 +50,9 @@ export function EmpresaInfoPanel({ empresa, onEdit }: EmpresaInfoPanelProps) {
       {/* Cabecera */}
       <div className="p-6 border-b border-border-base flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <h3 className="text-lg font-bold text-text-main leading-tight break-words">{empresa.nombre}</h3>
+          <h3 className="text-lg font-bold text-text-main leading-tight break-words"><Copiable texto={empresa.nombre} /></h3>
           <p className="text-[10px] text-text-muted uppercase tracking-widest mt-1 font-bold">
-            {empresa.cif?.trim() ? `CIF: ${empresa.cif}` : 'Sin CIF'}
+            {empresa.cif?.trim() ? <>CIF: <Copiable texto={empresa.cif} /></> : 'Sin CIF'}
           </p>
           {!!empresa.empresaIncompleta && (
             <span className="mt-2 inline-flex items-center gap-1 px-2 py-0.5 bg-warning-soft text-warning-strong border border-warning/20 rounded-full text-[9px] font-bold uppercase tracking-wide">
