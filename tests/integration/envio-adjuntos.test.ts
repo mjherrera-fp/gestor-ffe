@@ -919,6 +919,39 @@ describe('tareas automáticas al hacer match', () => {
     expect(await deOrigen('match_relacion', convenioId)).toEqual([]);
   });
 
+  it('al validar el convenio, los matches previos reciben la tarea de relación (GF-98)', async () => {
+    const { empresaId } = await nuevaEmpresa('Empresa Validada');
+    const ines = await nuevoAlumno('Ines');
+    const juan = await nuevoAlumno('Juan');
+    await match(ines, empresaId);
+    await match(juan, empresaId);
+    const convenioId = await nuevoConvenio(empresaId, 'PENDIENTE_VALIDACION');
+    // Mientras no se valida, solo la tarea del convenio.
+    expect(await deOrigen('match_relacion', convenioId)).toEqual([]);
+
+    const convenio = { empresaId, cursoId, numConvenio: `CV-M${n}`, fechaConvenio: '2026-09-01' };
+    await pedir(`/api/convenios/${convenioId}`, 'PUT', { convenio: { ...convenio, estado: 'COMPLETADO' } });
+    const [t] = await deOrigen('match_relacion', convenioId);
+    expect(t).toMatchObject({ estado: 'PENDIENTE', prioridadDinamica: true });
+    expect(t.titulo).toMatch(/^Gestionar relación del convenio CV-M\d+ de la empresa Empresa Validada$/);
+    expect(t.descripcion).toBe('Gestionar para la empresa Empresa Validada la relación de Ines Match y Juan Match, que han hecho match con ella');
+    expect(await alumnosDe(t.id)).toEqual([ines, juan].sort());
+    expect((await deOrigen('convenio', convenioId))[0].estado).toBe('REALIZADA');
+
+    // Guardar otra vez el convenio completado no duplica la tarea.
+    await pedir(`/api/convenios/${convenioId}`, 'PUT', { convenio: { ...convenio, estado: 'COMPLETADO' } });
+    expect(await deOrigen('match_relacion', convenioId)).toHaveLength(1);
+  });
+
+  it('un convenio que se crea ya completado también crea la tarea de relación de los matches (GF-98)', async () => {
+    const { empresaId } = await nuevaEmpresa('Empresa Completada');
+    const ona = await nuevoAlumno('Ona');
+    await match(ona, empresaId);
+    const convenioId = await nuevoConvenio(empresaId, 'COMPLETADO');
+    const [t] = await deOrigen('match_relacion', convenioId);
+    expect(await alumnosDe(t.id)).toEqual([ona]);
+  });
+
   it('con una tarea de relación pendiente en el convenio no se crea otra por el match', async () => {
     const { empresaId, tutorId } = await nuevaEmpresa('Empresa Relación Pendiente');
     const convenioId = await nuevoConvenio(empresaId);
