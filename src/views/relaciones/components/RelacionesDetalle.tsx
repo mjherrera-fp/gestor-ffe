@@ -2,7 +2,6 @@ import React, {useState} from 'react';
 import {
   Archive,
   ArrowLeft,
-  CalendarDays,
   CheckSquare,
   Download,
   ExternalLink,
@@ -38,6 +37,8 @@ import {
 } from '../utils/relacionesUtils.ts';
 import {Title} from '@/src/components/Title.tsx';
 import {Copiable} from '@/src/components/Copiable.tsx';
+import {BotonAdenda, BotonCalendario} from './OtrosDocumentosAlumno.tsx';
+import type {Adenda} from '@/src/lib/adendas.ts';
 import {Modal} from '../../../components/ui/Modal.tsx';
 import {mostrarToast} from '../../../utils/toast.ts';
 import { useEmailHabilitado } from '../../../hooks/useEnvioEmail.ts';
@@ -102,6 +103,8 @@ interface RelacionDetalleProps {
   onEmailCalendario: (alumno: Alumno) => Promise<void>;
   onDescargarRelacion: (tipo: 'docx' | 'pdf') => Promise<void>;
   onDescargarCalendario: (alumno: Alumno) => Promise<void>;
+  /** GF-101: adenda al Anexo I del alumno, del tipo elegido. */
+  onDescargarAdenda: (alumno: Alumno, adenda: Adenda) => Promise<void>;
   onHandleDescargarTodo: (relaciones: RelacionAlumno[]) => Promise<void>;
   setTargetDownloadRelaciones: React.Dispatch<React.SetStateAction<RelacionAlumno[]>>;
   targetDownloadRelaciones: RelacionAlumno[];
@@ -124,7 +127,7 @@ export function RelacionDetalle({
   onDescargarValoracion, onAdvanceValoracionIndividual, onMoveBackValoracionIndividual,
   onEmailRelacion, onEmailPlanFormativo, onEmailSeguimiento, onEmailValoracion,
   onEmailCarta, onEmailCalendario,
-  onDescargarCarta, onDescargarCalendario, onDescargarRelacion, onHandleDescargarTodo,
+  onDescargarCarta, onDescargarCalendario, onDescargarAdenda, onDescargarRelacion, onHandleDescargarTodo,
   setTargetDownloadRelaciones, targetDownloadRelaciones, setSelectedDocs, selectedDocs,
   setTargetEmailRelaciones,
                                   onUpdateFirma,
@@ -755,19 +758,10 @@ export function RelacionDetalle({
                   </div>
                 </div>
 
-                {/* Acciones de Descarga */}
-                <div className="flex gap-1.5">
-                  <div className="flex-1">
-                    <Title text="Descargar Calendario">
-                      <BotonDescargaPDF
-                        onClick={async () => onDescargarCalendario(alumno)}
-                        showText={true}
-                        text="CALENDARIO"
-                        icon={CalendarDays}
-                        className="h-8 w-full gap-1.5 flex items-center justify-center bg-surface-card border border-border-base text-danger hover:text-danger hover:border-danger/20 hover:bg-danger-soft rounded-lg transition-all shadow-sm active:scale-90 disabled:opacity-50"
-                      />
-                    </Title>
-                  </div>
+                {/* Acciones de Descarga: solo iconos; lo que hacen va en el tooltip (GF-101) */}
+                <div className="flex items-center gap-1.5 shrink-0">
+                  <BotonCalendario nombre={`${alumno.nombre} ${alumno.apellidos}`.trim()} onDescargar={() => onDescargarCalendario(alumno)} />
+                  <BotonAdenda nombre={`${alumno.nombre} ${alumno.apellidos}`.trim()} onGenerar={a => onDescargarAdenda(alumno, a)} />
                   {emailHabilitado && (
                     <Title text="Enviar por correo">
                       <button

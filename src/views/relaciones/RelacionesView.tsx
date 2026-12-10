@@ -454,6 +454,7 @@ export default function RelacionesView({ cursoId, detalleAcademicoId, onGoToConf
             onDescargarRelacion={ctx.descargarRelacion}
             onDescargarCarta={ctx.descargarCarta}
             onDescargarCalendario={ctx.descargarCalendario}
+            onDescargarAdenda={ctx.descargarAdenda}
             onEmailRelacion={ctx.handleEmailConRelacion}
             onEmailPlanFormativo={ctx.handleEmailConPlanFormativo}
             onEmailSeguimiento={ctx.handleEmailConSeguimiento}

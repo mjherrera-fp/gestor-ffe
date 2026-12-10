@@ -2,6 +2,7 @@ import {db, lockDB, unlockDB} from './db.ts';
 import { safeParse } from './json.ts';
 import { contarDiasCotizacion } from './seguridadSocial.ts';
 import type { Enlace } from './enlaces.ts';
+import type { Adenda } from './adendas.ts';
 import { calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, etiquetaDeAsignacion, ordenarSubtareas, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, ESTADO_MATCH, tareaDeConvenio, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
 import type { AlumnoDocumentos, OrigenMatch, Subtarea, DatosTarea, Etiqueta, Asignado, AsignadoResumen, DatosTareaAutomatica, DocumentoAlumno, EstadoTarea, OrigenTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
 import {
@@ -788,6 +789,15 @@ export const EmailContactsDAO = {
     const grupos = GrupoContactoDAO.getAllConMiembros();
     return { empresas, tutores, alumnos, contactos, grupos };
   },
+};
+
+/** Tipos de adenda (GF-101), por titulo. */
+export const AdendaDAO = {
+  getAll: (): Adenda[] => db.prepare('SELECT id, titulo, texto FROM adendas ORDER BY titulo COLLATE NOCASE, id').all() as Adenda[],
+  getById: (id: number): Adenda | undefined => db.prepare('SELECT id, titulo, texto FROM adendas WHERE id = ?').get(id) as Adenda | undefined,
+  create: (a: Adenda): number => Number(db.prepare('INSERT INTO adendas (titulo, texto) VALUES (?, ?)').run(a.titulo, a.texto).lastInsertRowid),
+  update: (id: number, a: Adenda): boolean => db.prepare('UPDATE adendas SET titulo = ?, texto = ? WHERE id = ?').run(a.titulo, a.texto, id).changes > 0,
+  delete: (id: number): boolean => db.prepare('DELETE FROM adendas WHERE id = ?').run(id).changes > 0,
 };
 
 export const ContactoDAO = {

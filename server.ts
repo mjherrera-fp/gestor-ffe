@@ -12,6 +12,7 @@ import crypto from 'crypto';
 import multer from 'multer';
 import {resolverRutaDentro} from './src/lib/seguridadRutas.ts';
 import {formatDate} from './src/lib/dateUtils.ts';
+import {errorAdenda, nombreFicheroAdenda, normalizarAdenda, textoFechas, textoHorario} from './src/lib/adendas.ts';
 import {
   EstadoBackoff,
   ESTADO_INICIAL,
@@ -29,6 +30,7 @@ import {
   ComunicacionDATDAO,
   ConfiguracionDAO,
   ContactoDAO,
+  AdendaDAO,
   ConvenioDAO,
   CursoDAO,
   DetalleAcademicoDAO,
@@ -1129,6 +1131,26 @@ async function startServer() {
   app.get('/api/email-contacts', (req, res) => res.json(EmailContactsDAO.getAll()));
 
   // CRUD Contactos manuales
+  // GF-101: tipos de adenda (Configuracion > Documentos).
+  app.get('/api/adendas', (_req, res) => res.json(AdendaDAO.getAll()));
+  app.post('/api/adendas', (req, res) => {
+    const a = normalizarAdenda(req.body);
+    const error = errorAdenda(a);
+    if (error) return res.status(400).json({ error });
+    res.json({ id: AdendaDAO.create(a) });
+  });
+  app.put('/api/adendas/:id', (req, res) => {
+    const a = normalizarAdenda(req.body);
+    const error = errorAdenda(a);
+    if (error) return res.status(400).json({ error });
+    if (!AdendaDAO.update(Number(req.params.id), a)) return res.status(404).json({ error: 'Adenda no encontrada' });
+    res.json({ success: true });
+  });
+  app.delete('/api/adendas/:id', (req, res) => {
+    if (!AdendaDAO.delete(Number(req.params.id))) return res.status(404).json({ error: 'Adenda no encontrada' });
+    res.json({ success: true });
+  });
+
   app.get('/api/contactos', (req, res) => res.json(ContactoDAO.getAll()));
   app.post('/api/contactos', (req, res) => {
     const { nombre, email, telefono } = req.body;
@@ -3278,6 +3300,74 @@ async function startServer() {
     } catch (error) {
       console.error('Error generando Ficha de Seguimiento:', error);
       res.status(500).json({ error: 'Error interno generando el documento' });
+    }
+  });
+
+  // --- GF-101: ADENDA AL ANEXO I DE UN ALUMNO ---
+  app.get('/api/relaciones-alumnos/:id/adenda', (req, res) => {
+    try {
+      const relacion = RelacionAlumnoDAO.getById(Number(req.params.id));
+      const alumnoId = Number(req.query.alumnoId);
+      const alumno = relacion?.alumnos?.find(a => a.id === alumnoId);
+      if (!relacion || !alumno) return res.status(404).json({ error: 'El alumno no está en esta relación' });
+      const adenda = AdendaDAO.getById(Number(req.query.adendaId));
+      if (!adenda) return res.status(404).json({ error: 'Adenda no encontrada' });
+
+      const convenio = ConvenioDAO.getById(relacion.convenioId);
+      const empresa = convenio ? EmpresaDAO.getById(convenio.empresaId) : undefined;
+      const centro = convenio?.centroId ? CentroDAO.getById(convenio.centroId) : undefined;
+      const curso = convenio ? CursoDAO.getById(convenio.cursoId) : undefined;
+      const tutor = TutorEmpresaDAO.getById(relacion.tutorEmpresaId);
+      const datosAlumno = AlumnoDAO.getById(alumnoId);
+      const detalle = datosAlumno?.detalleAcademicoId ? DetalleAcademicoDAO.getById(datosAlumno.detalleAcademicoId) : undefined;
+      const localidad = [empresa?.ciudad, empresa?.provincia].map(v => v?.trim()).filter(Boolean)
+        .filter((v, i, todos) => todos.indexOf(v) === i).join(', ');
+
+      const templatePath = isProd
+        ? path.join(__dirname, '..', 'templates', 'docs', 'adenda.docx')
+        : path.join(process.cwd(), 'templates', 'docs', 'adenda.docx');
+      const doc = new Docxtemplater(new PizZip(fs.readFileSync(templatePath, 'binary')), {
+        paragraphLoop: true, linebreaks: true, nullGetter: () => '',
+      });
+      doc.render({
+        TITULO: adenda.titulo.toUpperCase(),
+        TEXTO: adenda.texto,
+        num_convenio: convenio?.numConvenio || '',
+        num_relacion: relacion.numRelacion || '',
+        curso_academico: curso?.descripcion || '',
+        denominacion_centro: centro?.nombre || '',
+        ciclo: detalle?.ciclo || '',
+        apellidos_alumno: alumno.apellidos || '',
+        nombre_alumno: alumno.nombre || '',
+        dni_alumno: alumno.dni || '',
+        denominacion_empresa: empresa?.nombre || '',
+        centro_trabajo: localidad,
+        direccion_centro_trabajo: [empresa?.direccion?.trim(), localidad].filter(Boolean).join(', '),
+        tutor_empresa: tutor ? `${tutor.nombre} ${tutor.apellidos || ''}`.trim() : '',
+        fechas: textoFechas(alumno.fechaInicio, alumno.fechaFin),
+        horario: textoHorario(relacion.horario as any),
+        total_horas: alumno.totalHorasFFE || datosAlumno?.totalHorasFFE || 0,
+      });
+      const buf = doc.getZip().generate({ type: 'nodebuffer', compression: 'DEFLATE' });
+      const filename = nombreFicheroAdenda(adenda.titulo, alumno);
+
+      if (getCreacionFicherosModo() === 'crear' && req.query.raw !== '1') {
+        const cfg = getCreacionFicherosConfig();
+        const subdirs = [empresa?.nombre ?? ''];
+        if (cfg.carpeta_estudiante) subdirs.push(`${alumno.apellidos}_${alumno.nombre}`);
+        const result = saveToDocs(filename, buf, ...subdirs);
+        return res.json({ success: true, filename: result.relativePath, path: result.filePath });
+      }
+
+      res.writeHead(200, {
+        'Content-Type': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+        'Content-Disposition': `attachment; filename=${filename}`,
+        'Content-Length': buf.length,
+      });
+      res.end(buf);
+    } catch (error) {
+      console.error('Error generando la adenda:', error);
+      res.status(500).json({ error: 'No se pudo generar la adenda' });
     }
   });
 
