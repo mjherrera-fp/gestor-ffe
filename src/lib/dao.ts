@@ -3,7 +3,7 @@ import { safeParse } from './json.ts';
 import { contarDiasCotizacion } from './seguridadSocial.ts';
 import type { Enlace } from './enlaces.ts';
 import type { Adenda } from './adendas.ts';
-import { calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, etiquetaDeAsignacion, ordenarSubtareas, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, ESTADO_MATCH, tareaDeConvenio, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
+import { calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, etiquetaDeAsignacion, ordenarSubtareas, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, fusionarCambiosTarea, type CambiosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, ESTADO_MATCH, tareaDeConvenio, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
 import type { AlumnoDocumentos, OrigenMatch, Subtarea, DatosTarea, Etiqueta, Asignado, AsignadoResumen, DatosTareaAutomatica, DocumentoAlumno, EstadoTarea, OrigenTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
 import {
   Alumno,
@@ -2247,6 +2247,21 @@ export const TareasDAO = {
       return true;
     })();
   },
+
+  /**
+   * GF-103: cambia desde el detalle el titulo, la descripcion, la fecha o las
+   * etiquetas de una tarea pendiente, sin tocar el resto.
+   */
+  cambiarCampos: (id: number, cambios: CambiosTarea): boolean => db.transaction(() => {
+    const tarea = TareasDAO.get(id);
+    if (!tarea || tarea.estado !== 'PENDIENTE') return false;
+    const d = normalizarDatosTarea(fusionarCambiosTarea(tarea, cambios));
+    db.prepare('UPDATE tareas SET titulo = ?, descripcion = ?, fechaVencimiento = ?, prioridad = ?, prioridadDinamica = ? WHERE id = ?')
+      .run(d.titulo, d.descripcion, d.fechaVencimiento, prioridadEfectiva(d), d.prioridadDinamica ? 1 : 0, id);
+    if (d.etiquetaIds) guardarEtiquetasTarea(id, d.etiquetaIds);
+    if (d.titulo !== tarea.titulo || d.fechaVencimiento !== tarea.fechaVencimiento) TareasDAO.quitarAvisos(id);
+    return true;
+  })(),
 
   /**
    * Cambia solo a quien esta asignada una tarea pendiente (GF-96, desde el

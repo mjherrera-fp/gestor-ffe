@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { asignacionesRapidas, calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, listaNombres, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, errorTarea, etiquetaDeAsignacion, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
+import { asignacionesRapidas, calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, listaNombres, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, errorTarea, etiquetaDeAsignacion, fusionarCambiosTarea, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
 
 describe('errorTarea', () => {
   it('exige título', () => {
@@ -12,6 +12,28 @@ describe('errorTarea', () => {
     expect(errorTarea({ titulo: 'x', fechaVencimiento: '2026-12-31' })).toBeNull();
     expect(errorTarea({ titulo: 'x', fechaVencimiento: '2026-02-30' })).toMatch(/no es válida/);
     expect(errorTarea({ titulo: 'x', fechaVencimiento: '31/12/2026' })).toMatch(/no es válida/);
+  });
+});
+
+describe('fusionarCambiosTarea (GF-103)', () => {
+  const tarea = { titulo: 'Llamar', descripcion: 'A Acme', fechaVencimiento: '2026-12-20', prioridad: 'P2' as const, prioridadDinamica: true };
+
+  it('cambia solo lo que llega', () => {
+    expect(fusionarCambiosTarea(tarea, { titulo: 'Llamar hoy' })).toEqual({ ...tarea, titulo: 'Llamar hoy', etiquetaIds: undefined });
+    expect(fusionarCambiosTarea(tarea, { descripcion: '' }).descripcion).toBe('');
+    expect(fusionarCambiosTarea(tarea, { etiquetaIds: [3] })).toMatchObject({ titulo: 'Llamar', etiquetaIds: [3] });
+    expect(fusionarCambiosTarea(tarea, {})).toMatchObject(tarea);
+    expect(fusionarCambiosTarea(tarea, null)).toMatchObject(tarea);
+  });
+
+  it('sin fecha deja de ser dinámica; con otra fecha lo sigue siendo', () => {
+    expect(fusionarCambiosTarea(tarea, { fechaVencimiento: null })).toMatchObject({ fechaVencimiento: null, prioridadDinamica: false, prioridad: 'P2' });
+    expect(fusionarCambiosTarea(tarea, { fechaVencimiento: '2027-01-10' }).prioridadDinamica).toBe(true);
+    expect(errorTarea(fusionarCambiosTarea(tarea, { fechaVencimiento: null }))).toBeNull();
+  });
+
+  it('el título no se puede dejar vacío', () => {
+    expect(errorTarea(fusionarCambiosTarea(tarea, { titulo: '   ' }))).toBe('El título es obligatorio.');
   });
 });
 

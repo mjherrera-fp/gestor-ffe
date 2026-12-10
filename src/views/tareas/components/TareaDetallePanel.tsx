@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, CalendarClock, CheckCircle2, Clock, Edit2, Mail, MapPin, Phone, RotateCcw, Send, Trash2, User, UserCheck, Users } from 'lucide-react';
+import { Building2, CheckCircle2, Clock, Edit2, Mail, MapPin, Phone, RotateCcw, Send, Trash2, User, UserCheck, Users } from 'lucide-react';
 import { Title } from '../../../components/Title.tsx';
 import { Copiable } from '../../../components/Copiable.tsx';
-import { fechaCorta, localISO, tareaVencida, type AlumnoTarea, type EmpresaTarea, type TareaDetalle } from '../../../lib/tareas.ts';
-import { EtiquetaChip } from './EtiquetaChip.tsx';
+import { fechaCorta, localISO, tareaVencida, type AlumnoTarea, type CambiosTarea, type EmpresaTarea, type Etiqueta, type TareaDetalle } from '../../../lib/tareas.ts';
+import { EtiquetasEditables, FechaEditable, TextoEditable } from './CamposEditables.tsx';
 import { OrigenBadge, PrioridadBadge } from './PrioridadBadge.tsx';
 import { SubtareasLista } from './SubtareasLista.tsx';
 import { AsignadosTarea } from './AsignadosTarea.tsx';
@@ -17,6 +17,10 @@ interface Props {
   onSubtareasCambiadas: () => void;
   /** Tras cambiar a quien esta asignada desde el detalle (GF-96). */
   onAsignadosCambiados: () => void;
+  /** Todas las etiquetas, para añadirlas desde el detalle (GF-103). */
+  etiquetas: Etiqueta[];
+  /** Tras cambiar el título, la descripción, la fecha o las etiquetas desde el detalle (GF-103). */
+  onCamposCambiados: () => void;
 }
 
 /** Dato de contacto que se puede copiar (GF-99). */
@@ -210,7 +214,7 @@ function TarjetaEmpresa({ empresa }: { empresa: EmpresaTarea }) {
 type PestanaDetalle = 'alumnos' | 'empresas';
 
 /** Detalle de una tarea: sus datos y la informacion de lo que tiene asociado. */
-export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar, onSubtareasCambiadas, onAsignadosCambiados }: Props) {
+export function TareaDetallePanel({ tarea, etiquetas, onEditar, onCambiarEstado, onBorrar, onSubtareasCambiadas, onAsignadosCambiados, onCamposCambiados }: Props) {
   const realizada = tarea.estado === 'REALIZADA';
   const vencida = tareaVencida(tarea);
   const hoy = tarea.fechaVencimiento === localISO();
@@ -233,6 +237,30 @@ export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar, 
 
   const sinAsociaciones = tarea.alumnos.length === 0 && tarea.empresas.length === 0;
 
+  // GF-103: cambios directos en el detalle. Devuelve si se ha guardado.
+  const [errorCampo, setErrorCampo] = useState('');
+  useEffect(() => setErrorCampo(''), [tarea.id]);
+  const guardarCampo = async (cambios: CambiosTarea): Promise<boolean> => {
+    setErrorCampo('');
+    try {
+      const res = await fetch(`/api/tareas/${tarea.id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cambios),
+      });
+      if (!res.ok) {
+        const { error } = await res.json().catch(() => ({ error: '' }));
+        setErrorCampo(error || 'No se pudo guardar el cambio.');
+        return false;
+      }
+      onCamposCambiados();
+      return true;
+    } catch {
+      setErrorCampo('No se pudo guardar el cambio.');
+      return false;
+    }
+  };
+
   // GF-85: todo el detalle desplaza dentro de la altura maxima del panel. Antes
   // solo lo hacia la lista de alumnos y empresas, que con una descripcion larga
   // y varias subtareas se quedaba sin sitio y el resto se cortaba.
@@ -240,7 +268,11 @@ export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar, 
     <div ref={contenedor} className="flex flex-col flex-1 min-h-0 overflow-y-auto overscroll-contain">
       <div className="p-5 border-b border-border-base space-y-3">
         <div className="flex items-start justify-between gap-3">
-          <h3 className={`text-lg font-bold text-text-main break-words ${realizada ? 'line-through decoration-text-muted/60' : ''}`}>{tarea.titulo}</h3>
+          <div className="min-w-0 flex-1">
+            <TextoEditable key={`t${tarea.id}`} valor={tarea.titulo} etiqueta="Editar el título" deshabilitado={realizada} onGuardar={titulo => guardarCampo({ titulo })} onCancelar={() => setErrorCampo('')}>
+              <h3 className={`text-lg font-bold text-text-main break-words ${realizada ? 'line-through decoration-text-muted/60' : ''}`}>{tarea.titulo}</h3>
+            </TextoEditable>
+          </div>
           <div className="shrink-0 flex items-center gap-1.5">
             <PrioridadBadge prioridad={tarea.prioridad} dinamica={tarea.prioridadDinamica} larga />
             <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold uppercase ${realizada ? 'bg-success-soft text-success-strong' : 'bg-warning-soft text-warning-strong'}`}>
@@ -249,12 +281,18 @@ export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar, 
           </div>
         </div>
         <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
-          <span className={`flex items-center gap-1 ${vencida ? 'text-danger font-semibold' : 'text-text-muted'}`}>
-            <CalendarClock className="h-3.5 w-3.5" />
+          <FechaEditable
+            key={tarea.id}
+            fecha={tarea.fechaVencimiento}
+            deshabilitado={realizada}
+            className={vencida ? 'text-danger font-semibold' : 'text-text-muted'}
+            onGuardar={fechaVencimiento => guardarCampo({ fechaVencimiento })}
+            onCancelar={() => setErrorCampo('')}
+          >
             {tarea.fechaVencimiento
               ? `${hoy ? 'Vence hoy' : pasada ? 'Venció el' : 'Vence el'}${hoy ? '' : ` ${fechaCorta(tarea.fechaVencimiento)}`}`
               : 'Sin fecha de vencimiento'}
-          </span>
+          </FechaEditable>
           <OrigenBadge origen={tarea.origenTipo} />
           {realizada && tarea.fechaRealizada && (
             <span className="flex items-center gap-1 text-text-muted">
@@ -262,15 +300,19 @@ export function TareaDetallePanel({ tarea, onEditar, onCambiarEstado, onBorrar, 
             </span>
           )}
         </div>
-        {tarea.descripcion
-          ? <p className="text-sm text-text-main whitespace-pre-line">{tarea.descripcion}</p>
-          : <p className="text-sm text-text-muted italic">Sin descripción</p>}
+        <TextoEditable key={`d${tarea.id}`} valor={tarea.descripcion} multilinea etiqueta="Editar la descripción" deshabilitado={realizada} onGuardar={descripcion => guardarCampo({ descripcion })} onCancelar={() => setErrorCampo('')}>
+          {tarea.descripcion
+            ? <p className="text-sm text-text-main whitespace-pre-line break-words">{tarea.descripcion}</p>
+            : <p className="text-sm text-text-muted italic">{realizada ? 'Sin descripción' : 'Sin descripción · pulsa para añadirla'}</p>}
+        </TextoEditable>
 
-        {(tarea.etiquetas ?? []).length > 0 && (
-          <div className="flex flex-wrap gap-1">
-            {tarea.etiquetas.map(e => <EtiquetaChip key={e.id} etiqueta={e} />)}
-          </div>
-        )}
+        <EtiquetasEditables
+          actuales={tarea.etiquetas ?? []}
+          disponibles={etiquetas}
+          deshabilitado={realizada}
+          onGuardar={etiquetaIds => guardarCampo({ etiquetaIds })}
+        />
+        {errorCampo && <p role="alert" className="text-xs font-medium text-danger">{errorCampo}</p>}
         <AsignadosTarea tarea={tarea} onCambiados={onAsignadosCambiados} />
 
         <div className="flex flex-wrap gap-2 pt-1">

@@ -297,6 +297,35 @@ export function normalizarDatosTarea(datos: Partial<DatosTarea> | null | undefin
   };
 }
 
+/** GF-103: campos que se cambian directamente desde el detalle. */
+export interface CambiosTarea {
+  titulo?: string;
+  descripcion?: string;
+  fechaVencimiento?: string | null;
+  etiquetaIds?: number[];
+}
+
+/**
+ * GF-103: los datos de la tarea con los cambios del detalle encima; lo que no
+ * llega se queda como estaba. Sin fecha no hay prioridad dinamica: se queda la
+ * prioridad que tuviera en ese momento.
+ */
+export function fusionarCambiosTarea(
+  tarea: Pick<Tarea, 'titulo' | 'descripcion' | 'fechaVencimiento' | 'prioridad' | 'prioridadDinamica'>,
+  cambios: CambiosTarea | null | undefined,
+): Pick<DatosTarea, 'titulo' | 'descripcion' | 'fechaVencimiento' | 'prioridad' | 'prioridadDinamica' | 'etiquetaIds'> {
+  const c = cambios ?? {};
+  const fecha = c.fechaVencimiento === undefined ? tarea.fechaVencimiento : c.fechaVencimiento;
+  return {
+    titulo: c.titulo === undefined ? tarea.titulo : c.titulo,
+    descripcion: c.descripcion === undefined ? tarea.descripcion : c.descripcion,
+    fechaVencimiento: fecha,
+    prioridad: tarea.prioridad,
+    prioridadDinamica: tarea.prioridadDinamica && !!(typeof fecha === 'string' && fecha.trim()),
+    etiquetaIds: c.etiquetaIds,
+  };
+}
+
 /** Devuelve el error a mostrar, o null si los datos son validos. */
 export function errorTarea(datos: Partial<DatosTarea> | null | undefined): string | null {
   const d = normalizarDatosTarea(datos);

@@ -1,0 +1,279 @@
+import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
+import { CalendarClock, Loader2, Pencil, Plus, X } from 'lucide-react';
+import type { Etiqueta } from '../../../lib/tareas.ts';
+import { EtiquetaChip } from './EtiquetaChip.tsx';
+
+// ─────────────────────────────────────────────────────────────────────
+// GF-103: campos de la tarea que se cambian directamente en el detalle, sin
+// abrir el formulario de edición. Cada uno guarda en cuanto se confirma; si
+// falla, sigue editándose y el detalle muestra el error.
+// ─────────────────────────────────────────────────────────────────────
+
+const zonaEditable = 'group/editable relative -mx-1.5 px-1.5 rounded-md cursor-text transition-colors hover:bg-surface-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40';
+const lapiz = <Pencil aria-hidden className="h-3 w-3 shrink-0 text-text-muted opacity-0 group-hover/editable:opacity-100 transition-opacity" />;
+
+/** Texto que, al pulsarlo, pasa a ser un campo: título (una línea) o descripción. */
+export function TextoEditable({ valor, multilinea, deshabilitado, etiqueta, onGuardar, onCancelar, children }: {
+  valor: string;
+  multilinea?: boolean;
+  deshabilitado?: boolean;
+  /** Para lectores de pantalla: "Editar título", "Editar descripción". */
+  etiqueta: string;
+  onGuardar: (nuevo: string) => Promise<boolean>;
+  /** Al cancelar con Esc (por ejemplo, para quitar el error). */
+  onCancelar?: () => void;
+  children: ReactNode;
+}) {
+  const [editando, setEditando] = useState(false);
+  const [texto, setTexto] = useState(valor);
+  const [guardando, setGuardando] = useState(false);
+  const campo = useRef<HTMLInputElement & HTMLTextAreaElement>(null);
+
+  useEffect(() => { if (!editando) setTexto(valor); }, [valor, editando]);
+  useEffect(() => {
+    if (!editando || !campo.current) return;
+    campo.current.focus();
+    campo.current.setSelectionRange(campo.current.value.length, campo.current.value.length);
+  }, [editando]);
+  // La descripción crece con el texto.
+  useEffect(() => {
+    if (!multilinea || !campo.current) return;
+    campo.current.style.height = 'auto';
+    campo.current.style.height = `${campo.current.scrollHeight}px`;
+  }, [texto, editando, multilinea]);
+
+  if (deshabilitado) return <>{children}</>;
+
+  const cancelar = () => { setTexto(valor); setEditando(false); onCancelar?.(); };
+  const confirmar = async () => {
+    if (guardando) return;
+    if (texto.trim() === valor.trim()) return cancelar();
+    setGuardando(true);
+    const ok = await onGuardar(texto);
+    setGuardando(false);
+    // Si falla se sigue editando, con el error a la vista.
+    if (ok) setEditando(false);
+  };
+
+  if (!editando) {
+    return (
+      <div
+        role="button"
+        tabIndex={0}
+        aria-label={etiqueta}
+        title="Pulsa para editar"
+        onClick={e => { if (!window.getSelection()?.toString() && !(e.target as HTMLElement).closest('a,button,[data-copiar]')) setEditando(true); }}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setEditando(true); } }}
+        className={`${zonaEditable} flex items-start gap-1.5`}
+      >
+        <div className="min-w-0 flex-1">{children}</div>
+        <span className="pt-1.5">{lapiz}</span>
+      </div>
+    );
+  }
+
+  const comun = {
+    value: texto,
+    // Solo lectura y no deshabilitado: asi no pierde el foco mientras guarda.
+    readOnly: guardando,
+    'aria-label': etiqueta,
+    onChange: (e: { target: { value: string } }) => setTexto(e.target.value),
+    onBlur: confirmar,
+    className: `w-full rounded-lg border border-primary/50 bg-surface-card px-2 py-1 text-text-main focus:outline-none focus:ring-2 focus:ring-primary/30 read-only:opacity-60 ${multilinea ? 'text-sm resize-none min-h-[4.5rem]' : 'text-lg font-bold'}`,
+  };
+  return (
+    <div className="relative">
+      {multilinea ? (
+        <textarea
+          ref={campo}
+          {...comun}
+          placeholder="Añade una descripción"
+          onKeyDown={e => {
+            if (e.key === 'Escape') { e.preventDefault(); cancelar(); }
+            if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); confirmar(); }
+          }}
+        />
+      ) : (
+        <input
+          ref={campo}
+          {...comun}
+          maxLength={200}
+          onKeyDown={e => {
+            if (e.key === 'Escape') { e.preventDefault(); cancelar(); }
+            if (e.key === 'Enter') { e.preventDefault(); confirmar(); }
+          }}
+        />
+      )}
+      <p className="mt-0.5 text-[10px] text-text-muted">
+        {guardando
+          ? <span className="inline-flex items-center gap-1"><Loader2 className="h-3 w-3 animate-spin" /> Guardando…</span>
+          : multilinea ? 'Ctrl+Intro o salir del campo para guardar · Esc para cancelar' : 'Intro para guardar · Esc para cancelar'}
+      </p>
+    </div>
+  );
+}
+
+/** Fecha de vencimiento: al pulsarla se elige otra o se quita. */
+export function FechaEditable({ fecha, deshabilitado, className, onGuardar, onCancelar, children }: {
+  fecha: string | null;
+  deshabilitado?: boolean;
+  className: string;
+  onGuardar: (nueva: string | null) => Promise<boolean>;
+  onCancelar?: () => void;
+  children: ReactNode;
+}) {
+  const [editando, setEditando] = useState(false);
+  const [valor, setValor] = useState(fecha ?? '');
+  const [guardando, setGuardando] = useState(false);
+  const campo = useRef<HTMLInputElement>(null);
+
+  useEffect(() => { if (!editando) setValor(fecha ?? ''); }, [fecha, editando]);
+  useEffect(() => { if (editando) campo.current?.focus(); }, [editando]);
+
+  if (deshabilitado) {
+    return <span className={`flex items-center gap-1 ${className}`}><CalendarClock className="h-3.5 w-3.5" />{children}</span>;
+  }
+
+  const cancelar = () => { setEditando(false); onCancelar?.(); };
+  const guardar = async (nueva: string | null) => {
+    if (guardando) return;
+    if ((nueva || null) === fecha) return setEditando(false);
+    setGuardando(true);
+    const ok = await onGuardar(nueva || null);
+    setGuardando(false);
+    if (ok) setEditando(false);
+  };
+
+  if (!editando) {
+    return (
+      <button
+        type="button"
+        onClick={() => setEditando(true)}
+        aria-label="Cambiar la fecha de vencimiento"
+        title="Pulsa para cambiar la fecha"
+        className={`${zonaEditable} flex items-center gap-1 ${className}`}
+      >
+        <CalendarClock className="h-3.5 w-3.5" />{children}{lapiz}
+      </button>
+    );
+  }
+
+  return (
+    <span className="flex items-center gap-1.5">
+      <CalendarClock className="h-3.5 w-3.5 text-text-muted" />
+      <input
+        ref={campo}
+        type="date"
+        value={valor}
+        readOnly={guardando}
+        aria-label="Fecha de vencimiento"
+        onChange={e => setValor(e.target.value)}
+        onKeyDown={e => {
+          if (e.key === 'Escape') { e.preventDefault(); cancelar(); }
+          if (e.key === 'Enter') { e.preventDefault(); guardar(valor); }
+        }}
+        onBlur={e => {
+          // Los botones de al lado no cierran el campo antes de pulsarlos.
+          if (e.relatedTarget instanceof HTMLElement && e.relatedTarget.dataset.fecha) return;
+          if (!guardando) guardar(valor);
+        }}
+        className="rounded-md border border-primary/50 bg-surface-card px-1.5 py-0.5 text-xs text-text-main focus:outline-none focus:ring-2 focus:ring-primary/30 read-only:opacity-60"
+      />
+      {fecha && (
+        <button
+          type="button"
+          data-fecha="quitar"
+          onClick={() => guardar(null)}
+          disabled={guardando}
+          className="px-1.5 py-0.5 rounded-md text-[11px] font-semibold text-text-muted hover:bg-surface-hover hover:text-danger"
+        >
+          Quitar
+        </button>
+      )}
+      <button
+        type="button"
+        data-fecha="cancelar"
+        onClick={cancelar}
+        disabled={guardando}
+        aria-label="Cancelar"
+        className="p-0.5 rounded-md text-text-muted hover:bg-surface-hover hover:text-text-main"
+      >
+        <X className="h-3.5 w-3.5" />
+      </button>
+      {guardando && <Loader2 className="h-3.5 w-3.5 animate-spin text-text-muted" />}
+    </span>
+  );
+}
+
+/** Etiquetas de la tarea: se quitan con la X y se añaden desde el menú. */
+export function EtiquetasEditables({ actuales, disponibles, deshabilitado, onGuardar }: {
+  actuales: Etiqueta[];
+  /** Todas las etiquetas (las fijas no se pueden poner ni quitar a mano). */
+  disponibles: Etiqueta[];
+  deshabilitado?: boolean;
+  onGuardar: (etiquetaIds: number[]) => Promise<boolean>;
+}) {
+  const [guardando, setGuardando] = useState(false);
+  const propias = actuales.filter(e => !e.sistema).map(e => e.id);
+  const libres = disponibles.filter(e => !e.sistema && !propias.includes(e.id));
+
+  const guardar = async (ids: number[]) => {
+    setGuardando(true);
+    await onGuardar(ids);
+    setGuardando(false);
+  };
+
+  if (deshabilitado || (actuales.length === 0 && libres.length === 0)) {
+    return actuales.length > 0
+      ? <div className="flex flex-wrap gap-1">{actuales.map(e => <EtiquetaChip key={e.id} etiqueta={e} />)}</div>
+      : null;
+  }
+
+  return (
+    <div className={`flex flex-wrap items-center gap-1 ${guardando ? 'opacity-60 pointer-events-none' : ''}`}>
+      {actuales.map(e => e.sistema
+        ? <EtiquetaChip key={e.id} etiqueta={e} />
+        : (
+          <EtiquetaChip key={e.id} etiqueta={e} className="pr-0.5">
+            <button
+              type="button"
+              onClick={() => guardar(propias.filter(id => id !== e.id))}
+              aria-label={`Quitar la etiqueta ${e.nombre}`}
+              title="Quitar etiqueta"
+              className="shrink-0 p-0.5 rounded-full opacity-60 hover:opacity-100 hover:bg-black/10"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </EtiquetaChip>
+        ))}
+      {libres.length > 0 && (
+        <Menu>
+          <MenuButton
+            aria-label="Añadir etiqueta"
+            className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full border border-dashed border-border-strong text-[11px] font-semibold text-text-muted hover:text-primary hover:border-primary transition-colors"
+          >
+            <Plus className="h-3 w-3" /> Etiqueta
+          </MenuButton>
+          <MenuItems
+            anchor="bottom start"
+            className="z-50 w-56 max-h-64 overflow-y-auto rounded-xl border border-border-base bg-surface-card p-1 shadow-lg focus:outline-none [--anchor-gap:4px]"
+          >
+            {libres.map(e => (
+              <MenuItem key={e.id}>
+                <button
+                  type="button"
+                  onClick={() => guardar([...propias, e.id])}
+                  className="w-full text-left px-2 py-1.5 rounded-lg data-[focus]:bg-surface-hover"
+                >
+                  <EtiquetaChip etiqueta={e} />
+                </button>
+              </MenuItem>
+            ))}
+          </MenuItems>
+        </Menu>
+      )}
+      {guardando && <Loader2 className="h-3.5 w-3.5 animate-spin text-text-muted" />}
+    </div>
+  );
+}
