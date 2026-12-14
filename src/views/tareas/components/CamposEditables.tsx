@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
-import { CalendarClock, Loader2, Pencil, Plus, X } from 'lucide-react';
-import type { Etiqueta } from '../../../lib/tareas.ts';
+import { CalendarClock, CalendarPlus, Loader2, Pencil, Plus, X } from 'lucide-react';
+import { fechaCorta, fechaPospuesta, localISO, OPCIONES_POSPONER, type Etiqueta } from '../../../lib/tareas.ts';
 import { EtiquetaChip } from './EtiquetaChip.tsx';
 
 // ─────────────────────────────────────────────────────────────────────
@@ -275,5 +275,55 @@ export function EtiquetasEditables({ actuales, disponibles, deshabilitado, onGua
       )}
       {guardando && <Loader2 className="h-3.5 w-3.5 animate-spin text-text-muted" />}
     </div>
+  );
+}
+
+const DIA_SEMANA = new Intl.DateTimeFormat('es-ES', { weekday: 'short' });
+const diaSemana = (f: string) => {
+  const [a, m, d] = f.split('-').map(Number);
+  return DIA_SEMANA.format(new Date(a, m - 1, d)).replace('.', '');
+};
+
+/** GF-106: enlace «Posponer» con las opciones; cada una dice a qué fecha pasa. */
+export function PosponerMenu({ fecha, onGuardar }: {
+  fecha: string | null;
+  onGuardar: (nueva: string) => Promise<boolean>;
+}) {
+  const [guardando, setGuardando] = useState(false);
+  const hoy = localISO();
+  const posponer = async (nueva: string) => {
+    setGuardando(true);
+    await onGuardar(nueva);
+    setGuardando(false);
+  };
+  return (
+    <Menu>
+      <MenuButton
+        disabled={guardando}
+        className="inline-flex items-center gap-1 px-1.5 -mx-0.5 rounded-md text-xs font-semibold text-primary hover:bg-primary-light hover:underline underline-offset-2 transition-colors disabled:opacity-60"
+      >
+        {guardando ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CalendarPlus className="h-3.5 w-3.5" />} Posponer
+      </MenuButton>
+      <MenuItems
+        anchor="bottom start"
+        className="z-50 w-60 rounded-xl border border-border-base bg-surface-card p-1 shadow-lg focus:outline-none [--anchor-gap:4px]"
+      >
+        {OPCIONES_POSPONER.map(o => {
+          const nueva = fechaPospuesta(o.id, fecha, hoy);
+          return (
+            <MenuItem key={o.id}>
+              <button
+                type="button"
+                onClick={() => posponer(nueva)}
+                className="w-full flex items-center justify-between gap-3 px-3 py-2 rounded-lg text-xs font-medium text-text-main data-[focus]:bg-primary-light data-[focus]:text-primary"
+              >
+                <span>{o.etiqueta}</span>
+                <span className="text-[11px] text-text-muted tabular-nums">{diaSemana(nueva)} {fechaCorta(nueva)}</span>
+              </button>
+            </MenuItem>
+          );
+        })}
+      </MenuItems>
+    </Menu>
   );
 }
