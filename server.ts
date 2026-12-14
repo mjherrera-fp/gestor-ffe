@@ -708,7 +708,6 @@ async function startServer() {
 
       const html = Handlebars.compile(fs.readFileSync(path.join(templatesDir, 'informe_ra.html'), 'utf8'))({
         CABECERA: cabecera,
-        FECHA: new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }),
         CENTRO: centro?.nombre || '',
         CICLO: detalle.ciclo || '',
         CODIGO: detalle.codigo || '',
@@ -716,10 +715,6 @@ async function startServer() {
         GRADO: detalle.grado || '',
         REGIMEN: detalle.regimen || '',
         GRUPO: detalle.codigoGrupo || '',
-        MODULOS: resumen.modulos.length,
-        TOTAL: resumen.totalRA,
-        EMPRESA: resumen.enEmpresa,
-        CENTRO_RA: resumen.enCentro,
         modulos: resumen.modulos,
       });
       browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox', '--font-render-hinting=none'] });

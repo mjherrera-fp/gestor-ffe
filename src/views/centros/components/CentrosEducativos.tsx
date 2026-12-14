@@ -243,7 +243,7 @@ export function CentrosEducativos({
                             </button>
                           </Title>
                           <Title text={(detalle.resultadosAprendizaje?.length || 0) > 0
-                            ? `Generar el informe de los RA de ${detalle.ciclo} (PDF)\nSolo informativo: los RA por módulo y dónde se imparte cada uno`
+                            ? `Generar el informe de los RA de ${detalle.ciclo} (PDF)\nSolo informativo: los RA por módulo, con un ejemplo de actividad formativa`
                             : 'Este ciclo no tiene RA: añádelos en Gestionar RA'}>
                             <button
                               type="button"
