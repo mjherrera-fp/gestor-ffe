@@ -13,6 +13,7 @@ import multer from 'multer';
 import {resolverRutaDentro} from './src/lib/seguridadRutas.ts';
 import {formatDate} from './src/lib/dateUtils.ts';
 import {errorAdenda, nombreFicheroAdenda, normalizarAdenda, textoFechas, textoHorario} from './src/lib/adendas.ts';
+import {nombreFicheroInformeRA, resumenInformeRA} from './src/lib/informeRA.ts';
 import {
   EstadoBackoff,
   ESTADO_INICIAL,
@@ -687,6 +688,67 @@ async function startServer() {
   app.delete('/api/detalles-academicos/:id', (req, res) => {
     DetalleAcademicoDAO.delete(Number(req.params.id));
     res.json({ success: true });
+  });
+  // --- GF-105: INFORME (PDF) DE LOS RA DE UN CICLO ---
+  app.get('/api/detalles-academicos/:id/informe-ra', async (req, res) => {
+    let browser;
+    try {
+      const detalle = DetalleAcademicoDAO.getById(Number(req.params.id));
+      if (!detalle) return res.status(404).json({ error: 'Ciclo no encontrado' });
+      const centro = CentroDAO.getById(detalle.centroId);
+      const resumen = resumenInformeRA(detalle.resultadosAprendizaje);
+      const templatesDir = isProd ? path.join(__dirname, '..', 'templates', 'docs') : path.join(process.cwd(), 'templates', 'docs');
+
+      // La cabecera de logos es la misma que la de la adenda (y el resto de documentos).
+      let cabecera = '';
+      try {
+        const img = new PizZip(fs.readFileSync(path.join(templatesDir, 'adenda.docx'), 'binary')).file('word/media/image1.png');
+        if (img) cabecera = `data:image/png;base64,${Buffer.from(img.asUint8Array()).toString('base64')}`;
+      } catch { /* sin cabecera */ }
+
+      const html = Handlebars.compile(fs.readFileSync(path.join(templatesDir, 'informe_ra.html'), 'utf8'))({
+        CABECERA: cabecera,
+        FECHA: new Date().toLocaleDateString('es-ES', { day: '2-digit', month: '2-digit', year: 'numeric' }),
+        CENTRO: centro?.nombre || '',
+        CICLO: detalle.ciclo || '',
+        CODIGO: detalle.codigo || '',
+        NIVEL: detalle.nivel || '',
+        GRADO: detalle.grado || '',
+        REGIMEN: detalle.regimen || '',
+        GRUPO: detalle.codigoGrupo || '',
+        MODULOS: resumen.modulos.length,
+        TOTAL: resumen.totalRA,
+        EMPRESA: resumen.enEmpresa,
+        CENTRO_RA: resumen.enCentro,
+        modulos: resumen.modulos,
+      });
+      browser = await puppeteer.launch({ headless: true, args: ['--no-sandbox', '--disable-setuid-sandbox', '--font-render-hinting=none'] });
+      const page = await browser.newPage();
+      await page.setContent(html, { waitUntil: 'load', timeout: 30000 });
+      const buf = Buffer.from(await page.pdf({
+        format: 'A4', printBackground: true, preferCSSPageSize: true, displayHeaderFooter: true,
+        headerTemplate: '<span></span>',
+        footerTemplate: '<div style="width:100%;font-size:7pt;color:#9ca3af;text-align:center;font-family:Arial">Página <span class="pageNumber"></span> de <span class="totalPages"></span></div>',
+      }));
+      await browser.close();
+      browser = undefined;
+      const filename = nombreFicheroInformeRA(detalle);
+
+      if (getCreacionFicherosModo() === 'crear' && req.query.raw !== '1') {
+        const result = saveToDocs(filename, buf, 'Informes RA');
+        return res.json({ success: true, filename: result.relativePath, path: result.filePath });
+      }
+      res.writeHead(200, {
+        'Content-Type': 'application/pdf',
+        'Content-Disposition': `attachment; filename=${filename}`,
+        'Content-Length': buf.length,
+      });
+      res.end(buf);
+    } catch (error) {
+      console.error('Error generando el informe de RA:', error);
+      if (browser) await browser.close().catch(() => {});
+      res.status(500).json({ error: 'No se pudo generar el informe de RA' });
+    }
   });
   app.post('/api/alumnos/:alumnoId/link-detalle', (req, res) => {
     AlumnoDAO.linkDetalle(Number(req.params.alumnoId), req.body.detalleId);

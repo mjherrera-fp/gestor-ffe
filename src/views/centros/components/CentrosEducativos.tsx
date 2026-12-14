@@ -1,7 +1,7 @@
 import React from 'react';
 import {
   CalendarDays, GraduationCap, Plus, Edit2, Trash2, MapPin, Phone, Mail, School,
-  Target, Layers,
+  Target, Layers, FileText, Loader2,
 } from 'lucide-react';
 import { Title } from '../../../components/Title.tsx';
 import { Copiable } from '../../../components/Copiable.tsx';
@@ -23,13 +23,17 @@ interface CentrosEducativosProps {
   onAddDetalle: (centroId: number) => void;
   onEditDetalle: (centroId: number, detalle: DetalleAcademico) => void;
   onEditRA: (detalle: DetalleAcademico) => void;
+  /** GF-105: informe en PDF de los RA del ciclo. */
+  onInformeRA: (detalle: DetalleAcademico) => void;
+  /** El ciclo cuyo informe se esta generando. */
+  generandoInformeId?: number | null;
   onDeleteDetalle: (id: number) => void;
 }
 
 export function CentrosEducativos({
   centros, loading, profesorId,
   onAddCentro, onEditCentro, onEditFestivos, onDeleteCentro,
-  onAddDetalle, onEditDetalle, onEditRA, onDeleteDetalle,
+  onAddDetalle, onEditDetalle, onEditRA, onInformeRA, generandoInformeId, onDeleteDetalle,
 }: CentrosEducativosProps) {
   return (
     <div>
@@ -238,7 +242,22 @@ export function CentrosEducativos({
                               <Target className="h-4 w-4" /> Gestionar RA
                             </button>
                           </Title>
-                          <div className="text-[10px] font-bold text-text-muted uppercase tracking-widest opacity-50">
+                          <Title text={(detalle.resultadosAprendizaje?.length || 0) > 0
+                            ? `Generar el informe de los RA de ${detalle.ciclo} (PDF)\nSolo informativo: los RA por módulo y dónde se imparte cada uno`
+                            : 'Este ciclo no tiene RA: añádelos en Gestionar RA'}>
+                            <button
+                              type="button"
+                              onClick={() => onInformeRA(detalle)}
+                              disabled={(detalle.resultadosAprendizaje?.length || 0) === 0 || generandoInformeId != null}
+                              aria-label={`Informe de RA de ${detalle.ciclo}`}
+                              className="flex items-center gap-1.5 text-text-muted font-bold text-[10px] uppercase tracking-wider hover:text-primary hover:bg-primary-light transition-colors px-2 py-1 rounded-md disabled:opacity-40 disabled:pointer-events-none"
+                            >
+                              {generandoInformeId === detalle.id
+                                ? <Loader2 className="h-4 w-4 animate-spin" />
+                                : <FileText className="h-4 w-4" />} Informe RA
+                            </button>
+                          </Title>
+                          <div className="ml-auto text-[10px] font-bold text-text-muted uppercase tracking-widest opacity-50">
                             #{detalle.id}
                           </div>
                         </div>

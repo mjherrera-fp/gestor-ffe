@@ -87,6 +87,8 @@ export default function CentrosView({ profesor, onRefresh, rangoCurso, onIrACurs
         onAddDetalle={centroId => ctx.handleOpenDetalleForm(centroId, null)}
         onEditDetalle={(centroId, detalle) => ctx.handleOpenDetalleForm(centroId, detalle)}
         onEditRA={ctx.handleOpenRA}
+        onInformeRA={ctx.descargarInformeRA}
+        generandoInformeId={ctx.generandoInformeId}
         onDeleteDetalle={id => ctx.setShowDeleteConfirm({ id, type: 'detalle' })}
       />
 
