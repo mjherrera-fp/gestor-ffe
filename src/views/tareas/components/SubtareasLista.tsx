@@ -44,6 +44,7 @@ function FormSubtarea({ inicial, onGuardar, onCancelar, textoBoton }: {
 
   const guardar = async (e?: React.FormEvent) => {
     e?.preventDefault();
+    if (guardando) return;
     const fallo = errorSubtarea({ titulo });
     if (fallo) { setError(fallo); return; }
     setGuardando(true);
@@ -78,14 +79,22 @@ function FormSubtarea({ inicial, onGuardar, onCancelar, textoBoton }: {
         )}
       </div>
       {conDescripcion ? (
-        <textarea
-          value={descripcion}
-          onChange={e => setDescripcion(e.target.value)}
-          rows={2}
-          placeholder="Descripción (opcional)"
-          aria-label="Descripción de la subtarea"
-          className={`${inputCls} resize-y text-xs`}
-        />
+        <>
+          <textarea
+            value={descripcion}
+            onChange={e => setDescripcion(e.target.value)}
+            onKeyDown={e => {
+              // GF-107: Ctrl+Intro (Cmd+Intro en Mac) guarda la subtarea; Intro solo sigue siendo salto de línea.
+              if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); guardar(); }
+              if (e.key === 'Escape') onCancelar?.();
+            }}
+            rows={2}
+            placeholder="Descripción (opcional)"
+            aria-label="Descripción de la subtarea"
+            className={`${inputCls} resize-y text-xs`}
+          />
+          <p className="text-[10px] text-text-muted">Ctrl+Intro para {inicial ? 'guardar' : 'añadir'}</p>
+        </>
       ) : (
         <button type="button" onClick={() => setConDescripcion(true)} className="text-[11px] font-semibold text-primary hover:underline">
           + Añadir descripción
