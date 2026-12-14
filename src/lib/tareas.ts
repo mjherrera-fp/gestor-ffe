@@ -495,6 +495,32 @@ export function sumarMeses(fecha: string, meses: number): string {
   return localISO(new Date(a, m - 1 + meses, Math.min(d, ultimo)));
 }
 
+/** GF-106: opciones para posponer el vencimiento de una tarea. */
+export type Posponer = 'manana' | '3d' | '1s' | '15d' | '1m';
+export const OPCIONES_POSPONER: Array<{ id: Posponer; etiqueta: string }> = [
+  { id: 'manana', etiqueta: 'Posponer a mañana' },
+  { id: '3d', etiqueta: 'Posponer 3 días' },
+  { id: '1s', etiqueta: 'Posponer 1 semana' },
+  { id: '15d', etiqueta: 'Posponer 15 días' },
+  { id: '1m', etiqueta: 'Posponer 1 mes' },
+];
+
+/**
+ * GF-106: la nueva fecha de vencimiento al posponer. «A mañana» es siempre
+ * mañana. El resto se cuenta desde el vencimiento actual; si no tiene, o ya
+ * ha pasado, desde hoy, para que la tarea quede de verdad por delante.
+ */
+export function fechaPospuesta(opcion: Posponer, fecha: string | null | undefined, hoy: string = localISO()): string {
+  if (opcion === 'manana') return sumarDias(hoy, 1);
+  const base = fecha && FECHA.test(fecha) && fecha > hoy ? fecha : hoy;
+  switch (opcion) {
+    case '3d': return sumarDias(base, 3);
+    case '1s': return sumarDias(base, 7);
+    case '15d': return sumarDias(base, 15);
+    case '1m': return sumarMeses(base, 1);
+  }
+}
+
 /** Seguimiento y valoracion: a un mes o menos del fin de la relacion del alumno. */
 export function enPlazoSeguimiento(fechaFin: string | null | undefined, hoy: string = localISO()): boolean {
   return !!fechaFin && fechaFin <= sumarMeses(hoy, 1);

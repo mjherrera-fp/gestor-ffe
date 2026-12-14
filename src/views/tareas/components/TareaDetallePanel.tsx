@@ -3,7 +3,7 @@ import { Building2, CheckCircle2, Clock, Edit2, Mail, MapPin, Phone, RotateCcw, 
 import { Title } from '../../../components/Title.tsx';
 import { Copiable } from '../../../components/Copiable.tsx';
 import { fechaCorta, localISO, tareaVencida, type AlumnoTarea, type CambiosTarea, type EmpresaTarea, type Etiqueta, type TareaDetalle } from '../../../lib/tareas.ts';
-import { EtiquetasEditables, FechaEditable, TextoEditable } from './CamposEditables.tsx';
+import { EtiquetasEditables, FechaEditable, PosponerMenu, TextoEditable } from './CamposEditables.tsx';
 import { OrigenBadge, PrioridadBadge } from './PrioridadBadge.tsx';
 import { SubtareasLista } from './SubtareasLista.tsx';
 import { AsignadosTarea } from './AsignadosTarea.tsx';
@@ -293,6 +293,8 @@ export function TareaDetallePanel({ tarea, etiquetas, onEditar, onCambiarEstado,
               ? `${hoy ? 'Vence hoy' : pasada ? 'Venció el' : 'Vence el'}${hoy ? '' : ` ${fechaCorta(tarea.fechaVencimiento)}`}`
               : 'Sin fecha de vencimiento'}
           </FechaEditable>
+          {/* GF-106: posponer el vencimiento con un clic. */}
+          {!realizada && <PosponerMenu fecha={tarea.fechaVencimiento} onGuardar={fechaVencimiento => guardarCampo({ fechaVencimiento })} />}
           <OrigenBadge origen={tarea.origenTipo} />
           {realizada && tarea.fechaRealizada && (
             <span className="flex items-center gap-1 text-text-muted">

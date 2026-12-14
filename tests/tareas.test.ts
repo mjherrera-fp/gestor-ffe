@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { asignacionesRapidas, calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, listaNombres, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, errorTarea, etiquetaDeAsignacion, fusionarCambiosTarea, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
+import { asignacionesRapidas, calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, listaNombres, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, errorTarea, etiquetaDeAsignacion, fechaPospuesta, fusionarCambiosTarea, OPCIONES_POSPONER, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
 
 describe('errorTarea', () => {
   it('exige título', () => {
@@ -12,6 +12,42 @@ describe('errorTarea', () => {
     expect(errorTarea({ titulo: 'x', fechaVencimiento: '2026-12-31' })).toBeNull();
     expect(errorTarea({ titulo: 'x', fechaVencimiento: '2026-02-30' })).toMatch(/no es válida/);
     expect(errorTarea({ titulo: 'x', fechaVencimiento: '31/12/2026' })).toMatch(/no es válida/);
+  });
+});
+
+describe('posponer (GF-106)', () => {
+  const hoy = '2026-12-14';
+
+  it('las cinco opciones, en orden', () => {
+    expect(OPCIONES_POSPONER.map(o => o.etiqueta)).toEqual([
+      'Posponer a mañana', 'Posponer 3 días', 'Posponer 1 semana', 'Posponer 15 días', 'Posponer 1 mes',
+    ]);
+  });
+
+  it('desde el vencimiento si aún no ha llegado', () => {
+    const f = '2026-12-20';
+    expect(fechaPospuesta('3d', f, hoy)).toBe('2026-12-23');
+    expect(fechaPospuesta('1s', f, hoy)).toBe('2026-12-27');
+    expect(fechaPospuesta('15d', f, hoy)).toBe('2027-01-04');
+    expect(fechaPospuesta('1m', f, hoy)).toBe('2027-01-20');
+  });
+
+  it('desde hoy si ya ha vencido, vence hoy o no tiene fecha', () => {
+    for (const f of ['2026-12-01', hoy, null, undefined, '']) {
+      expect(fechaPospuesta('3d', f, hoy)).toBe('2026-12-17');
+      expect(fechaPospuesta('1s', f, hoy)).toBe('2026-12-21');
+      expect(fechaPospuesta('15d', f, hoy)).toBe('2026-12-29');
+      expect(fechaPospuesta('1m', f, hoy)).toBe('2027-01-14');
+    }
+  });
+
+  it('«a mañana» es siempre mañana', () => {
+    expect(fechaPospuesta('manana', '2027-03-01', hoy)).toBe('2026-12-15');
+    expect(fechaPospuesta('manana', null, '2026-12-31')).toBe('2027-01-01');
+  });
+
+  it('un mes desde el 31 se queda en el último día del mes', () => {
+    expect(fechaPospuesta('1m', '2027-01-31', hoy)).toBe('2027-02-28');
   });
 });
 
