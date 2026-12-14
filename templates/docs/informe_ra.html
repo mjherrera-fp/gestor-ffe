@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Informe de resultados de aprendizaje</title>
+  <!-- GF-105: informe solo informativo de los RA de un ciclo, con la cabecera de logos del resto de documentos. -->
+  <style>
+    @page { size: A4; margin: 12mm 18mm 16mm 18mm; }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: Arial, Helvetica, sans-serif; font-size: 10pt; color: #1f2937; line-height: 1.35; }
+    .cabecera { width: 100%; margin-bottom: 16pt; }
+    .cabecera img { width: 100%; height: auto; display: block; }
+    h1 { font-size: 14pt; font-weight: bold; color: #355E90; margin: 0 0 4pt; letter-spacing: .3pt; }
+    .subtitulo { font-size: 9pt; color: #6b7280; margin: 0 0 14pt; }
+    .datos { width: 100%; border-collapse: collapse; margin-bottom: 12pt; }
+    .datos td { padding: 3pt 6pt; border: 1px solid #d1d5db; vertical-align: top; }
+    .datos td.etiqueta { width: 22%; background: #f3f4f6; font-weight: bold; color: #374151; }
+    .resumen { display: flex; gap: 8pt; margin-bottom: 14pt; }
+    .resumen div { flex: 1; border: 1px solid #d1d5db; border-radius: 4pt; padding: 6pt 8pt; text-align: center; }
+    .resumen b { display: block; font-size: 15pt; color: #355E90; }
+    .resumen span { font-size: 8pt; color: #6b7280; text-transform: uppercase; letter-spacing: .4pt; }
+    h2 { font-size: 11pt; color: #4E80BC; margin: 14pt 0 4pt; page-break-after: avoid; }
+    h2 small { font-weight: normal; color: #6b7280; font-size: 8.5pt; }
+    table.ras { width: 100%; border-collapse: collapse; page-break-inside: auto; }
+    table.ras th { background: #4E80BC; color: #fff; font-size: 8.5pt; text-align: left; padding: 4pt 5pt; }
+    table.ras td { border-bottom: 1px solid #e5e7eb; padding: 4pt 5pt; vertical-align: top; }
+    table.ras tr { page-break-inside: avoid; }
+    .col-ra { width: 9%; font-weight: bold; white-space: nowrap; }
+    .col-donde { width: 13%; white-space: nowrap; }
+    .col-actividad { width: 30%; color: #4b5563; }
+    .empresa { color: #166534; font-weight: bold; }
+    .centro { color: #1e40af; font-weight: bold; }
+    .vacio { color: #9ca3af; font-style: italic; }
+    .pie { margin-top: 18pt; font-size: 8pt; color: #9ca3af; text-align: right; }
+  </style>
+</head>
+<body>
+  {{#if CABECERA}}<div class="cabecera"><img src="{{CABECERA}}" alt="" /></div>{{/if}}
+
+  <h1>INFORME DE RESULTADOS DE APRENDIZAJE</h1>
+  <p class="subtitulo">Documento informativo · Formación en Empresa (FFE) · Emitido el {{FECHA}}</p>
+
+  <table class="datos">
+    <tr><td class="etiqueta">Centro educativo</td><td>{{CENTRO}}</td></tr>
+    <tr><td class="etiqueta">Ciclo formativo</td><td>{{CICLO}}{{#if CODIGO}} ({{CODIGO}}){{/if}}</td></tr>
+    <tr><td class="etiqueta">Nivel / Grado</td><td>{{NIVEL}}{{#if GRADO}} · {{GRADO}}{{/if}}</td></tr>
+    <tr><td class="etiqueta">Régimen</td><td>{{REGIMEN}}</td></tr>
+    <tr><td class="etiqueta">Grupo</td><td>{{GRUPO}}</td></tr>
+  </table>
+
+  <div class="resumen">
+    <div><b>{{MODULOS}}</b><span>Módulos</span></div>
+    <div><b>{{TOTAL}}</b><span>Resultados de aprendizaje</span></div>
+    <div><b>{{EMPRESA}}</b><span>En la empresa</span></div>
+    <div><b>{{CENTRO_RA}}</b><span>En el centro</span></div>
+  </div>
+
+  {{#each modulos}}
+  <h2>{{#if codigo}}{{codigo}} · {{/if}}{{modulo}} <small>— {{totalRA}} RA, {{enEmpresa}} en la empresa</small></h2>
+  <table class="ras">
+    <thead><tr><th class="col-ra">RA</th><th>Resultado de aprendizaje</th><th class="col-donde">Se imparte</th><th class="col-actividad">Actividad formativa</th></tr></thead>
+    <tbody>
+      {{#each ras}}
+      <tr>
+        <td class="col-ra">{{ra}}</td>
+        <td>{{nombre}}</td>
+        <td class="col-donde">{{#if empresa}}<span class="empresa">Empresa</span>{{else}}<span class="centro">Centro</span>{{/if}}</td>
+        <td class="col-actividad">{{#if actividad}}{{actividad}}{{else}}<span class="vacio">—</span>{{/if}}</td>
+      </tr>
+      {{/each}}
+    </tbody>
+  </table>
+  {{else}}
+  <p class="vacio">Este ciclo no tiene resultados de aprendizaje.</p>
+  {{/each}}
+
+  <p class="pie">Generado con Gestor FFE</p>
+</body>
+</html>

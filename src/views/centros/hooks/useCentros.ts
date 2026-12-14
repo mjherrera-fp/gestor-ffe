@@ -1,5 +1,8 @@
 import { useState, useEffect } from 'react';
 import { Profesor, CentroEducativo, DetalleAcademico, ResultadoAprendizaje } from '../../../types/index.ts';
+import { nombreFicheroInformeRA } from '../../../lib/informeRA.ts';
+import { mostrarToast } from '../../../utils/toast.ts';
+import { mostrarToastDocumentos } from '../../../utils/toastDocumentos.ts';
 
 // ─────────────────────────────────────────
 //  TIPOS INTERNOS
@@ -246,6 +249,41 @@ export function useCentros(profesor: Profesor | null, onRefresh?: () => void) {
 
   const closeRA = () => setRaDetalle(null);
 
+  /**
+   * GF-105: informe en PDF de los RA de un ciclo. Se guarda en docs/Informes RA
+   * o se descarga, segun el modo de creacion de ficheros.
+   */
+  const [generandoInformeId, setGenerandoInformeId] = useState<number | null>(null);
+  const descargarInformeRA = async (detalle: DetalleAcademico) => {
+    if (!detalle.id || generandoInformeId !== null) return;
+    setGenerandoInformeId(detalle.id);
+    const url = `/api/detalles-academicos/${detalle.id}/informe-ra?t=${Date.now()}`;
+    try {
+      const config = await fetch('/api/profesor/config/creacion-ficheros').then(r => r.json()).catch(() => ({}));
+      if (config?.modo === 'crear') {
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
+        const data = await response.json();
+        if (data.success) mostrarToastDocumentos(`Informe de RA guardado en docs/${data.filename}`, [data.path]);
+        return;
+      }
+      const response = await fetch(`${url}&raw=1`);
+      if (!response.ok) throw new Error(`Error HTTP: ${response.status}`);
+      const blob = await response.blob();
+      const enlace = document.createElement('a');
+      enlace.href = window.URL.createObjectURL(blob);
+      enlace.download = nombreFicheroInformeRA(detalle);
+      document.body.appendChild(enlace);
+      enlace.click();
+      enlace.remove();
+      window.URL.revokeObjectURL(enlace.href);
+    } catch {
+      mostrarToast(`Error al generar el informe de RA de ${detalle.ciclo}`, 'error');
+    } finally {
+      setGenerandoInformeId(null);
+    }
+  };
+
   const handleSaveRA = async (resultadosAprendizaje: ResultadoAprendizaje[]) => {
     if (!raDetalle?.id) return;
     setSavingRA(true);
@@ -314,6 +352,7 @@ export function useCentros(profesor: Profesor | null, onRefresh?: () => void) {
     handleOpenDetalleForm, handleSaveDetalle,
     // RAs
     raDetalle, savingRA, handleOpenRA, closeRA, handleSaveRA,
+    generandoInformeId, descargarInformeRA,
     // Festivos: se editan en el calendario, no aqui
     // Tutorías
     newTutoria, setNewTutoria, addTutoria, removeTutoria,
