@@ -179,6 +179,7 @@ const badgeColors: Record<string, string> = {
   'PENDIENTE_FIRMA_EMPRESA': 'bg-warning-soft text-warning-strong border-warning/20',
   'PENDIENTE_ENVIAR_DIRECTOR': 'bg-primary-light text-primary border-primary-light',
   'PENDIENTE_FIRMA_DIRECTOR': 'bg-primary-light text-primary border-primary-light',
+  'RECIBIDO_DIRECCION': 'bg-primary-light text-primary border-primary-light',
   'PENDIENTE_VALIDACION': 'bg-primary-light text-primary border-primary-light',
   'COMPLETADO': 'bg-success-soft text-success-strong border-success/20',
   'PENDIENTE_ENVIAR_EMPRESA': 'bg-warning-soft text-warning-strong border-warning/20',

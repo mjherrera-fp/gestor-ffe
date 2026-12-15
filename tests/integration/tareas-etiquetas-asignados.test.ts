@@ -437,6 +437,9 @@ describe('asignación automática según el estado (GF-109)', () => {
     await asignar([{ tipo: 'profesor', refId: 0 }]);
     await pasarConvenio('PENDIENTE_FIRMA_DIRECTOR');
     expect(await asignadosDe('convenio', convenioId)).toEqual(PROFE);
+    await pasarConvenio('RECIBIDO_DIRECCION');
+    expect(await asignadosDe('convenio', convenioId)).toEqual(PROFE);
+    expect((await tareaDe('convenio', convenioId)).titulo).toContain('Recibido de dirección');
     // La validacion tambien es del centro.
     await pasarConvenio('PENDIENTE_VALIDACION');
     expect(await asignadosDe('convenio', convenioId)).toEqual(['centro:IES Prueba']);
