@@ -1,7 +1,7 @@
 {
   "name": "gestor-ffe",
   "private": true,
-  "version": "0.1.56-alpha",
+  "version": "0.1.57-alpha",
   "main": "main.js",
   "type": "module",
   "scripts": {
