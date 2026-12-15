@@ -246,6 +246,8 @@ export const getStatusBadgeColor = (estado: string, type: string): string => {
     if (estado === RelacionEstado.PENDIENTE_FIRMA_EMPRESA)   return COLOR_ESPERA_FIRMA;
     if (estado === RelacionEstado.PENDIENTE_ENVIAR_DIRECTOR) return COLOR_EN_CURSO;
     if (estado === RelacionEstado.PENDIENTE_FIRMA_DIRECTOR)  return COLOR_ESPERA_FIRMA;
+    if (estado === RelacionEstado.RECIBIDO_DIRECCION)        return COLOR_EN_CURSO;
+    if (estado === RelacionEstado.PENDIENTE_VALIDACION)      return COLOR_EN_CURSO;
     if (estado === RelacionEstado.COMPLETADO)                return COLOR_TERMINADO;
   } else if (type === 'plan') {
     if (estado === PlanFormativoEstado.PENDIENTE_ENVIAR_ESTUDIANTE)  return COLOR_EN_CURSO;
@@ -290,8 +292,8 @@ export const getStatusLabel = (estado: string, type: string): string => {
 //   RECEPCION confirma una firma que no es la ultima -> naranja
 //   FINAL     deja el tramite en su estado terminal -> verde
 //
-// El verde esta reservado a la ultima recepcion de cada tramite: "Recibido de
-// Direccion" en la relacion, "Recibir Firma Tutor" en el plan formativo y
+// El verde esta reservado al ultimo paso de cada tramite: "Validar
+// relacion" en la relacion, "Recibir Firma Tutor" en el plan formativo y
 // "Marcar como Recibido" en seguimiento y valoracion. Cualquier otra
 // recepcion va en naranja, para que se distinga de un vistazo de la que cierra
 // el proceso.
@@ -308,7 +310,9 @@ export const getAnexoStatusButton = (estado: string) => {
     case RelacionEstado.PENDIENTE_ENVIAR_EMPRESA:   return { label: 'Enviar Doc. a Empresa',  icon: Send,       color: COLOR_BOTON_ENVIAR };
     case RelacionEstado.PENDIENTE_FIRMA_EMPRESA:    return { label: 'Recibido de Empresa',     icon: Clock,      color: COLOR_BOTON_RECEPCION };
     case RelacionEstado.PENDIENTE_ENVIAR_DIRECTOR:  return { label: 'Enviar a Dirección',      icon: Send,       color: COLOR_BOTON_ENVIAR };
-    case RelacionEstado.PENDIENTE_FIRMA_DIRECTOR:   return { label: 'Recibido de Dirección',   icon: ShieldCheck,color: COLOR_BOTON_FINAL };
+    case RelacionEstado.PENDIENTE_FIRMA_DIRECTOR:   return { label: 'Recibido de Dirección',   icon: Clock,      color: COLOR_BOTON_RECEPCION };
+    case RelacionEstado.RECIBIDO_DIRECCION:         return { label: 'Enviar a Validación',     icon: Send,       color: COLOR_BOTON_ENVIAR };
+    case RelacionEstado.PENDIENTE_VALIDACION:       return { label: 'Validar relación',        icon: ShieldCheck,color: COLOR_BOTON_FINAL };
     default: return null;
   }
 };
@@ -352,7 +356,9 @@ export const getNextRelacionEstado = (estado: RelacionEstado): RelacionEstado =>
     case RelacionEstado.PENDIENTE_ENVIAR_EMPRESA:   return RelacionEstado.PENDIENTE_FIRMA_EMPRESA;
     case RelacionEstado.PENDIENTE_FIRMA_EMPRESA:    return RelacionEstado.PENDIENTE_ENVIAR_DIRECTOR;
     case RelacionEstado.PENDIENTE_ENVIAR_DIRECTOR:  return RelacionEstado.PENDIENTE_FIRMA_DIRECTOR;
-    case RelacionEstado.PENDIENTE_FIRMA_DIRECTOR:   return RelacionEstado.COMPLETADO;
+    case RelacionEstado.PENDIENTE_FIRMA_DIRECTOR:   return RelacionEstado.RECIBIDO_DIRECCION;
+    case RelacionEstado.RECIBIDO_DIRECCION:         return RelacionEstado.PENDIENTE_VALIDACION;
+    case RelacionEstado.PENDIENTE_VALIDACION:       return RelacionEstado.COMPLETADO;
     default: return estado;
   }
 };
@@ -362,7 +368,9 @@ export const getPrevRelacionEstado = (estado: RelacionEstado): RelacionEstado =>
     case RelacionEstado.PENDIENTE_FIRMA_EMPRESA:    return RelacionEstado.PENDIENTE_ENVIAR_EMPRESA;
     case RelacionEstado.PENDIENTE_ENVIAR_DIRECTOR:  return RelacionEstado.PENDIENTE_FIRMA_EMPRESA;
     case RelacionEstado.PENDIENTE_FIRMA_DIRECTOR:   return RelacionEstado.PENDIENTE_ENVIAR_DIRECTOR;
-    case RelacionEstado.COMPLETADO:                 return RelacionEstado.PENDIENTE_FIRMA_DIRECTOR;
+    case RelacionEstado.RECIBIDO_DIRECCION:         return RelacionEstado.PENDIENTE_FIRMA_DIRECTOR;
+    case RelacionEstado.PENDIENTE_VALIDACION:       return RelacionEstado.RECIBIDO_DIRECCION;
+    case RelacionEstado.COMPLETADO:                 return RelacionEstado.PENDIENTE_VALIDACION;
     default: return estado;
   }
 };

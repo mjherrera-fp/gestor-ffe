@@ -463,6 +463,13 @@ describe('asignación automática según el estado (GF-109)', () => {
 
     await pasarRelacion('PENDIENTE_FIRMA_DIRECTOR');
     expect(await asignadosDe('relacion', relacionId)).toEqual(['centro:IES Prueba']);
+    // GF-111: recibida de direccion (profesor) y pendiente de validar (centro).
+    await pasarRelacion('RECIBIDO_DIRECCION');
+    expect(await asignadosDe('relacion', relacionId)).toEqual(PROFE);
+    await pasarRelacion('PENDIENTE_VALIDACION');
+    expect(await asignadosDe('relacion', relacionId)).toEqual(['centro:IES Prueba']);
+    // El plan formativo no empieza hasta validarla.
+    expect(await tareaDe('plan_formativo', ids.Ajeno)).toBeUndefined();
     await pasarRelacion('COMPLETADO');
   });
 

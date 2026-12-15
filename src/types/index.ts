@@ -272,6 +272,9 @@ export enum RelacionEstado {
   PENDIENTE_FIRMA_EMPRESA = 'PENDIENTE_FIRMA_EMPRESA',
   PENDIENTE_ENVIAR_DIRECTOR = 'PENDIENTE_ENVIAR_DIRECTOR',
   PENDIENTE_FIRMA_DIRECTOR = 'PENDIENTE_FIRMA_DIRECTOR',
+  // GF-111: como en el convenio, el profesor la envia a validar y el centro la valida.
+  RECIBIDO_DIRECCION = 'RECIBIDO_DIRECCION',
+  PENDIENTE_VALIDACION = 'PENDIENTE_VALIDACION',
   COMPLETADO = 'COMPLETADO'
 }
 
@@ -328,6 +331,8 @@ export const RelacionEstadoLabels: Record<RelacionEstado, string> = {
   [RelacionEstado.PENDIENTE_FIRMA_EMPRESA]: 'Pendiente firma empresa',
   [RelacionEstado.PENDIENTE_ENVIAR_DIRECTOR]: 'Pendiente enviar a director',
   [RelacionEstado.PENDIENTE_FIRMA_DIRECTOR]: 'Pendiente firma director',
+  [RelacionEstado.RECIBIDO_DIRECCION]: 'Recibido de dirección',
+  [RelacionEstado.PENDIENTE_VALIDACION]: 'Pendiente validación',
   [RelacionEstado.COMPLETADO]: 'Completado'
 };
 
