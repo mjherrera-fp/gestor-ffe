@@ -190,10 +190,10 @@ El paso 2 no aplica a todos: el documento del convenio no se autogenera, así qu
 | Seguimiento | Sí | Cada alumno |
 | Valoración | Sí | Cada alumno |
 | Convenio | Sí | El convenio |
-| Calendario | No | Se genera siempre al vuelo |
+| Calendario | Sí, en *Otros documentos* | Cada alumno; el correo lo genera siempre al vuelo |
 | Carta | No | Se genera siempre al vuelo |
 
-Calendario y carta no se archivan porque no tienen versión que subir: siempre se generan. Por eso nunca buscan nada en el gestor documental, en lugar de devolver un "no hay" que no es un error.
+La carta no se archiva, porque es común a toda la relación y siempre se genera. El calendario se puede guardar en el gestor de [Otros documentos](09-relaciones-alumno-empresa.md#97-otros-documentos), pero el correo no usa esa copia: también lo genera siempre. Por eso nunca busca nada de ellos en el gestor documental, en lugar de devolver un "no hay" que no es un error.
 
 Cada tipo se busca donde se archiva: las relaciones y los documentos de alumno cuelgan de la relación, y el documento del convenio del convenio. Por eso el endpoint `GET /api/documentos/adjunto` acepta `convenioId` además de `relacionId`. Un tipo al que se le pase el identificador que no es el suyo no busca nada, en vez de mirar en la tabla equivocada.
 

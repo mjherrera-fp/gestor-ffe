@@ -335,6 +335,27 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
       ALTER TABLE tarea_asignados_nueva RENAME TO tarea_asignados;
     `);
   },
+  // v14 -> v15: gestor documental de «Otros documentos» (GF-104).
+  (db) => {
+    db.exec(`
+      CREATE TABLE IF NOT EXISTS doc_otros (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        relacionId INTEGER NOT NULL,
+        alumnoId INTEGER NOT NULL,
+        tipo TEXT NOT NULL CHECK (tipo IN ('calendario','adenda','otro')),
+        -- Sin clave ajena: se conserva aunque se borre el tipo de adenda.
+        adendaId INTEGER,
+        titulo TEXT NOT NULL,
+        nombreFichero TEXT NOT NULL,
+        contenido TEXT NOT NULL,
+        comentario TEXT,
+        version INTEGER NOT NULL DEFAULT 1,
+        fechaSubida TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+        FOREIGN KEY(relacionId) REFERENCES relaciones(id) ON DELETE CASCADE,
+        FOREIGN KEY(alumnoId) REFERENCES alumnos(id) ON DELETE CASCADE
+      );
+    `);
+  },
 ];
 
 const CURRENT_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
@@ -710,6 +731,24 @@ function setupTables() {
       version INTEGER NOT NULL DEFAULT 1,
       fechaSubida TEXT NOT NULL DEFAULT (datetime('now','localtime')),
       FOREIGN KEY(comunicacionDatId) REFERENCES comunicaciones_dat(id) ON DELETE CASCADE
+    );
+
+    -- Otros documentos de un alumno, con su tipo (GF-104).
+    CREATE TABLE IF NOT EXISTS doc_otros (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      relacionId INTEGER NOT NULL,
+      alumnoId INTEGER NOT NULL,
+      tipo TEXT NOT NULL CHECK (tipo IN ('calendario','adenda','otro')),
+      -- Sin clave ajena: se conserva aunque se borre el tipo de adenda.
+      adendaId INTEGER,
+      titulo TEXT NOT NULL,
+      nombreFichero TEXT NOT NULL,
+      contenido TEXT NOT NULL,
+      comentario TEXT,
+      version INTEGER NOT NULL DEFAULT 1,
+      fechaSubida TEXT NOT NULL DEFAULT (datetime('now','localtime')),
+      FOREIGN KEY(relacionId) REFERENCES relaciones(id) ON DELETE CASCADE,
+      FOREIGN KEY(alumnoId) REFERENCES alumnos(id) ON DELETE CASCADE
     );
 
     CREATE TABLE IF NOT EXISTS historico_cambios_estado (
