@@ -1,6 +1,7 @@
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {ArrowLeft, Cloud, Download, Eye, FileText, Loader2, Trash2, Upload, X} from 'lucide-react';
 import {Modal} from './ui/Modal.tsx';
+import {CustomSelect} from './CustomSelect.tsx';
 import {mostrarToast} from '../utils/toast.ts';
 import type {Adenda} from '../lib/adendas.ts';
 import {
@@ -706,22 +707,14 @@ export function GestorDocumentalModal({
 
                         {esOtros && (
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                                <div>
-                                    <label htmlFor="tipo-otro-documento" className="block text-[10px] font-bold text-text-muted uppercase ml-1 mb-1">
-                                        Tipo de documento<span className="text-danger ml-0.5">*</span>
-                                    </label>
-                                    <select
-                                        id="tipo-otro-documento"
-                                        value={tipoElegido}
-                                        onChange={(e) => setTipoElegido(e.target.value)}
-                                        className="w-full bg-surface-card text-text-main border border-border-base rounded-xl px-4 py-2.5 text-xs font-bold outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all"
-                                    >
-                                        <option value="">Elige el tipo...</option>
-                                        {opcionesTipo(adendas).map(o => (
-                                            <option key={o.clave} value={o.clave}>{o.etiqueta}</option>
-                                        ))}
-                                    </select>
-                                </div>
+                                <CustomSelect
+                                    label="Tipo de documento"
+                                    required
+                                    flotante
+                                    options={opcionesTipo(adendas).map(o => ({id: o.clave, label: o.etiqueta}))}
+                                    value={tipoElegido}
+                                    onChange={setTipoElegido}
+                                />
                                 {tipoElegido === 'otro' && (
                                     <div>
                                         <label htmlFor="titulo-otro-documento" className="block text-[10px] font-bold text-text-muted uppercase ml-1 mb-1">
@@ -787,15 +780,13 @@ export function GestorDocumentalModal({
                                 Histórico de documentos
                             </h3>
                             {tiposLista.length > 1 && (
-                                <select
-                                    aria-label="Filtrar por tipo"
+                                <CustomSelect
+                                    flotante
+                                    wrapperClassName="w-64 max-w-[60%]"
+                                    options={[{id: '', label: 'Todos los tipos'}, ...tiposLista.map(t => ({id: t.clave, label: t.etiqueta}))]}
                                     value={filtroActivo}
-                                    onChange={(e) => setFiltroTipo(e.target.value)}
-                                    className="min-w-0 max-w-[60%] bg-surface-card text-text-main border border-border-base rounded-lg px-3 py-1.5 text-xs font-medium outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary"
-                                >
-                                    <option value="">Todos los tipos</option>
-                                    {tiposLista.map(t => <option key={t.clave} value={t.clave}>{t.etiqueta}</option>)}
-                                </select>
+                                    onChange={setFiltroTipo}
+                                />
                             )}
                         </div>
 
