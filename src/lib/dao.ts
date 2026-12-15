@@ -3,7 +3,7 @@ import { safeParse } from './json.ts';
 import { contarDiasCotizacion } from './seguridadSocial.ts';
 import type { Enlace } from './enlaces.ts';
 import type { Adenda } from './adendas.ts';
-import { calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, etiquetaDeAsignacion, ordenarSubtareas, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, fusionarCambiosTarea, type CambiosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, ESTADO_MATCH, tareaDeConvenio, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
+import { asignadosAutomaticos, calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, etiquetaDeAsignacion, ordenarSubtareas, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, fusionarCambiosTarea, type CambiosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, ESTADO_MATCH, tareaDeConvenio, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
 import type { AlumnoDocumentos, OrigenMatch, Subtarea, DatosTarea, Etiqueta, Asignado, AsignadoResumen, DatosTareaAutomatica, DocumentoAlumno, EstadoTarea, OrigenTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
 import {
   Alumno,
@@ -2014,12 +2014,13 @@ const asignadosPorTarea = (filtro: string, ...params: unknown[]): Map<number, As
     SELECT ta.tareaId, ta.tipo, ta.refId,
       CASE ta.tipo
         WHEN 'profesor' THEN (SELECT TRIM(nombre || ' ' || apellidos) FROM profesores ORDER BY id LIMIT 1)
+        WHEN 'centro'   THEN (SELECT nombre FROM centros_educativos WHERE id = ta.refId)
         WHEN 'empresa'  THEN (SELECT nombre FROM empresas WHERE id = ta.refId)
         WHEN 'tutor'    THEN (SELECT TRIM(nombre || ' ' || apellidos) FROM empresa_tutores WHERE id = ta.refId)
         WHEN 'alumno'   THEN (SELECT TRIM(nombre || ' ' || apellidos) FROM alumnos WHERE id = ta.refId)
         WHEN 'contacto' THEN (SELECT nombre FROM contactos WHERE id = ta.refId)
       END AS nombre,
-      CASE ta.tipo WHEN 'profesor' THEN 0 WHEN 'empresa' THEN 1 WHEN 'tutor' THEN 2 WHEN 'alumno' THEN 3 ELSE 4 END AS orden
+      CASE ta.tipo WHEN 'profesor' THEN 0 WHEN 'centro' THEN 1 WHEN 'empresa' THEN 2 WHEN 'tutor' THEN 3 WHEN 'alumno' THEN 4 ELSE 5 END AS orden
     FROM tarea_asignados ta JOIN tareas t ON t.id = ta.tareaId
     WHERE ${filtro}
   `).all(...params) as Array<AsignadoResumen & { tareaId: number; nombre: string | null; orden: number }>;
@@ -2063,7 +2064,7 @@ const conEtiquetaFija = (fijas: Map<string, Etiqueta>, asignados: AsignadoResume
   return fija ? [fija, ...etiquetas] : etiquetas;
 };
 
-/** Las tareas automaticas (y las manuales sin elegir) son del profesor. */
+/** Las tareas de match y las manuales sin elegir son del profesor. */
 const asignarAlProfesor = (tareaId: number) =>
   db.prepare("INSERT OR IGNORE INTO tarea_asignados (tareaId, tipo, refId) VALUES (?, 'profesor', 0)").run(tareaId);
 
@@ -2164,7 +2165,7 @@ export const TareasDAO = {
 
   /**
    * A quien se puede asignar una tarea con esos alumnos y empresas (GF-96):
-   * el profesor, las empresas, sus tutores, los alumnos asociados, los
+   * el profesor, los centros educativos (GF-109), las empresas, sus tutores, los alumnos asociados, los
    * elegidos por esas empresas y los que han aplicado a ellas (una sola vez
    * cada uno), y los contactos del
  * «Grupo de tareas».
@@ -2204,8 +2205,12 @@ export const TareasDAO = {
       ORDER BY c.nombre COLLATE NOCASE
     `).all() as Array<{ id: number; nombre: string; email: string }>;
 
+    const centros = db.prepare('SELECT id, nombre, ciudad FROM centros_educativos ORDER BY nombre COLLATE NOCASE')
+      .all() as Array<{ id: number; nombre: string; ciudad: string }>;
+
     return [
       asignadoProfesor(),
+      ...centros.map(c => ({ tipo: 'centro' as const, refId: c.id, nombre: c.nombre, detalle: c.ciudad })),
       ...empresas.map(e => ({ tipo: 'empresa' as const, refId: e.id, nombre: e.nombre })),
       ...tutores.map(t => ({ tipo: 'tutor' as const, refId: t.id, nombre: t.nombre, detalle: t.empresa })),
       ...[...alumnos.entries()]
@@ -2343,7 +2348,9 @@ export const TareasDAO = {
    *   se crea, salvo que ya este completado.
    * - Al cambiar de estado: titulo nuevo, vence en una semana desde hoy, vuelve
    *   a pendiente si estaba realizada y se quitan sus avisos.
-   * - Al completarse: se marca como realizada.
+   * - Al crearla y en cada cambio de estado se asigna a quien tiene que hacer
+   *   avanzar el documento (GF-109), aunque el profesor la hubiera reasignado.
+   * - Al completarse: se marca como realizada, con los asignados que tenga.
    * - Sin cambio de estado solo se rehacen el titulo y las asociaciones (el
    *   numero, la empresa o los alumnos pueden haber cambiado).
    * La descripcion solo se pone al crearla: el profesor puede ampliarla.
@@ -2361,7 +2368,7 @@ export const TareasDAO = {
           VALUES (?, ?, ?, ?, 1, ?, ?, ?)
         `).run(datos.titulo, datos.descripcion, vence, calcularPrioridadDinamica(vence, hoy), tipo, origenId, datos.estado);
         TareasDAO.guardarAsociaciones(Number(info.lastInsertRowid), datos.alumnoIds, datos.empresaIds);
-        asignarAlProfesor(Number(info.lastInsertRowid));
+        guardarAsignadosTarea(Number(info.lastInsertRowid), asignadosAutomaticos(datos));
         return;
       }
 
@@ -2369,6 +2376,10 @@ export const TareasDAO = {
       TareasDAO.guardarAsociaciones(id, datos.alumnoIds, datos.empresaIds);
       if (tarea.origenEstado === datos.estado) {
         db.prepare('UPDATE tareas SET titulo = ? WHERE id = ?').run(datos.titulo, id);
+        // La relacion puede pasar a un convenio de otra empresa sin cambiar de
+        // estado: la asignada dejaria de ser la suya.
+        const empresas = db.prepare("SELECT refId FROM tarea_asignados WHERE tareaId = ? AND tipo = 'empresa'").all(id) as Array<{ refId: number }>;
+        if (empresas.some(e => !datos.empresaIds.includes(e.refId))) guardarAsignadosTarea(id, asignadosAutomaticos(datos));
         return;
       }
 
@@ -2384,6 +2395,7 @@ export const TareasDAO = {
             fechaVencimiento = ?, prioridadDinamica = 1, prioridad = ?
           WHERE id = ?
         `).run(datos.titulo, datos.estado, vence, calcularPrioridadDinamica(vence, hoy), id);
+        guardarAsignadosTarea(id, asignadosAutomaticos(datos));
       }
       TareasDAO.quitarAvisos(id);
     })();
@@ -2411,7 +2423,8 @@ export const TareasDAO = {
     if (!r) return;
     const alumnos = (r.alumnos ?? []).map(a => ({ id: a.id!, nombre: a.nombre, apellidos: a.apellidos }));
     TareasDAO.sincronizarAutomatica('relacion', relacionId,
-      tareaDeRelacion(r, r.empresa ? { id: r.empresa.id!, nombre: r.empresa.nombre } : null, alumnos), crearSiNoExiste);
+      tareaDeRelacion(r, r.empresa ? { id: r.empresa.id!, nombre: r.empresa.nombre } : null, alumnos,
+        ConvenioDAO.getById(r.convenioId)?.centroId ?? null), crearSiNoExiste);
     // Las de los documentos de cada alumno: el plan formativo cuando la
     // relacion se completa; seguimiento y valoracion si su fin esta a un mes.
     for (const a of alumnos) {
