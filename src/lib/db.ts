@@ -319,6 +319,22 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
       );
     `);
   },
+  // v13 -> v14: el centro educativo como asignado de las tareas (GF-109). El
+  // CHECK de una columna no se puede cambiar: se rehace la tabla.
+  (db) => {
+    db.exec(`
+      CREATE TABLE tarea_asignados_nueva (
+        tareaId INTEGER NOT NULL,
+        tipo TEXT NOT NULL CHECK (tipo IN ('profesor','centro','empresa','tutor','alumno','contacto')),
+        refId INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (tareaId, tipo, refId),
+        FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE
+      );
+      INSERT INTO tarea_asignados_nueva (tareaId, tipo, refId) SELECT tareaId, tipo, refId FROM tarea_asignados;
+      DROP TABLE tarea_asignados;
+      ALTER TABLE tarea_asignados_nueva RENAME TO tarea_asignados;
+    `);
+  },
 ];
 
 const CURRENT_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
@@ -767,7 +783,7 @@ function setupTables() {
     );
     CREATE TABLE IF NOT EXISTS tarea_asignados (
       tareaId INTEGER NOT NULL,
-      tipo TEXT NOT NULL CHECK (tipo IN ('profesor','empresa','tutor','alumno','contacto')),
+      tipo TEXT NOT NULL CHECK (tipo IN ('profesor','centro','empresa','tutor','alumno','contacto')),
       refId INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (tareaId, tipo, refId),
       FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE

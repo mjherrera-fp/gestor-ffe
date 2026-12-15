@@ -96,7 +96,11 @@ beforeAll(async () => {
   await crear('/api/profesor', {
     nombre: 'Profe', apellidos: 'De Prueba', nif: '00000000A', email: 'profe@test.local', telefono: '600000000',
   });
+  ids.centro = (await crear('/api/centros', {
+    profesorId: 1, nombre: 'IES Prueba', ciudad: 'Madrid', telefono: '900000003', email: 'ies@test.local', codigoCentro: 'C1',
+  })).id;
   const curso = await crear('/api/cursos', { descripcion: 'Curso pruebas', fechaInicio: '2025-09-01', fechaFin: '2026-06-30' });
+  ids.curso = curso.id;
   ids.empresa = (await crear('/api/empresas', {
     nombre: 'Acme', direccion: 'Calle 1', ciudad: 'Madrid', cif: 'B00000001', email: 'acme@test.local', tlfn: '900000001',
   })).id;
@@ -200,12 +204,13 @@ describe('grupo de tareas', () => {
 });
 
 describe('asignacion de tareas', () => {
-  it('ofrece profesor, empresa, tutor, alumnos asociados, elegidos o que han aplicado (una vez) y los contactos del grupo de tareas', async () => {
+  it('ofrece profesor, centro, empresa, tutor, alumnos asociados, elegidos o que han aplicado (una vez) y los contactos del grupo de tareas', async () => {
     const res = await pedir(`/api/tareas/asignables?alumnoIds=${ids.Asociado},${ids.Ambos}&empresaIds=${ids.empresa}`);
     expect(res.status, `Salida:\n${salida}`).toBe(200);
     const lista: Array<{ tipo: string; refId: number; nombre: string }> = await res.json();
     expect(lista.map(a => `${a.tipo}:${a.nombre}`)).toEqual([
       'profesor:Profe De Prueba',
+      'centro:IES Prueba',
       'empresa:Acme',
       'tutor:Tere Tutora',
       'alumno:Ambos Prueba',
@@ -367,7 +372,7 @@ ${salida}`).toBe(200);
     expect(t.asignados.map((a: any) => a.tipo)).toEqual(['tutor']);
   });
 
-  it('las tareas automaticas son del profesor', async () => {
+  it('las tareas de match son del profesor', async () => {
     // Alumno y empresa interesados el uno en el otro: tarea de match.
     await crear('/api/intereses', { alumnoId: ids.Aplicado, empresaId: ids.empresa, interesado: 'empresa' });
     const res = await pedir('/api/tareas?estado=PENDIENTE');
@@ -376,6 +381,107 @@ ${salida}`).toBe(200);
     for (const a of automaticas) {
       expect(a.asignados.map((x: any) => x.tipo)).toEqual(['profesor']);
       expect(a.etiquetas[0].sistema).toBe('asignada_mi');
+    }
+  });
+});
+
+describe('asignación automática según el estado (GF-109)', () => {
+  const tareaDe = async (origenTipo: string, origenId: number) => {
+    for (const estado of ['PENDIENTE', 'REALIZADA']) {
+      const lista = await (await pedir(`/api/tareas?estado=${estado}`)).json();
+      const t = lista.find((x: any) => x.origenTipo === origenTipo && x.origenId === origenId);
+      if (t) return t;
+    }
+    return undefined;
+  };
+  const asignadosDe = async (tipo: string, id: number) =>
+    (await tareaDe(tipo, id))?.asignados.map((a: any) => `${a.tipo}:${a.nombre}`);
+  const PROFE = ['profesor:Profe De Prueba'];
+  const hoy = new Date();
+  const dentroDe = (dias: number) => new Date(hoy.getTime() + dias * 86_400_000).toISOString().slice(0, 10);
+
+  let empresa = 0;
+  let convenioId = 0;
+  let relacionId = 0;
+  const convenio = (estado: string) => ({
+    empresaId: empresa, cursoId: ids.curso, centroId: ids.centro, numConvenio: 'CV-109', fechaConvenio: '2025-09-01', estado,
+  });
+  const relacion = (estado: string, conv = convenioId) => ({
+    convenioId: conv, tutorEmpresaId: ids.tutor, numRelacion: 'R-109', estado, horario: {},
+    alumnos: [{ id: ids.Ajeno, totalHorasFFE: 100, fechaInicio: dentroDe(-30), fechaFin: dentroDe(10), festivosPersonalizados: [] }],
+  });
+  const pasarConvenio = async (estado: string) =>
+    expect((await pedir(`/api/convenios/${convenioId}`, 'PUT', { convenio: convenio(estado) })).status).toBe(200);
+  const pasarRelacion = async (estado: string, conv = convenioId) =>
+    expect((await pedir(`/api/relaciones-alumnos/${relacionId}`, 'PUT', relacion(estado, conv))).status).toBe(200);
+
+  it('convenio: profesor, empresa, profesor y centro', async () => {
+    empresa = (await crear('/api/empresas', {
+      nombre: 'Beta', direccion: 'Calle 2', ciudad: 'Madrid', cif: 'B00000002', email: 'beta@test.local', tlfn: '900000004',
+    })).id;
+    convenioId = (await crear('/api/convenios', { convenio: convenio('PENDIENTE_ENVIAR') })).id;
+    expect(await asignadosDe('convenio', convenioId)).toEqual(PROFE);
+    await pasarConvenio('PENDIENTE_FIRMA_EMPRESA');
+    expect(await asignadosDe('convenio', convenioId)).toEqual(['empresa:Beta']);
+    await pasarConvenio('PENDIENTE_ENVIAR_DIRECTOR');
+    expect(await asignadosDe('convenio', convenioId)).toEqual(PROFE);
+    await pasarConvenio('PENDIENTE_FIRMA_DIRECTOR');
+    const t = await tareaDe('convenio', convenioId);
+    expect(t.asignados).toEqual([{ tipo: 'centro', refId: ids.centro, nombre: 'IES Prueba' }]);
+    expect(t.etiquetas[0].sistema).toBe('asignada_otros');
+  });
+
+  it('el cambio a mano vale hasta el siguiente estado, y el centro se puede elegir', async () => {
+    const { id } = await tareaDe('convenio', convenioId);
+    const asignar = (asignados: any[]) => pedir(`/api/tareas/${id}/asignados`, 'PUT', { asignados });
+    await asignar([{ tipo: 'profesor', refId: 0 }]);
+    await pasarConvenio('PENDIENTE_FIRMA_DIRECTOR');
+    expect(await asignadosDe('convenio', convenioId)).toEqual(PROFE);
+    await pasarConvenio('RECIBIDO_DIRECCION');
+    expect(await asignadosDe('convenio', convenioId)).toEqual(PROFE);
+    expect((await tareaDe('convenio', convenioId)).titulo).toContain('Recibido de dirección');
+    // La validacion tambien es del centro.
+    await pasarConvenio('PENDIENTE_VALIDACION');
+    expect(await asignadosDe('convenio', convenioId)).toEqual(['centro:IES Prueba']);
+    await asignar([{ tipo: 'profesor', refId: 0 }]);
+    await asignar([{ tipo: 'centro', refId: ids.centro }]);
+    expect(await asignadosDe('convenio', convenioId)).toEqual(['centro:IES Prueba']);
+    await pasarConvenio('COMPLETADO');
+    expect((await tareaDe('convenio', convenioId)).estado).toBe('REALIZADA');
+  });
+
+  it('relación: empresa y centro, y sigue a la empresa si cambia de convenio', async () => {
+    relacionId = (await crear('/api/relaciones-alumnos', relacion('PENDIENTE_ENVIAR_EMPRESA'))).id;
+    expect(await asignadosDe('relacion', relacionId)).toEqual(PROFE);
+    await pasarRelacion('PENDIENTE_FIRMA_EMPRESA');
+    expect(await asignadosDe('relacion', relacionId)).toEqual(['empresa:Beta']);
+
+    const otro = (await crear('/api/convenios', { convenio: { ...convenio('COMPLETADO'), empresaId: ids.empresa, numConvenio: 'CV-110' } })).id;
+    await pasarRelacion('PENDIENTE_FIRMA_EMPRESA', otro);
+    expect(await asignadosDe('relacion', relacionId)).toEqual(['empresa:Acme']);
+    await pasarRelacion('PENDIENTE_FIRMA_EMPRESA');
+
+    await pasarRelacion('PENDIENTE_FIRMA_DIRECTOR');
+    expect(await asignadosDe('relacion', relacionId)).toEqual(['centro:IES Prueba']);
+    await pasarRelacion('COMPLETADO');
+  });
+
+  it('plan formativo: alumno, empresa y profesor en la firma del tutor', async () => {
+    const pasar = (estadoPlanFormativo: string) => pedir(`/api/alumnos/${ids.Ajeno}/estado-plan-formativo`, 'PUT', { estadoPlanFormativo });
+    expect(await asignadosDe('plan_formativo', ids.Ajeno)).toEqual(PROFE);
+    await pasar('PENDIENTE_FIRMAR_ESTUDIANTE');
+    expect(await asignadosDe('plan_formativo', ids.Ajeno)).toEqual(['alumno:Ajeno Prueba']);
+    await pasar('PENDIENTE_FIRMA_EMPRESA');
+    expect(await asignadosDe('plan_formativo', ids.Ajeno)).toEqual(['empresa:Beta']);
+    await pasar('PENDIENTE_FIRMA_TUTOR');
+    expect(await asignadosDe('plan_formativo', ids.Ajeno)).toEqual(PROFE);
+  });
+
+  it('seguimiento y valoración: profesor y, enviados, empresa', async () => {
+    for (const [tipo, ruta, campo] of [['seguimiento', 'estado-seguimiento', 'estadoSeguimiento'], ['valoracion', 'estado-valoracion', 'estadoValoracion']]) {
+      expect(await asignadosDe(tipo, ids.Ajeno)).toEqual(PROFE);
+      await pedir(`/api/alumnos/${ids.Ajeno}/${ruta}`, 'PUT', { [campo]: 'ENVIADO_A_EMPRESA' });
+      expect(await asignadosDe(tipo, ids.Ajeno)).toEqual(['empresa:Beta']);
     }
   });
 });

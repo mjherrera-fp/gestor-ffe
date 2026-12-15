@@ -262,6 +262,7 @@ describe('la escala de estados es la misma en todos los modulos', () => {
     ['convenio/firma empresa', ConvenioEstado.PENDIENTE_FIRMA_EMPRESA, 'ESPERA_FIRMA'],
     ['convenio/enviar director', ConvenioEstado.PENDIENTE_ENVIAR_DIRECTOR, 'EN_CURSO'],
     ['convenio/firma director', ConvenioEstado.PENDIENTE_FIRMA_DIRECTOR, 'ESPERA_FIRMA'],
+    ['convenio/recibido direccion', ConvenioEstado.RECIBIDO_DIRECCION, 'EN_CURSO'],
     ['convenio/validacion', ConvenioEstado.PENDIENTE_VALIDACION, 'EN_CURSO'],
     ['convenio/completado', ConvenioEstado.COMPLETADO, 'TERMINADO'],
     ['dat/enviar director', ComunicacionDATEstado.PENDIENTE_ENVIAR_DIRECTOR, 'EN_CURSO'],
@@ -380,6 +381,7 @@ describe('flujo del convenio', () => {
     ConvenioEstado.PENDIENTE_FIRMA_EMPRESA,
     ConvenioEstado.PENDIENTE_ENVIAR_DIRECTOR,
     ConvenioEstado.PENDIENTE_FIRMA_DIRECTOR,
+    ConvenioEstado.RECIBIDO_DIRECCION,
     ConvenioEstado.PENDIENTE_VALIDACION,
     ConvenioEstado.COMPLETADO,
   ];
@@ -393,6 +395,9 @@ describe('flujo del convenio', () => {
 
   it('recibir de direccion es una recepcion intermedia y validar la cierra', () => {
     expect(getConvenioStatusButton(ConvenioEstado.PENDIENTE_FIRMA_DIRECTOR)?.color).toBe(RECEPCION);
+    const enviar = getConvenioStatusButton(ConvenioEstado.RECIBIDO_DIRECCION);
+    expect(enviar?.label).toBe('Enviar a Validación');
+    expect(enviar?.color).toBe('bg-primary');
     const validar = getConvenioStatusButton(ConvenioEstado.PENDIENTE_VALIDACION);
     expect(validar?.label).toBe('Validar convenio');
     expect(validar?.color).toBe(FINAL);

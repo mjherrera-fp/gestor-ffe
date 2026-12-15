@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { asignacionesRapidas, calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, listaNombres, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, errorTarea, etiquetaDeAsignacion, fechaPospuesta, fusionarCambiosTarea, OPCIONES_POSPONER, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
+import { asignacionesRapidas, asignadosAutomaticos, normalizarAsignados, responsableDeEstado, calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, listaNombres, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, errorTarea, etiquetaDeAsignacion, fechaPospuesta, fusionarCambiosTarea, OPCIONES_POSPONER, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
+import { ConvenioEstado, PlanFormativoEstado, RelacionEstado, SeguimientoEstado, ValoracionEstado } from '../src/types/index.ts';
 
 describe('errorTarea', () => {
   it('exige título', () => {
@@ -147,7 +148,7 @@ describe('tareas automáticas (GF-81)', () => {
     expect(tareaDeConvenio({ numConvenio: 'CV-1', estado: 'PENDIENTE_FIRMA_EMPRESA', empresaId: 4 }, 'TK')).toEqual({
       titulo: 'Gestionar convenio CV-1 en estado Pendiente firma empresa de la empresa TK',
       descripcion: 'Gestionar para la empresa TK el convenio CV-1',
-      estado: 'PENDIENTE_FIRMA_EMPRESA', completado: false, alumnoIds: [], empresaIds: [4],
+      estado: 'PENDIENTE_FIRMA_EMPRESA', completado: false, alumnoIds: [], empresaIds: [4], centroId: null,
     });
     expect(tareaDeConvenio({ numConvenio: ' ', estado: 'COMPLETADO', empresaId: 4 }, 'TK'))
       .toMatchObject({ titulo: 'Gestionar convenio (sin número) en estado Completado de la empresa TK', completado: true });
@@ -159,7 +160,7 @@ describe('tareas automáticas (GF-81)', () => {
     expect(t).toEqual({
       titulo: 'Gestionar relación R-2 en estado Pendiente enviar a empresa de la empresa TK',
       descripcion: 'Gestionar para la empresa TK la relación R-2 de Ana López, Luis Gil',
-      estado: 'PENDIENTE_ENVIAR_EMPRESA', completado: false, alumnoIds: [1, 2], empresaIds: [4],
+      estado: 'PENDIENTE_ENVIAR_EMPRESA', completado: false, alumnoIds: [1, 2], empresaIds: [4], centroId: null,
     });
   });
 });
@@ -304,5 +305,40 @@ describe('asignación rápida (GF-100)', () => {
   it('con una asignación mixta salen todos los enlaces', () => {
     expect(destinos({ alumnos: [al(7)], empresas: [emp(1)], asignados: [{ tipo: 'profesor', refId: 0 }, { tipo: 'empresa', refId: 1 }] }))
       .toEqual(['profesor:profesor0', 'empresa:empresa1', 'alumnos:alumno7']);
+  });
+});
+
+describe('asignación automática (GF-109)', () => {
+  const responsables = (e: Record<string, string>) => Object.fromEntries(Object.values(e).map(x => [x, responsableDeEstado(x)]));
+
+  it('cada estado es de quien tiene que hacerlo avanzar', () => {
+    expect(responsables(ConvenioEstado)).toEqual({
+      PENDIENTE_ENVIAR: 'profesor', PENDIENTE_FIRMA_EMPRESA: 'empresa', PENDIENTE_ENVIAR_DIRECTOR: 'profesor',
+      PENDIENTE_FIRMA_DIRECTOR: 'centro', RECIBIDO_DIRECCION: 'profesor', PENDIENTE_VALIDACION: 'centro', COMPLETADO: 'profesor',
+    });
+    expect(responsables(RelacionEstado)).toEqual({
+      PENDIENTE_ENVIAR_EMPRESA: 'profesor', PENDIENTE_FIRMA_EMPRESA: 'empresa', PENDIENTE_ENVIAR_DIRECTOR: 'profesor',
+      PENDIENTE_FIRMA_DIRECTOR: 'centro', COMPLETADO: 'profesor',
+    });
+    expect(responsables(PlanFormativoEstado)).toEqual({
+      PENDIENTE_ENVIAR_ESTUDIANTE: 'profesor', PENDIENTE_FIRMAR_ESTUDIANTE: 'alumno', PENDIENTE_ENVIAR_EMPRESA: 'profesor',
+      PENDIENTE_FIRMA_EMPRESA: 'empresa', PENDIENTE_FIRMA_TUTOR: 'profesor', COMPLETADO: 'profesor',
+    });
+    for (const e of [SeguimientoEstado, ValoracionEstado]) {
+      expect(responsables(e)).toEqual({ PENDIENTE: 'profesor', ENVIADO_A_EMPRESA: 'empresa', RECIBIDO: 'profesor' });
+    }
+    expect(responsableDeEstado('MATCH')).toBe('profesor');
+  });
+
+  it('da los asignados, y el profesor si no hay a quién', () => {
+    const datos = { alumnoIds: [5, 6], empresaIds: [2], centroId: 3 };
+    expect(asignadosAutomaticos({ ...datos, estado: 'PENDIENTE_FIRMA_DIRECTOR' })).toEqual([{ tipo: 'centro', refId: 3 }]);
+    expect(asignadosAutomaticos({ ...datos, estado: 'PENDIENTE_FIRMA_EMPRESA' })).toEqual([{ tipo: 'empresa', refId: 2 }]);
+    expect(asignadosAutomaticos({ ...datos, estado: 'PENDIENTE_FIRMAR_ESTUDIANTE' })).toEqual([{ tipo: 'alumno', refId: 5 }, { tipo: 'alumno', refId: 6 }]);
+    expect(asignadosAutomaticos({ ...datos, centroId: null, estado: 'PENDIENTE_FIRMA_DIRECTOR' })).toEqual([{ tipo: 'profesor', refId: 0 }]);
+  });
+
+  it('el centro es un asignado válido', () => {
+    expect(normalizarAsignados([{ tipo: 'centro', refId: 3 }, { tipo: 'centro', refId: 0 }])).toEqual([{ tipo: 'centro', refId: 3 }]);
   });
 });

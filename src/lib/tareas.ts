@@ -108,9 +108,10 @@ export function etiquetaDeAsignacion(asignados: Pick<Asignado, 'tipo'>[]): Etiqu
 }
 
 /** A quien se asigna una tarea (GF-96). El profesor va con refId 0. */
-export type TipoAsignado = 'profesor' | 'empresa' | 'tutor' | 'alumno' | 'contacto';
+export type TipoAsignado = 'profesor' | 'centro' | 'empresa' | 'tutor' | 'alumno' | 'contacto';
 export const TIPOS_ASIGNADO: Record<TipoAsignado, string> = {
   profesor: 'Profesor',
+  centro: 'Centro educativo',
   empresa: 'Empresa',
   tutor: 'Tutor de empresa',
   alumno: 'Alumno',
@@ -408,12 +409,47 @@ export interface DatosTareaAutomatica {
   completado: boolean;
   alumnoIds: number[];
   empresaIds: number[];
+  /** GF-109: centro del convenio, para asignarle la firma de direccion y la validacion. */
+  centroId?: number | null;
+}
+
+/** GF-109: de quien depende que el documento avance. */
+export type ResponsableEstado = 'profesor' | 'centro' | 'empresa' | 'alumno';
+
+/**
+ * Estados en los que se espera a otro. El resto son del profesor: preparar y
+ * enviar la documentacion, gestionar un match y firmar el
+ * plan formativo como tutor del centro (PENDIENTE_FIRMA_TUTOR).
+ */
+const RESPONSABLE_ESTADO: Record<string, ResponsableEstado> = {
+  PENDIENTE_FIRMA_DIRECTOR: 'centro',
+  PENDIENTE_VALIDACION: 'centro',
+  PENDIENTE_FIRMA_EMPRESA: 'empresa',
+  ENVIADO_A_EMPRESA: 'empresa',
+  PENDIENTE_FIRMAR_ESTUDIANTE: 'alumno',
+};
+
+export const responsableDeEstado = (estado: string): ResponsableEstado => RESPONSABLE_ESTADO[estado] ?? 'profesor';
+
+/**
+ * GF-109: a quien se asigna una tarea automatica segun su estado. Si no hay a
+ * quien (un convenio sin centro), al profesor.
+ */
+export function asignadosAutomaticos(d: Pick<DatosTareaAutomatica, 'estado' | 'alumnoIds' | 'empresaIds' | 'centroId'>): Asignado[] {
+  const refs: Record<ResponsableEstado, number[]> = {
+    profesor: [],
+    centro: d.centroId ? [d.centroId] : [],
+    empresa: d.empresaIds,
+    alumno: d.alumnoIds,
+  };
+  const tipo = responsableDeEstado(d.estado);
+  return refs[tipo].length > 0 ? refs[tipo].map(refId => ({ tipo, refId })) : [ASIGNADO_PROFESOR];
 }
 
 const sinNumero = (n: string | null | undefined) => (n ?? '').trim() || '(sin número)';
 
 /** Tarea automatica de un convenio (GF-81). */
-export function tareaDeConvenio(c: { numConvenio: string; estado: string; empresaId: number }, empresa: string): DatosTareaAutomatica {
+export function tareaDeConvenio(c: { numConvenio: string; estado: string; empresaId: number; centroId?: number | null }, empresa: string): DatosTareaAutomatica {
   const num = sinNumero(c.numConvenio);
   const estado = ConvenioEstadoLabels[c.estado as ConvenioEstado] ?? c.estado;
   return {
@@ -423,6 +459,7 @@ export function tareaDeConvenio(c: { numConvenio: string; estado: string; empres
     completado: c.estado === 'COMPLETADO',
     alumnoIds: [],
     empresaIds: [c.empresaId],
+    centroId: c.centroId ?? null,
   };
 }
 
@@ -473,6 +510,7 @@ export function tareaDeRelacion(
   r: { numRelacion: string; estado: string },
   empresa: { id: number; nombre: string } | null,
   alumnos: Array<{ id: number; nombre: string; apellidos: string }>,
+  centroId: number | null = null,
 ): DatosTareaAutomatica {
   const num = sinNumero(r.numRelacion);
   const estado = RelacionEstadoLabels[r.estado as RelacionEstado] ?? r.estado;
@@ -485,6 +523,7 @@ export function tareaDeRelacion(
     completado: r.estado === 'COMPLETADO',
     alumnoIds: alumnos.map(a => a.id),
     empresaIds: empresa ? [empresa.id] : [],
+    centroId,
   };
 }
 
