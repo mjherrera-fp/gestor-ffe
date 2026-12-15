@@ -6,12 +6,14 @@ const ADENDAS = [{ id: 5, titulo: 'Cambio de horario', texto: 'x' }];
 describe('otros documentos (GF-104)', () => {
   it('ofrece los tipos fijos, las adendas y otro', () => {
     expect(opcionesTipo(ADENDAS).map(o => `${o.clave}|${o.etiqueta}`)).toEqual([
-      'carta|Carta de inicio', 'calendario|Calendario', 'adenda:5|Adenda: Cambio de horario', 'otro|Otro',
+      'calendario|Calendario', 'adenda:5|Adenda: Cambio de horario', 'otro|Otro',
     ]);
   });
 
   it('resuelve el tipo elegido o dice qué falta', () => {
-    expect(resolverTipo('carta', '', ADENDAS)).toEqual({ tipo: 'carta', adendaId: null, titulo: 'Carta de inicio' });
+    expect(resolverTipo('calendario', '', ADENDAS)).toEqual({ tipo: 'calendario', adendaId: null, titulo: 'Calendario' });
+    // La carta de inicio es comun a toda la relacion.
+    expect(resolverTipo('carta', '', ADENDAS)).toHaveProperty('error');
     expect(resolverTipo('adenda:5', '', ADENDAS)).toEqual({ tipo: 'adenda', adendaId: 5, titulo: 'Cambio de horario' });
     expect(resolverTipo('otro', '  Seguro   escolar ', ADENDAS)).toEqual({ tipo: 'otro', adendaId: null, titulo: 'Seguro escolar' });
     expect(resolverTipo('', '', ADENDAS)).toEqual({ error: 'Elige el tipo de documento.' });
@@ -21,7 +23,7 @@ describe('otros documentos (GF-104)', () => {
   });
 
   it('propone el nombre del fichero según el tipo', () => {
-    expect(nombreOtroDocumento({ tipo: 'carta', titulo: 'Carta de inicio' }, 'G1', '1Z')).toBe('CART_G1_1Z.pdf');
+    expect(nombreOtroDocumento({ tipo: 'calendario', titulo: 'Calendario' }, 'G1', '1Z')).toBe('CALE_G1_1Z.pdf');
     expect(nombreOtroDocumento({ tipo: 'adenda', titulo: 'Ampliación: días' }, 'G1', '1Z')).toBe('ADEN_Ampliacion_dias_G1_1Z.pdf');
     expect(nombreOtroDocumento({ tipo: 'otro', titulo: '¿?' }, '', '1Z')).toBe('DOC_1Z.pdf');
   });

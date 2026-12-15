@@ -149,7 +149,7 @@ describe('gestor documental de otros documentos (GF-104)', () => {
     adenda = (await crear('/api/adendas', { titulo: 'Cambio de horario', texto: 'Texto' })).id;
     const versiones: number[] = [];
     for (const c of [
-      { tipo: 'carta' }, { tipo: 'calendario' }, { tipo: 'calendario', comentario: 'Firmado' },
+      { tipo: 'calendario' }, { tipo: 'calendario', comentario: 'Firmado' },
       { tipo: `adenda:${adenda}` }, { tipo: `adenda:${adenda}` },
       { tipo: 'otro', titulo: 'Seguro escolar' }, { tipo: 'otro', titulo: 'SEGURO escolar' }, { tipo: 'otro', titulo: 'DNI' },
     ]) {
@@ -157,10 +157,10 @@ describe('gestor documental de otros documentos (GF-104)', () => {
       expect(status, `Salida:\n${salida}`).toBe(200);
       versiones.push(cuerpo.version);
     }
-    expect(versiones).toEqual([1, 1, 2, 1, 2, 1, 2, 1]);
+    expect(versiones).toEqual([1, 2, 1, 2, 1, 2, 1]);
 
     const lista = await listar();
-    expect(lista).toHaveLength(8);
+    expect(lista).toHaveLength(7);
     expect(lista[0]).toMatchObject({ tipo: 'otro', titulo: 'DNI', version: 1 });
     expect(lista[0]).not.toHaveProperty('contenido');
     expect(lista.find((d: any) => d.comentario === 'Firmado')).toMatchObject({
@@ -173,8 +173,9 @@ describe('gestor documental de otros documentos (GF-104)', () => {
     expect(await subir({})).toEqual({ status: 400, cuerpo: { error: 'Elige el tipo de documento.' } });
     expect((await subir({ tipo: 'otro', titulo: '  ' })).status).toBe(400);
     expect((await subir({ tipo: 'adenda:9999' })).status).toBe(400);
-    expect((await subir({ tipo: 'carta' }, 99999)).status).toBe(404);
-    expect(await listar()).toHaveLength(8);
+    expect((await subir({ tipo: 'carta' })).status).toBe(400);
+    expect((await subir({ tipo: 'calendario' }, 99999)).status).toBe(404);
+    expect(await listar()).toHaveLength(7);
   });
 
   it('se descarga tal cual y se borra', async () => {
@@ -184,7 +185,7 @@ describe('gestor documental de otros documentos (GF-104)', () => {
     expect(Buffer.from(await res.arrayBuffer()).equals(PDF)).toBe(true);
     expect((await pedir(`/api/documentos/otros/${primero.id}`, 'DELETE')).status).toBe(200);
     expect((await pedir(`/api/documentos/otros/${primero.id}`, 'DELETE')).status).toBe(404);
-    expect(await listar()).toHaveLength(7);
+    expect(await listar()).toHaveLength(6);
   });
 
   it('la adenda sigue su título; al borrar el tipo, sus documentos se quedan', async () => {

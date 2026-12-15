@@ -764,7 +764,7 @@ export function RelacionDetalle({
                 <div className="flex items-center gap-1.5 shrink-0">
                   <BotonCalendario nombre={`${alumno.nombre} ${alumno.apellidos}`.trim()} onDescargar={() => onDescargarCalendario(alumno)} />
                   <BotonAdenda nombre={`${alumno.nombre} ${alumno.apellidos}`.trim()} onGenerar={(a, f) => onDescargarAdenda(alumno, a, f)} onGenerarTodas={(l, f) => onDescargarTodasAdendas(alumno, l, f)} />
-                  <Title text="Gestor documental: carta, calendario, adendas y otros">
+                  <Title text="Gestor documental: calendario, adendas y otros">
                     <button
                       onClick={() => onOpenDocManager(selectedRelacion, 'otros', alumno)}
                       aria-label={`Gestor documental de otros documentos de ${alumno.nombre} ${alumno.apellidos}`.trim()}

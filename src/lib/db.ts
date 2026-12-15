@@ -342,7 +342,7 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         relacionId INTEGER NOT NULL,
         alumnoId INTEGER NOT NULL,
-        tipo TEXT NOT NULL CHECK (tipo IN ('carta','calendario','adenda','otro')),
+        tipo TEXT NOT NULL CHECK (tipo IN ('calendario','adenda','otro')),
         -- Sin clave ajena: se conserva aunque se borre el tipo de adenda.
         adendaId INTEGER,
         titulo TEXT NOT NULL,
@@ -738,7 +738,7 @@ function setupTables() {
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       relacionId INTEGER NOT NULL,
       alumnoId INTEGER NOT NULL,
-      tipo TEXT NOT NULL CHECK (tipo IN ('carta','calendario','adenda','otro')),
+      tipo TEXT NOT NULL CHECK (tipo IN ('calendario','adenda','otro')),
       -- Sin clave ajena: se conserva aunque se borre el tipo de adenda.
       adendaId INTEGER,
       titulo TEXT NOT NULL,
