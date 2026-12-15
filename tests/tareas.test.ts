@@ -318,7 +318,7 @@ describe('asignación automática (GF-109)', () => {
     });
     expect(responsables(RelacionEstado)).toEqual({
       PENDIENTE_ENVIAR_EMPRESA: 'profesor', PENDIENTE_FIRMA_EMPRESA: 'empresa', PENDIENTE_ENVIAR_DIRECTOR: 'profesor',
-      PENDIENTE_FIRMA_DIRECTOR: 'centro', COMPLETADO: 'profesor',
+      PENDIENTE_FIRMA_DIRECTOR: 'centro', RECIBIDO_DIRECCION: 'profesor', PENDIENTE_VALIDACION: 'centro', COMPLETADO: 'profesor',
     });
     expect(responsables(PlanFormativoEstado)).toEqual({
       PENDIENTE_ENVIAR_ESTUDIANTE: 'profesor', PENDIENTE_FIRMAR_ESTUDIANTE: 'alumno', PENDIENTE_ENVIAR_EMPRESA: 'profesor',

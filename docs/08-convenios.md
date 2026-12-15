@@ -17,7 +17,7 @@ Los convenios formalizan la colaboración entre el centro educativo y una empres
 El convenio avanza a través de estos estados:
 
 ```
-PENDIENTE_ENVIAR → PENDIENTE_FIRMA_EMPRESA → PENDIENTE_ENVIAR_DIRECTOR → PENDIENTE_FIRMA_DIRECTOR → COMPLETADO
+PENDIENTE_ENVIAR → PENDIENTE_FIRMA_EMPRESA → PENDIENTE_ENVIAR_DIRECTOR → PENDIENTE_FIRMA_DIRECTOR → RECIBIDO_DIRECCION → PENDIENTE_VALIDACION → COMPLETADO
 ```
 
 Usa los botones **Avanzar** / **Retroceder** para mover el convenio entre estados. Solo los convenios en estado `COMPLETADO` pueden asociarse a una relación.

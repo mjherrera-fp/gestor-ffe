@@ -3,6 +3,8 @@ import {
   getStatusBadgeColor,
   getStatusLabel,
   getAnexoStatusButton,
+  getNextRelacionEstado,
+  getPrevRelacionEstado,
   getPlanStatusButton,
   getSeguimientoStatusButton,
   getValoracionStatusButton,
@@ -64,6 +66,7 @@ type Btn = { label: string; icon: unknown; color: string } | null;
 const BOTONES_ENVIO: Array<[string, Btn, string]> = [
   ['anexo/enviar empresa', getAnexoStatusButton(RelacionEstado.PENDIENTE_ENVIAR_EMPRESA), ENVIAR],
   ['anexo/enviar director', getAnexoStatusButton(RelacionEstado.PENDIENTE_ENVIAR_DIRECTOR), ENVIAR],
+  ['anexo/enviar a validacion', getAnexoStatusButton(RelacionEstado.RECIBIDO_DIRECCION), ENVIAR],
   ['plan/enviar estudiante', getPlanStatusButton(PlanFormativoEstado.PENDIENTE_ENVIAR_ESTUDIANTE), ENVIAR],
   ['plan/enviar empresa', getPlanStatusButton(PlanFormativoEstado.PENDIENTE_ENVIAR_EMPRESA), ENVIAR],
   ['seguimiento/enviado', getSeguimientoStatusButton(SeguimientoEstado.PENDIENTE), ENVIAR],
@@ -73,13 +76,14 @@ const BOTONES_ENVIO: Array<[string, Btn, string]> = [
 /** Recepciones que aun dejan pasos por delante. */
 const BOTONES_INTERMEDIOS: Array<[string, Btn, string]> = [
   ['anexo/recibido empresa', getAnexoStatusButton(RelacionEstado.PENDIENTE_FIRMA_EMPRESA), RECEPCION],
+  ['anexo/recibido director', getAnexoStatusButton(RelacionEstado.PENDIENTE_FIRMA_DIRECTOR), RECEPCION],
   ['plan/recibir firma estudiante', getPlanStatusButton(PlanFormativoEstado.PENDIENTE_FIRMAR_ESTUDIANTE), RECEPCION],
   ['plan/recibir firma empresa', getPlanStatusButton(PlanFormativoEstado.PENDIENTE_FIRMA_EMPRESA), RECEPCION],
 ];
 
 /** La ultima recepcion de cada tramite. */
 const BOTONES_FINALES: Array<[string, Btn, string]> = [
-  ['anexo/recibido director', getAnexoStatusButton(RelacionEstado.PENDIENTE_FIRMA_DIRECTOR), FINAL],
+  ['anexo/validar', getAnexoStatusButton(RelacionEstado.PENDIENTE_VALIDACION), FINAL],
   ['plan/recibir firma tutor', getPlanStatusButton(PlanFormativoEstado.PENDIENTE_FIRMA_TUTOR), FINAL],
   ['seguimiento/recibido', getSeguimientoStatusButton(SeguimientoEstado.ENVIADO_A_EMPRESA), FINAL],
   ['valoracion/recibido', getValoracionStatusButton(ValoracionEstado.ENVIADO_A_EMPRESA), FINAL],
@@ -92,7 +96,8 @@ const TODOS: Array<[string, Btn, string]> = [
 /** El estado en el que queda el tramite tras pulsar cada boton de recepcion. */
 const ESTADO_TRAS_PULSAR: Array<[Btn, string, string, string]> = [
   [getAnexoStatusButton(RelacionEstado.PENDIENTE_FIRMA_EMPRESA), RelacionEstado.PENDIENTE_ENVIAR_DIRECTOR, 'COMPLETADO', 'anexo'],
-  [getAnexoStatusButton(RelacionEstado.PENDIENTE_FIRMA_DIRECTOR), RelacionEstado.COMPLETADO, 'COMPLETADO', 'anexo'],
+  [getAnexoStatusButton(RelacionEstado.PENDIENTE_FIRMA_DIRECTOR), RelacionEstado.RECIBIDO_DIRECCION, 'COMPLETADO', 'anexo'],
+  [getAnexoStatusButton(RelacionEstado.PENDIENTE_VALIDACION), RelacionEstado.COMPLETADO, 'COMPLETADO', 'anexo'],
   [getPlanStatusButton(PlanFormativoEstado.PENDIENTE_FIRMAR_ESTUDIANTE), PlanFormativoEstado.PENDIENTE_ENVIAR_EMPRESA, 'COMPLETADO', 'plan'],
   [getPlanStatusButton(PlanFormativoEstado.PENDIENTE_FIRMA_EMPRESA), PlanFormativoEstado.PENDIENTE_FIRMA_TUTOR, 'COMPLETADO', 'plan'],
   [getPlanStatusButton(PlanFormativoEstado.PENDIENTE_FIRMA_TUTOR), PlanFormativoEstado.COMPLETADO, 'COMPLETADO', 'plan'],
@@ -161,9 +166,9 @@ describe('colores de los botones de accion', () => {
   });
 
   it('el boton que cierra la relacion se distingue del que no', () => {
-    const dir = getAnexoStatusButton(RelacionEstado.PENDIENTE_FIRMA_DIRECTOR)!;
+    const validar = getAnexoStatusButton(RelacionEstado.PENDIENTE_VALIDACION)!;
     const emp = getAnexoStatusButton(RelacionEstado.PENDIENTE_FIRMA_EMPRESA)!;
-    expect(dir.color).toBe(FINAL);
+    expect(validar.color).toBe(FINAL);
     expect(emp.color).toBe(RECEPCION);
   });
 
@@ -257,6 +262,8 @@ describe('la escala de estados es la misma en todos los modulos', () => {
     ['relacion/firma empresa', RelacionEstado.PENDIENTE_FIRMA_EMPRESA, 'ESPERA_FIRMA'],
     ['relacion/enviar director', RelacionEstado.PENDIENTE_ENVIAR_DIRECTOR, 'EN_CURSO'],
     ['relacion/firma director', RelacionEstado.PENDIENTE_FIRMA_DIRECTOR, 'ESPERA_FIRMA'],
+    ['relacion/recibido direccion', RelacionEstado.RECIBIDO_DIRECCION, 'EN_CURSO'],
+    ['relacion/validacion', RelacionEstado.PENDIENTE_VALIDACION, 'EN_CURSO'],
     ['relacion/completado', RelacionEstado.COMPLETADO, 'TERMINADO'],
     ['convenio/enviar empresa', ConvenioEstado.PENDIENTE_ENVIAR, 'PENDIENTE'],
     ['convenio/firma empresa', ConvenioEstado.PENDIENTE_FIRMA_EMPRESA, 'ESPERA_FIRMA'],
@@ -283,6 +290,8 @@ describe('la escala de estados es la misma en todos los modulos', () => {
     const pares: Array<[string, string, string]> = [
       ['enviar a director', RelacionEstado.PENDIENTE_ENVIAR_DIRECTOR, ConvenioEstado.PENDIENTE_ENVIAR_DIRECTOR],
       ['firma director', RelacionEstado.PENDIENTE_FIRMA_DIRECTOR, ConvenioEstado.PENDIENTE_FIRMA_DIRECTOR],
+      ['recibido de direccion', RelacionEstado.RECIBIDO_DIRECCION, ConvenioEstado.RECIBIDO_DIRECCION],
+      ['validacion', RelacionEstado.PENDIENTE_VALIDACION, ConvenioEstado.PENDIENTE_VALIDACION],
       ['firma empresa', RelacionEstado.PENDIENTE_FIRMA_EMPRESA, ConvenioEstado.PENDIENTE_FIRMA_EMPRESA],
     ];
     for (const [nombre, enRelacion, enConvenio] of pares) {
@@ -406,5 +415,34 @@ describe('flujo del convenio', () => {
 
   it('el estado nuevo tiene etiqueta', () => {
     expect(ConvenioEstadoLabels[ConvenioEstado.PENDIENTE_VALIDACION]).toBe('Pendiente validación');
+  });
+});
+
+// GF-111: la relacion termina con los mismos pasos que el convenio.
+describe('flujo de la relacion', () => {
+  const ORDEN = [
+    RelacionEstado.PENDIENTE_ENVIAR_EMPRESA,
+    RelacionEstado.PENDIENTE_FIRMA_EMPRESA,
+    RelacionEstado.PENDIENTE_ENVIAR_DIRECTOR,
+    RelacionEstado.PENDIENTE_FIRMA_DIRECTOR,
+    RelacionEstado.RECIBIDO_DIRECCION,
+    RelacionEstado.PENDIENTE_VALIDACION,
+    RelacionEstado.COMPLETADO,
+  ];
+
+  it('avanza y retrocede paso a paso, y recorre todos los estados', () => {
+    expect(Object.values(RelacionEstado)).toEqual(ORDEN);
+    for (let i = 0; i < ORDEN.length - 1; i++) {
+      expect(getNextRelacionEstado(ORDEN[i]), ORDEN[i]).toBe(ORDEN[i + 1]);
+      expect(getPrevRelacionEstado(ORDEN[i + 1]), ORDEN[i + 1]).toBe(ORDEN[i]);
+    }
+  });
+
+  it('los pasos nuevos se llaman como en el convenio', () => {
+    expect(getAnexoStatusButton(RelacionEstado.RECIBIDO_DIRECCION)?.label).toBe('Enviar a Validación');
+    expect(getAnexoStatusButton(RelacionEstado.PENDIENTE_VALIDACION)?.label).toBe('Validar relación');
+    for (const e of ['RECIBIDO_DIRECCION', 'PENDIENTE_VALIDACION'] as const) {
+      expect(RelacionEstadoLabels[RelacionEstado[e]]).toBe(ConvenioEstadoLabels[ConvenioEstado[e]]);
+    }
   });
 });
