@@ -314,7 +314,7 @@ describe('asignación automática (GF-109)', () => {
   it('cada estado es de quien tiene que hacerlo avanzar', () => {
     expect(responsables(ConvenioEstado)).toEqual({
       PENDIENTE_ENVIAR: 'profesor', PENDIENTE_FIRMA_EMPRESA: 'empresa', PENDIENTE_ENVIAR_DIRECTOR: 'profesor',
-      PENDIENTE_FIRMA_DIRECTOR: 'centro', PENDIENTE_VALIDACION: 'profesor', COMPLETADO: 'profesor',
+      PENDIENTE_FIRMA_DIRECTOR: 'centro', PENDIENTE_VALIDACION: 'centro', COMPLETADO: 'profesor',
     });
     expect(responsables(RelacionEstado)).toEqual({
       PENDIENTE_ENVIAR_EMPRESA: 'profesor', PENDIENTE_FIRMA_EMPRESA: 'empresa', PENDIENTE_ENVIAR_DIRECTOR: 'profesor',

@@ -415,7 +415,7 @@ describe('asignación automática según el estado (GF-109)', () => {
   const pasarRelacion = async (estado: string, conv = convenioId) =>
     expect((await pedir(`/api/relaciones-alumnos/${relacionId}`, 'PUT', relacion(estado, conv))).status).toBe(200);
 
-  it('convenio: profesor, empresa, profesor, centro, profesor', async () => {
+  it('convenio: profesor, empresa, profesor y centro', async () => {
     empresa = (await crear('/api/empresas', {
       nombre: 'Beta', direccion: 'Calle 2', ciudad: 'Madrid', cif: 'B00000002', email: 'beta@test.local', tlfn: '900000004',
     })).id;
@@ -437,10 +437,12 @@ describe('asignación automática según el estado (GF-109)', () => {
     await asignar([{ tipo: 'profesor', refId: 0 }]);
     await pasarConvenio('PENDIENTE_FIRMA_DIRECTOR');
     expect(await asignadosDe('convenio', convenioId)).toEqual(PROFE);
+    // La validacion tambien es del centro.
+    await pasarConvenio('PENDIENTE_VALIDACION');
+    expect(await asignadosDe('convenio', convenioId)).toEqual(['centro:IES Prueba']);
+    await asignar([{ tipo: 'profesor', refId: 0 }]);
     await asignar([{ tipo: 'centro', refId: ids.centro }]);
     expect(await asignadosDe('convenio', convenioId)).toEqual(['centro:IES Prueba']);
-    await pasarConvenio('PENDIENTE_VALIDACION');
-    expect(await asignadosDe('convenio', convenioId)).toEqual(PROFE);
     await pasarConvenio('COMPLETADO');
     expect((await tareaDe('convenio', convenioId)).estado).toBe('REALIZADA');
   });

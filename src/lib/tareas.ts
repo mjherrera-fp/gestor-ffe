@@ -409,7 +409,7 @@ export interface DatosTareaAutomatica {
   completado: boolean;
   alumnoIds: number[];
   empresaIds: number[];
-  /** GF-109: centro del convenio, para asignarle lo que espera a direccion. */
+  /** GF-109: centro del convenio, para asignarle la firma de direccion y la validacion. */
   centroId?: number | null;
 }
 
@@ -418,11 +418,12 @@ export type ResponsableEstado = 'profesor' | 'centro' | 'empresa' | 'alumno';
 
 /**
  * Estados en los que se espera a otro. El resto son del profesor: preparar y
- * enviar la documentacion, validar el convenio, gestionar un match y firmar el
+ * enviar la documentacion, gestionar un match y firmar el
  * plan formativo como tutor del centro (PENDIENTE_FIRMA_TUTOR).
  */
 const RESPONSABLE_ESTADO: Record<string, ResponsableEstado> = {
   PENDIENTE_FIRMA_DIRECTOR: 'centro',
+  PENDIENTE_VALIDACION: 'centro',
   PENDIENTE_FIRMA_EMPRESA: 'empresa',
   ENVIADO_A_EMPRESA: 'empresa',
   PENDIENTE_FIRMAR_ESTUDIANTE: 'alumno',
