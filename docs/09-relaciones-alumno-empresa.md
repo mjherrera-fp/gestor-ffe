@@ -142,6 +142,16 @@ Cada alumno tiene tres estados independientes:
 
 > `[IMAGEN: Detalle de relación con los estados individuales de cada alumno]`
 
+## 9.7 Otros documentos
+
+En el bloque **5. Otros documentos**, además de generar la carta, el calendario y las adendas, cada alumno tiene un botón **DOCS** que abre su gestor documental. Ahí se guardan los documentos en PDF, por ejemplo una adenda ya firmada.
+
+Al subir un documento hay que elegir su **tipo**: carta de inicio, calendario, una de las adendas configuradas u **Otro**, escribiendo qué documento es. Cada tipo lleva sus propias versiones, y si hay varios se puede filtrar la lista.
+
+- Si se borra un tipo de adenda en Configuración, sus documentos se conservan.
+- Con Nextcloud configurado, cada documento se puede subir a la carpeta del alumno.
+- Lo que genera la aplicación no se guarda solo: hay que subirlo.
+
 ---
 
 [← Convenios](08-convenios.md)  |  [Índice](README.md)  |  [Generación de Documentos →](10-generacion-de-documentos.md)

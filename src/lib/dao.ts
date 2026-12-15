@@ -3,6 +3,7 @@ import { safeParse } from './json.ts';
 import { contarDiasCotizacion } from './seguridadSocial.ts';
 import type { Enlace } from './enlaces.ts';
 import type { Adenda } from './adendas.ts';
+import { claveTipo, type OtroDocumento, type TipoDocumento } from './otrosDocumentos.ts';
 import { asignadosAutomaticos, calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, etiquetaDeAsignacion, ordenarSubtareas, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, fusionarCambiosTarea, type CambiosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, ESTADO_MATCH, tareaDeConvenio, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
 import type { AlumnoDocumentos, OrigenMatch, Subtarea, DatosTarea, Etiqueta, Asignado, AsignadoResumen, DatosTareaAutomatica, DocumentoAlumno, EstadoTarea, OrigenTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
 import {
@@ -1315,6 +1316,34 @@ function createDocAlumnoDAO(tableName: string, typeName: string) {
 export const DocPlanFormativoDAO = createDocAlumnoDAO('doc_planes_formativos', 'DocPlanFormativo');
 export const DocSeguimientoDAO = createDocAlumnoDAO('doc_seguimiento', 'DocSeguimiento');
 export const DocValoracionDAO = createDocAlumnoDAO('doc_valoracion', 'DocValoracion');
+
+/** GF-104: otros documentos de un alumno. Las versiones se cuentan por tipo. */
+export const DocOtrosDAO = {
+  /**
+   * Sin el contenido, que aqui no hace falta y pesa. La adenda sale con su
+   * titulo de ahora; si se ha borrado, con el que tenia al subir el documento.
+   */
+  listar: (relacionId: number, alumnoId: number): OtroDocumento[] => db.prepare(`
+    SELECT d.id, d.relacionId, d.alumnoId, d.tipo, d.adendaId, COALESCE(a.titulo, d.titulo) AS titulo,
+      d.nombreFichero, d.comentario, d.version, d.fechaSubida
+    FROM doc_otros d LEFT JOIN adendas a ON d.tipo = 'adenda' AND a.id = d.adendaId
+    WHERE d.relacionId = ? AND d.alumnoId = ? ORDER BY d.fechaSubida DESC, d.id DESC
+  `).all(relacionId, alumnoId) as OtroDocumento[],
+  getById: (id: number) => db.prepare('SELECT id, nombreFichero, contenido FROM doc_otros WHERE id = ?').get(id) as
+    { id: number; nombreFichero: string; contenido: string } | undefined,
+  crear: (d: TipoDocumento & { relacionId: number; alumnoId: number; nombreFichero: string; contenido: string; comentario: string | null }) =>
+    db.transaction(() => {
+      const clave = claveTipo(d);
+      const version = Math.max(0, ...DocOtrosDAO.listar(d.relacionId, d.alumnoId)
+        .filter(x => claveTipo(x) === clave).map(x => x.version)) + 1;
+      const info = db.prepare(`
+        INSERT INTO doc_otros (relacionId, alumnoId, tipo, adendaId, titulo, nombreFichero, contenido, comentario, version)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(d.relacionId, d.alumnoId, d.tipo, d.adendaId, d.titulo, d.nombreFichero, d.contenido, d.comentario, version);
+      return { id: Number(info.lastInsertRowid), version };
+    })(),
+  delete: (id: number): boolean => db.prepare('DELETE FROM doc_otros WHERE id = ?').run(id).changes > 0,
+};
 
 export const InteresDAO = {
   getIntereses: (detalleAcademicoId?: number) => {

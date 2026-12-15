@@ -2,6 +2,11 @@ import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {ArrowLeft, Cloud, Download, Eye, FileText, Loader2, Trash2, Upload, X} from 'lucide-react';
 import {Modal} from './ui/Modal.tsx';
 import {mostrarToast} from '../utils/toast.ts';
+import type {Adenda} from '../lib/adendas.ts';
+import {
+    claveTipo, etiquetaTipo, MAX_TITULO_OTRO, nombreOtroDocumento, opcionesTipo, resolverTipo, tiposPresentes,
+    type OtroDocumento,
+} from '../lib/otrosDocumentos.ts';
 
 interface DocumentoItem {
     id: number;
@@ -9,7 +14,13 @@ interface DocumentoItem {
     comentario?: string;
     version: number;
     fechaSubida: string;
+    /** Solo en «Otros documentos» (GF-104). */
+    tipo?: OtroDocumento['tipo'];
+    adendaId?: number | null;
+    titulo?: string;
 }
+
+const tieneTipo = (d: DocumentoItem): d is DocumentoItem & OtroDocumento => !!d.tipo;
 
 interface Props {
     open: boolean;
@@ -87,6 +98,12 @@ export function GestorDocumentalModal({
     const [seleccionCloud, setSeleccionCloud] = useState<Set<number>>(new Set());
     const [carpetasCloud, setCarpetasCloud] = useState<Record<string, string>>({});
     const inputRef = useRef<HTMLInputElement>(null);
+    // GF-104: en «Otros documentos» cada documento es de un tipo y no hay estado.
+    const esOtros = entidad === 'otros';
+    const [adendas, setAdendas] = useState<Adenda[]>([]);
+    const [tipoElegido, setTipoElegido] = useState('');
+    const [tituloOtro, setTituloOtro] = useState('');
+    const [filtroTipo, setFiltroTipo] = useState('');
 
     const apiBase = `/api/documentos/${entidad}`;
 
@@ -134,7 +151,7 @@ export function GestorDocumentalModal({
             setFile(null);
             setComentario('');
             setViewingDoc(null);
-            if ((entidad === 'relacion' || entidad === 'plan-formativo' || entidad === 'seguimiento' || entidad === 'valoracion' || entidad === 'com-dat') && alumnos && alumnos.length > 0) {
+            if ((entidad === 'relacion' || entidad === 'plan-formativo' || entidad === 'seguimiento' || entidad === 'valoracion' || entidad === 'com-dat' || entidad === 'otros') && alumnos && alumnos.length > 0) {
                 const daId = alumnos[0].detalleAcademicoId;
                 fetch('/api/detalles-academicos')
                     .then(r => r.json())
@@ -142,7 +159,9 @@ export function GestorDocumentalModal({
                         const da = list.find((d: any) => d.id === daId);
                         if (da) {
                             setRelacionCodigoGrupo(da.codigoGrupo || '');
-                            if (entidad === 'relacion') {
+                            if (entidad === 'otros') {
+                                // El nombre depende del tipo: se propone al elegirlo.
+                            } else if (entidad === 'relacion') {
                                 setNombreFichero(`RELA_${da.codigoGrupo || ''}_${alumnos.map(a => a.dni).join('_')}.pdf`);
                             } else if (entidad === 'com-dat' && fechaComunicacion) {
                                 const fechaNum = fechaComunicacion.replace(/-/g, '');
@@ -158,7 +177,7 @@ export function GestorDocumentalModal({
                 setNombreFichero(defaultName);
             }
 
-            if (estado === 'COMPLETADO' || estado === 'PENDIENTE_ENVIAR_DIRECTOR' || estado === 'RECIBIDO') {
+            if (esOtros || estado === 'COMPLETADO' || estado === 'PENDIENTE_ENVIAR_DIRECTOR' || estado === 'RECIBIDO') {
                 fetch('/api/profesor/config/cloud')
                     .then(r => r.json())
                     .then(config => {
@@ -170,6 +189,38 @@ export function GestorDocumentalModal({
             }
         }
     }, [open, fetchDocumentos, defaultName, entidad, alumnos, estado]);
+
+    // GF-104: los tipos de adenda configurados, para el desplegable.
+    useEffect(() => {
+        if (!open || !esOtros) return;
+        setTipoElegido('');
+        setTituloOtro('');
+        setFiltroTipo('');
+        fetch('/api/adendas')
+            .then(r => (r.ok ? r.json() : []))
+            .then(setAdendas)
+            .catch(() => setAdendas([]));
+    }, [open, esOtros, alumnoId]);
+
+    const tipoResuelto = useMemo(
+        () => (esOtros ? resolverTipo(tipoElegido, tituloOtro, adendas) : null),
+        [esOtros, tipoElegido, tituloOtro, adendas]
+    );
+    const faltaTipo = !!tipoResuelto && 'error' in tipoResuelto;
+    const dniAlumno = alumnos?.[0]?.dni ?? '';
+
+    // Al cambiar de tipo, el nombre que le corresponde.
+    useEffect(() => {
+        if (!tipoResuelto) return;
+        setNombreFichero('error' in tipoResuelto ? '' : nombreOtroDocumento(tipoResuelto, relacionCodigoGrupo, dniAlumno));
+    }, [tipoResuelto, relacionCodigoGrupo, dniAlumno]);
+
+    const tiposLista = useMemo(() => tiposPresentes(documentos.filter(tieneTipo)), [documentos]);
+    // Si se borra el ultimo del tipo filtrado, vuelven a salir todos.
+    const filtroActivo = tiposLista.some(t => t.clave === filtroTipo) ? filtroTipo : '';
+    const documentosVisibles = filtroActivo
+        ? documentos.filter(d => tieneTipo(d) && claveTipo(d) === filtroActivo)
+        : documentos;
 
     const handleDrop = (e: React.DragEvent) => {
         e.preventDefault();
@@ -204,11 +255,17 @@ export function GestorDocumentalModal({
         }
         fd.append('comentario', comentario);
         fd.append('nombreFichero', nombreFichero || defaultName);
+        if (esOtros) {
+            fd.append('tipo', tipoElegido);
+            fd.append('titulo', tituloOtro);
+        }
         try {
             const res = await fetch(`${apiBase}`, {method: 'POST', body: fd});
             if (res.ok) {
                 setFile(null);
                 setComentario('');
+                setTipoElegido('');
+                setTituloOtro('');
                 if (inputRef.current) inputRef.current.value = '';
                 fetchDocumentos();
             } else {
@@ -452,7 +509,7 @@ export function GestorDocumentalModal({
                 setSeleccionCloud(new Set(lista.filter(a => a.motivo).map(a => a.id)));
                 setNextcloudFolderPaths([carpetaCiclo(config, detalleAcademicoId) || '/']);
                 setNextcloudConfirmOpen(true);
-            } else if ((estado === 'COMPLETADO' || estado === 'RECIBIDO') && alumnos && alumnos.length > 0) {
+            } else if ((esOtros || estado === 'COMPLETADO' || estado === 'RECIBIDO') && alumnos && alumnos.length > 0) {
                 const folderKey = detalleAcademicoId ? `folder_${detalleAcademicoId}` : null;
                 const baseFolder = (folderKey && config[folderKey]) || config.folder_default || '/';
                 const paths = alumnos.map(a => {
@@ -509,6 +566,8 @@ export function GestorDocumentalModal({
                 return 'Seguimiento';
             case 'valoracion':
                 return 'Valoracion';
+            case 'otros':
+                return 'Otros documentos';
             case 'com-dat':
                 return 'Comunicaciones DAT';
             default:
@@ -517,6 +576,7 @@ export function GestorDocumentalModal({
     }, [entidad]);
 
     const cloudAllowed = useMemo(() => {
+        if (entidad === 'otros') return true;
         if (!estado) return false;
         if (entidad === 'com-dat') {
             return estado === 'COMPLETADO' || estado === 'PENDIENTE_FIRMA_DIRECTOR' || estado === 'PENDIENTE_ENVIAR_DIRECTOR';
@@ -644,7 +704,43 @@ export function GestorDocumentalModal({
                             )}
                         </div>
 
-                        {file && (
+                        {esOtros && (
+                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div>
+                                    <label htmlFor="tipo-otro-documento" className="block text-[10px] font-bold text-text-muted uppercase ml-1 mb-1">
+                                        Tipo de documento<span className="text-danger ml-0.5">*</span>
+                                    </label>
+                                    <select
+                                        id="tipo-otro-documento"
+                                        value={tipoElegido}
+                                        onChange={(e) => setTipoElegido(e.target.value)}
+                                        className="w-full bg-surface-card text-text-main border border-border-base rounded-xl px-4 py-2.5 text-xs font-bold outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all"
+                                    >
+                                        <option value="">Elige el tipo...</option>
+                                        {opcionesTipo(adendas).map(o => (
+                                            <option key={o.clave} value={o.clave}>{o.etiqueta}</option>
+                                        ))}
+                                    </select>
+                                </div>
+                                {tipoElegido === 'otro' && (
+                                    <div>
+                                        <label htmlFor="titulo-otro-documento" className="block text-[10px] font-bold text-text-muted uppercase ml-1 mb-1">
+                                            ¿Qué documento es?<span className="text-danger ml-0.5">*</span>
+                                        </label>
+                                        <input
+                                            id="titulo-otro-documento"
+                                            type="text"
+                                            value={tituloOtro}
+                                            maxLength={MAX_TITULO_OTRO}
+                                            onChange={(e) => setTituloOtro(e.target.value)}
+                                            placeholder="Ej: Seguro escolar"
+                                            className="w-full bg-surface-card text-text-main border border-border-base rounded-xl px-4 py-2.5 text-xs font-bold outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all"
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                        {file && !faltaTipo && (
                             <div>
                                 <label className="block text-[10px] font-bold text-text-muted uppercase ml-1 mb-1">
                                     Nombre del documento
@@ -668,9 +764,9 @@ export function GestorDocumentalModal({
 
                         <button
                             onClick={handleUpload}
-                            disabled={!file || uploading || !nombreFichero.trim()}
+                            disabled={!file || uploading || faltaTipo || !nombreFichero.trim()}
                             className={`w-full flex items-center justify-center gap-2 py-3 rounded-xl text-sm font-bold transition-all ${
-                                !file || uploading || !nombreFichero.trim()
+                                !file || uploading || faltaTipo || !nombreFichero.trim()
                                     ? 'bg-surface-hover text-text-muted cursor-not-allowed'
                                     : 'bg-primary text-white hover:bg-primary/90 shadow-lg shadow-primary/20'
                             }`}
@@ -686,9 +782,22 @@ export function GestorDocumentalModal({
 
                     {/* Histórico */}
                     <div>
-                        <h3 className="text-[10px] font-bold text-text-muted uppercase tracking-widest mb-3">
-                            Histórico de documentos
-                        </h3>
+                        <div className="flex items-center justify-between gap-3 mb-3">
+                            <h3 className="text-[10px] font-bold text-text-muted uppercase tracking-widest">
+                                Histórico de documentos
+                            </h3>
+                            {tiposLista.length > 1 && (
+                                <select
+                                    aria-label="Filtrar por tipo"
+                                    value={filtroActivo}
+                                    onChange={(e) => setFiltroTipo(e.target.value)}
+                                    className="min-w-0 max-w-[60%] bg-surface-card text-text-main border border-border-base rounded-lg px-3 py-1.5 text-xs font-medium outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary"
+                                >
+                                    <option value="">Todos los tipos</option>
+                                    {tiposLista.map(t => <option key={t.clave} value={t.clave}>{t.etiqueta}</option>)}
+                                </select>
+                            )}
+                        </div>
 
                         {loading ? (
                             <div className="flex items-center justify-center py-8">
@@ -703,7 +812,7 @@ export function GestorDocumentalModal({
                             </div>
                         ) : (
                             <div className="space-y-2">
-                                {documentos.map((doc) => (
+                                {documentosVisibles.map((doc) => (
                                     <div
                                         key={doc.id}
                                         className="flex items-center gap-3 bg-surface-card border border-border-base rounded-xl px-4 py-3 hover:border-border-base transition-all"
@@ -716,6 +825,11 @@ export function GestorDocumentalModal({
                         <span className="text-[10px] font-black text-primary uppercase">
                           v{doc.version}
                         </span>
+                                                {tieneTipo(doc) && (
+                                                    <span className="px-2 py-0.5 rounded-full bg-primary-light text-primary text-[10px] font-bold shrink-0 max-w-[45%] truncate" title={etiquetaTipo(doc)}>
+                                                        {etiquetaTipo(doc)}
+                                                    </span>
+                                                )}
                                                 <span className="text-xs font-bold text-text-main truncate">
                           {doc.nombreFichero}
                         </span>

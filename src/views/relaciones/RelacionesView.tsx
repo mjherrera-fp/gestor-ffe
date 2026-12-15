@@ -603,10 +603,13 @@ export default function RelacionesView({ cursoId, detalleAcademicoId, onGoToConf
                     docManagerTarget.entidad === 'relacion' ? 'RELA' :
                         docManagerTarget.entidad === 'plan-formativo' ? 'PLFO' :
                             docManagerTarget.entidad === 'seguimiento' ? 'SEGP' :
-                                'VALO'
+                                docManagerTarget.entidad === 'otros' ? 'DOC' :
+                                    'VALO'
                 }
                 detalleAcademicoId={detalleAcademicoId}
                 estado={
+                    // GF-104: los otros documentos no siguen ningun tramite.
+                    docManagerTarget.entidad === 'otros' ? undefined :
                     docManagerTarget.entidad === 'relacion' ? docManagerTarget.rel.estado :
                         docManagerTarget.entidad === 'plan-formativo' ?
                             (docManagerTarget.alumno as any)?.estadoPlanFormativo || 'PENDIENTE_ENVIAR_ESTUDIANTE' :

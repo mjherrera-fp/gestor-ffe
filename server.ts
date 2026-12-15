@@ -13,6 +13,7 @@ import multer from 'multer';
 import {resolverRutaDentro} from './src/lib/seguridadRutas.ts';
 import {formatDate} from './src/lib/dateUtils.ts';
 import {errorAdenda, nombreFicheroAdenda, normalizarAdenda, textoFechas, textoHorario} from './src/lib/adendas.ts';
+import {nombreOtroDocumento, resolverTipo} from './src/lib/otrosDocumentos.ts';
 import {nombreFicheroInformeRA, resumenInformeRA} from './src/lib/informeRA.ts';
 import {
   EstadoBackoff,
@@ -41,6 +42,7 @@ import {
   DocRelacionDAO,
   DocSeguimientoDAO,
   DocValoracionDAO,
+  DocOtrosDAO,
   EmailContactsDAO,
   EmpresaDAO,
   EmpresaEstadisticaDAO,
@@ -1943,6 +1945,61 @@ async function startServer() {
   addDocAlumnoRoutes('plan-formativo', DocPlanFormativoDAO, 'PLFO', 'plan-formativo');
   addDocAlumnoRoutes('seguimiento', DocSeguimientoDAO, 'SEGP', 'seguimiento');
   addDocAlumnoRoutes('valoracion', DocValoracionDAO, 'VALO', 'valoracion');
+
+  // ─── Otros documentos de un alumno, con su tipo (GF-104) ────
+
+  app.post('/api/documentos/otros', upload.single('file'), (req, res) => {
+    if (!req.file) return res.status(400).json({error: 'No se ha subido ningún archivo'});
+    const relacionId = Number(req.body.relacionId);
+    const alumnoId = Number(req.body.alumnoId);
+    if (!relacionId) return res.status(400).json({error: 'Falta relacionId'});
+    if (!alumnoId) return res.status(400).json({error: 'Falta alumnoId'});
+
+    const alumno = db.prepare(`
+      SELECT a.dni, a.relacionId, d.codigoGrupo FROM alumnos a
+      LEFT JOIN detalles_academicos d ON d.id = a.detalleAcademicoId WHERE a.id = ?
+    `).get(alumnoId) as {dni: string; relacionId: number | null; codigoGrupo: string | null} | undefined;
+    if (!alumno) return res.status(404).json({error: 'Alumno no encontrado'});
+    if (alumno.relacionId !== relacionId) return res.status(400).json({error: 'El alumno no está en esa relación'});
+
+    const tipo = resolverTipo(req.body.tipo, req.body.titulo, AdendaDAO.getAll());
+    if ('error' in tipo) return res.status(400).json(tipo);
+
+    const nombreFichero = String(req.body.nombreFichero || '').trim()
+      || nombreOtroDocumento(tipo, alumno.codigoGrupo || '', alumno.dni);
+    const {id, version} = DocOtrosDAO.crear({
+      ...tipo,
+      relacionId,
+      alumnoId,
+      nombreFichero,
+      contenido: `data:${req.file.mimetype};base64,${req.file.buffer.toString('base64')}`,
+      comentario: req.body.comentario || null,
+    });
+    res.json({id, version, nombreFichero});
+  });
+
+  app.get('/api/documentos/otros', (req, res) => {
+    const relacionId = Number(req.query.relacionId);
+    const alumnoId = Number(req.query.alumnoId);
+    if (!relacionId) return res.status(400).json({error: 'Falta relacionId'});
+    if (!alumnoId) return res.status(400).json({error: 'Falta alumnoId'});
+    res.json(DocOtrosDAO.listar(relacionId, alumnoId));
+  });
+
+  app.get('/api/documentos/otros/:id/download', (req, res) => {
+    const doc = DocOtrosDAO.getById(Number(req.params.id));
+    if (!doc) return res.status(404).json({error: 'Documento no encontrado'});
+    const matches = doc.contenido.match(/^data:([^;]+);base64,(.+)$/);
+    if (!matches) return res.status(500).json({error: 'Formato de documento inválido'});
+    res.setHeader('Content-Type', matches[1]);
+    res.setHeader('Content-Disposition', contentDispositionInline(doc.nombreFichero));
+    res.send(Buffer.from(matches[2], 'base64'));
+  });
+
+  app.delete('/api/documentos/otros/:id', (req, res) => {
+    if (!DocOtrosDAO.delete(Number(req.params.id))) return res.status(404).json({error: 'Documento no encontrado'});
+    res.json({success: true});
+  });
 
   // ─── Última versión de un documento, para mandarlo por correo ────
   //

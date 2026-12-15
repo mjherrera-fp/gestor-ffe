@@ -764,6 +764,15 @@ export function RelacionDetalle({
                 <div className="flex items-center gap-1.5 shrink-0">
                   <BotonCalendario nombre={`${alumno.nombre} ${alumno.apellidos}`.trim()} onDescargar={() => onDescargarCalendario(alumno)} />
                   <BotonAdenda nombre={`${alumno.nombre} ${alumno.apellidos}`.trim()} onGenerar={(a, f) => onDescargarAdenda(alumno, a, f)} onGenerarTodas={(l, f) => onDescargarTodasAdendas(alumno, l, f)} />
+                  <Title text="Gestor documental: carta, calendario, adendas y otros">
+                    <button
+                      onClick={() => onOpenDocManager(selectedRelacion, 'otros', alumno)}
+                      aria-label={`Gestor documental de otros documentos de ${alumno.nombre} ${alumno.apellidos}`.trim()}
+                      className="h-8 px-2.5 flex items-center justify-center gap-1 bg-surface-subtle text-text-muted rounded-lg hover:bg-surface-hover transition-colors border border-border-base text-[10px] font-bold uppercase"
+                    >
+                      <Archive className="h-3.5 w-3.5"/> DOCS
+                    </button>
+                  </Title>
                   {emailHabilitado && (
                     <Title text="Enviar por correo">
                       <button
