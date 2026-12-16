@@ -535,9 +535,9 @@ export function sumarMeses(fecha: string, meses: number): string {
 }
 
 /** GF-106: opciones para posponer el vencimiento de una tarea. */
-export type Posponer = 'manana' | '3d' | '1s' | '15d' | '1m';
+export type Posponer = '1d' | '3d' | '1s' | '15d' | '1m';
 export const OPCIONES_POSPONER: Array<{ id: Posponer; etiqueta: string }> = [
-  { id: 'manana', etiqueta: 'Posponer a mañana' },
+  { id: '1d', etiqueta: 'Posponer 1 día' },
   { id: '3d', etiqueta: 'Posponer 3 días' },
   { id: '1s', etiqueta: 'Posponer 1 semana' },
   { id: '15d', etiqueta: 'Posponer 15 días' },
@@ -545,14 +545,14 @@ export const OPCIONES_POSPONER: Array<{ id: Posponer; etiqueta: string }> = [
 ];
 
 /**
- * GF-106: la nueva fecha de vencimiento al posponer. «A mañana» es siempre
- * mañana. El resto se cuenta desde el vencimiento actual; si no tiene, o ya
- * ha pasado, desde hoy, para que la tarea quede de verdad por delante.
+ * GF-106, GF-112: la nueva fecha de vencimiento al posponer. Se cuenta desde
+ * el vencimiento actual, para no adelantar nunca la tarea; si no tiene, o ya
+ * ha pasado, desde hoy, para que quede de verdad por delante.
  */
 export function fechaPospuesta(opcion: Posponer, fecha: string | null | undefined, hoy: string = localISO()): string {
-  if (opcion === 'manana') return sumarDias(hoy, 1);
   const base = fecha && FECHA.test(fecha) && fecha > hoy ? fecha : hoy;
   switch (opcion) {
+    case '1d': return sumarDias(base, 1);
     case '3d': return sumarDias(base, 3);
     case '1s': return sumarDias(base, 7);
     case '15d': return sumarDias(base, 15);
