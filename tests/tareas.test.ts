@@ -21,12 +21,13 @@ describe('posponer (GF-106)', () => {
 
   it('las cinco opciones, en orden', () => {
     expect(OPCIONES_POSPONER.map(o => o.etiqueta)).toEqual([
-      'Posponer a mañana', 'Posponer 3 días', 'Posponer 1 semana', 'Posponer 15 días', 'Posponer 1 mes',
+      'Posponer 1 día', 'Posponer 3 días', 'Posponer 1 semana', 'Posponer 15 días', 'Posponer 1 mes',
     ]);
   });
 
   it('desde el vencimiento si aún no ha llegado', () => {
     const f = '2026-12-20';
+    expect(fechaPospuesta('1d', f, hoy)).toBe('2026-12-21');
     expect(fechaPospuesta('3d', f, hoy)).toBe('2026-12-23');
     expect(fechaPospuesta('1s', f, hoy)).toBe('2026-12-27');
     expect(fechaPospuesta('15d', f, hoy)).toBe('2027-01-04');
@@ -35,6 +36,7 @@ describe('posponer (GF-106)', () => {
 
   it('desde hoy si ya ha vencido, vence hoy o no tiene fecha', () => {
     for (const f of ['2026-12-01', hoy, null, undefined, '']) {
+      expect(fechaPospuesta('1d', f, hoy)).toBe('2026-12-15');
       expect(fechaPospuesta('3d', f, hoy)).toBe('2026-12-17');
       expect(fechaPospuesta('1s', f, hoy)).toBe('2026-12-21');
       expect(fechaPospuesta('15d', f, hoy)).toBe('2026-12-29');
@@ -42,9 +44,11 @@ describe('posponer (GF-106)', () => {
     }
   });
 
-  it('«a mañana» es siempre mañana', () => {
-    expect(fechaPospuesta('manana', '2027-03-01', hoy)).toBe('2026-12-15');
-    expect(fechaPospuesta('manana', null, '2026-12-31')).toBe('2027-01-01');
+  it('GF-112: ninguna opción adelanta el vencimiento', () => {
+    for (const f of ['2026-12-15', '2026-12-17', '2027-03-01']) {
+      for (const o of OPCIONES_POSPONER) expect(fechaPospuesta(o.id, f, hoy) > f, `${o.id} ${f}`).toBe(true);
+    }
+    expect(fechaPospuesta('1d', '2026-12-31', hoy)).toBe('2027-01-01');
   });
 
   it('un mes desde el 31 se queda en el último día del mes', () => {
