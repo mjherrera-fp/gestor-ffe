@@ -152,6 +152,16 @@ Al subir un documento hay que elegir su **tipo**: calendario, una de las adendas
 - Con Nextcloud configurado, cada documento se puede subir a la carpeta del alumno.
 - Lo que genera la aplicación no se guarda solo: hay que subirlo.
 
+## 9.8 Datos de la relación
+
+Al abrir el detalle de una relación, el bloque **Datos de la relación** muestra:
+
+- De cada alumno: nombre completo, DNI, correos de EducaMadrid y personal, y teléfono.
+- De la empresa: nombre, CIF, dirección, correo, teléfono y persona de contacto.
+- Del tutor de empresa: nombre completo, DNI/NIF, correo y teléfono.
+
+Al pasar el ratón por un dato aparece el icono para copiarlo, como en el resto de pantallas. El bloque se puede ocultar pulsando en su título.
+
 ---
 
 [← Convenios](08-convenios.md)  |  [Índice](README.md)  |  [Generación de Documentos →](10-generacion-de-documentos.md)
