@@ -19,6 +19,8 @@ Para crear una relación:
 7. Define las **horas FFE** y la **fecha de inicio** para cada alumno.
 8. Selecciona el **estado de tramitación**.
 
+Al pasar el ratón por las fechas, las horas FFE, las jornadas previstas y las horas del horario (generales y de cada día) aparece el icono para copiar su valor. Las fechas se copian como se leen, dd/mm/aaaa.
+
 > `[IMAGEN: Modal de creación de relación con campos de convenio, tutor, horario y alumnos]`
 
 ## 9.2 Horario semanal
@@ -151,6 +153,16 @@ Al subir un documento hay que elegir su **tipo**: calendario, una de las adendas
 - Si se borra un tipo de adenda en Configuración, sus documentos se conservan.
 - Con Nextcloud configurado, cada documento se puede subir a la carpeta del alumno.
 - Lo que genera la aplicación no se guarda solo: hay que subirlo.
+
+## 9.8 Datos de la relación
+
+Al abrir el detalle de una relación, el bloque **Datos de la relación** muestra:
+
+- De cada alumno: nombre completo, DNI, correos de EducaMadrid y personal, y teléfono.
+- De la empresa: nombre, CIF, dirección, correo, teléfono y persona de contacto.
+- Del tutor de empresa: nombre completo, DNI/NIF, correo y teléfono.
+
+Al pasar el ratón por un dato aparece el icono para copiarlo, como en el resto de pantallas. El bloque aparece cerrado; se abre y se cierra pulsando en su título.
 
 ---
 

@@ -38,6 +38,7 @@ import {
 import {Title} from '@/src/components/Title.tsx';
 import {Copiable} from '@/src/components/Copiable.tsx';
 import {BotonAdenda, BotonCalendario} from './OtrosDocumentosAlumno.tsx';
+import {DatosRelacion} from './DatosRelacion.tsx';
 import type {Adenda, FormatoAdenda} from '@/src/lib/adendas.ts';
 import {Modal} from '../../../components/ui/Modal.tsx';
 import {mostrarToast} from '../../../utils/toast.ts';
@@ -298,6 +299,13 @@ export function RelacionDetalle({
       </div>
 
       <div className="p-6 space-y-6 overflow-y-auto flex-1 min-h-0">
+
+        {/* GF-113: datos de contacto del alumnado, la empresa y el tutor. */}
+        <DatosRelacion
+          relacion={selectedRelacion}
+          abierto={!!collapsedCards['datosAbiertos']}
+          onToggle={() => toggleCard('datosAbiertos')}
+        />
 
         {/* ── BLOQUE 1: ANEXO DE RELACIÓN ── */}
 <section className={`rounded-2xl p-4 space-y-4 transition-colors bg-surface-subtle/50 border ${anexoBtn ? 'border-border-base' : 'border-success/20'

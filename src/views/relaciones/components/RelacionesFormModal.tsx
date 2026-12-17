@@ -12,6 +12,7 @@ import {
   TutorEmpresa
 } from '../../../types/index.ts';
 import {CustomSelect} from '../../../components/CustomSelect.tsx';
+import {CampoCopiable, Copiable} from '../../../components/Copiable.tsx';
 import {Modal} from '../../../components/ui/Modal.tsx';
 import {FestivosModal} from '../../../components/ui/FestivosModal.tsx';
 import {jornadasPrevistas, rangoEsValido} from '../../../lib/calendarioFestivos.ts';
@@ -279,23 +280,27 @@ export function RelacionFormModal({
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                               <div>
                                 <label className="text-[9px] font-bold text-text-muted uppercase block mb-1">Horas FFE</label>
-                                <input
-                                  type="number"
-                                  className="w-full bg-surface-subtle border border-border-base rounded-lg px-3 py-2 text-xs font-bold text-primary focus:ring-2 focus:ring-primary/10 outline-none"
-                                  value={ar.totalHorasFFE}
-                                  onChange={e => onUpdateStudentHours(ar.id!, Number(e.target.value))}
-                                />
+                                <CampoCopiable texto={ar.totalHorasFFE}>
+                                  <input
+                                    type="number"
+                                    className="w-full bg-surface-subtle border border-border-base rounded-lg px-3 py-2 text-xs font-bold text-primary focus:ring-2 focus:ring-primary/10 outline-none"
+                                    value={ar.totalHorasFFE}
+                                    onChange={e => onUpdateStudentHours(ar.id!, Number(e.target.value))}
+                                  />
+                                </CampoCopiable>
                               </div>
                               <div>
                                 <label className="text-[9px] font-bold text-text-muted uppercase block mb-1">Fecha Inicio</label>
-                                <input
-                                  type="date"
-                                  disabled={!fechasHabilitadas}
-                                  title={fechasHabilitadas ? undefined : 'Selecciona primero el convenio'}
-                                  className="w-full bg-surface-subtle border border-border-base rounded-lg px-3 py-2 text-xs font-bold text-text-main focus:ring-2 focus:ring-primary/10 outline-none disabled:bg-surface-hover disabled:text-text-muted disabled:cursor-not-allowed"
-                                  value={ar.fechaInicio || ''}
-                                  onChange={e => onUpdateStudentStartDate(ar.id!, e.target.value)}
-                                />
+                                <CampoCopiable texto={formatDate(ar.fechaInicio)}>
+                                  <input
+                                    type="date"
+                                    disabled={!fechasHabilitadas}
+                                    title={fechasHabilitadas ? undefined : 'Selecciona primero el convenio'}
+                                    className="w-full bg-surface-subtle border border-border-base rounded-lg px-3 py-2 text-xs font-bold text-text-main focus:ring-2 focus:ring-primary/10 outline-none disabled:bg-surface-hover disabled:text-text-muted disabled:cursor-not-allowed"
+                                    value={ar.fechaInicio || ''}
+                                    onChange={e => onUpdateStudentStartDate(ar.id!, e.target.value)}
+                                  />
+                                </CampoCopiable>
                               </div>
                             </div>
                             <div className="flex items-center justify-between pt-1 border-t border-border-base">
@@ -327,15 +332,19 @@ export function RelacionFormModal({
                               <div className="flex flex-col items-end gap-1">
                                 <div className="flex items-center gap-2">
                                   <span className="text-[9px] font-bold text-text-muted uppercase">Fin Estimado</span>
-                                  <span className="text-[10px] font-black text-success bg-success-soft px-2 py-0.5 rounded-md">
-                                    {studentEndDate ? formatDate(studentEndDate) : '—'}
-                                  </span>
+                                  <Copiable texto={studentEndDate ? formatDate(studentEndDate) : ''}>
+                                    <span className="text-[10px] font-black text-success bg-success-soft px-2 py-0.5 rounded-md whitespace-nowrap">
+                                      {studentEndDate ? formatDate(studentEndDate) : '—'}
+                                    </span>
+                                  </Copiable>
                                 </div>
                                 <div className="flex items-center gap-2">
                                   <span className="text-[9px] font-bold text-text-muted uppercase">Jornadas previstas</span>
-                                  <span className="text-[10px] font-black text-text-main bg-surface-subtle px-2 py-0.5 rounded-md">
-                                    {jornadas ?? '—'}
-                                  </span>
+                                  <Copiable texto={jornadas === null ? '' : String(jornadas)}>
+                                    <span className="text-[10px] font-black text-text-main bg-surface-subtle px-2 py-0.5 rounded-md whitespace-nowrap">
+                                      {jornadas ?? '—'}
+                                    </span>
+                                  </Copiable>
                                 </div>
                               </div>
                             </div>
@@ -370,13 +379,15 @@ export function RelacionFormModal({
                           Aplicar a todos
                         </button>
                       </div>
-                      <input
-                        type="date"
-                        disabled={!formData.alumnos?.length || !fechasHabilitadas}
-                        className="w-full bg-surface-card border border-border-base rounded-xl px-4 py-2.5 text-sm font-medium focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none disabled:bg-surface-hover disabled:text-text-muted disabled:cursor-not-allowed"
-                        value={targetStartDate}
-                        onChange={e => setTargetStartDate(e.target.value)}
-                      />
+                      <CampoCopiable texto={formatDate(targetStartDate)}>
+                        <input
+                          type="date"
+                          disabled={!formData.alumnos?.length || !fechasHabilitadas}
+                          className="w-full bg-surface-card border border-border-base rounded-xl px-4 py-2.5 text-sm font-medium focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none disabled:bg-surface-hover disabled:text-text-muted disabled:cursor-not-allowed"
+                          value={targetStartDate}
+                          onChange={e => setTargetStartDate(e.target.value)}
+                        />
+                      </CampoCopiable>
                     </div>
                     <div>
                       <div className="flex items-center justify-between mb-1">
@@ -390,13 +401,15 @@ export function RelacionFormModal({
                           Cálculo retroactivo
                         </button>
                       </div>
-                      <input
-                        type="date"
-                        disabled={!formData.alumnos?.length || !fechasHabilitadas}
-                        className="w-full bg-surface-card border border-border-base rounded-xl px-4 py-2.5 text-sm font-medium focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none disabled:bg-surface-hover disabled:text-text-muted disabled:cursor-not-allowed"
-                        value={targetEndDate}
-                        onChange={e => setTargetEndDate(e.target.value)}
-                      />
+                      <CampoCopiable texto={formatDate(targetEndDate)}>
+                        <input
+                          type="date"
+                          disabled={!formData.alumnos?.length || !fechasHabilitadas}
+                          className="w-full bg-surface-card border border-border-base rounded-xl px-4 py-2.5 text-sm font-medium focus:ring-4 focus:ring-primary/10 focus:border-primary transition-all outline-none disabled:bg-surface-hover disabled:text-text-muted disabled:cursor-not-allowed"
+                          value={targetEndDate}
+                          onChange={e => setTargetEndDate(e.target.value)}
+                        />
+                      </CampoCopiable>
                     </div>
                   </div>
                 </div>
@@ -499,30 +512,36 @@ export function RelacionFormModal({
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-4">
                     <div className="space-y-1">
 <label className="text-[9px] font-bold text-text-muted uppercase ml-1">Hora Inicio</label>
-                        <input
-                          type="time"
-                          className="w-full bg-surface-subtle border border-border-base rounded-xl px-3 py-2 text-sm outline-none focus:border-primary"
-                        value={bulkHorario.inicio}
-                        onChange={e => setBulkHorario(prev => ({ ...prev, inicio: e.target.value }))}
-                      />
+                        <CampoCopiable texto={bulkHorario.inicio}>
+                          <input
+                            type="time"
+                            className="w-full bg-surface-subtle border border-border-base rounded-xl px-3 py-2 text-sm outline-none focus:border-primary"
+                          value={bulkHorario.inicio}
+                          onChange={e => setBulkHorario(prev => ({ ...prev, inicio: e.target.value }))}
+                        />
+                        </CampoCopiable>
                     </div>
                     <div className="space-y-1">
 <label className="text-[9px] font-bold text-text-muted uppercase ml-1">Hora Fin</label>
-                        <input
-                          type="time"
-                          className="w-full bg-surface-subtle border border-border-base rounded-xl px-3 py-2 text-sm outline-none focus:border-primary"
-                        value={bulkHorario.fin}
-                        onChange={e => setBulkHorario(prev => ({ ...prev, fin: e.target.value }))}
-                      />
+                        <CampoCopiable texto={bulkHorario.fin}>
+                          <input
+                            type="time"
+                            className="w-full bg-surface-subtle border border-border-base rounded-xl px-3 py-2 text-sm outline-none focus:border-primary"
+                          value={bulkHorario.fin}
+                          onChange={e => setBulkHorario(prev => ({ ...prev, fin: e.target.value }))}
+                        />
+                        </CampoCopiable>
                     </div>
                     <div className="space-y-1">
 <label className="text-[9px] font-bold text-text-muted uppercase ml-1">Total Horas</label>
-                        <input
-                          type="number"
-                          className="w-full bg-surface-subtle border border-border-base rounded-xl px-3 py-2 text-sm outline-none focus:border-primary font-bold text-primary"
-                        value={bulkHorario.horas}
-                        onChange={e => setBulkHorario(prev => ({ ...prev, horas: Number(e.target.value) }))}
-                      />
+                        <CampoCopiable texto={bulkHorario.horas}>
+                          <input
+                            type="number"
+                            className="w-full bg-surface-subtle border border-border-base rounded-xl px-3 py-2 text-sm outline-none focus:border-primary font-bold text-primary"
+                          value={bulkHorario.horas}
+                          onChange={e => setBulkHorario(prev => ({ ...prev, horas: Number(e.target.value) }))}
+                        />
+                        </CampoCopiable>
                     </div>
                   </div>
 
@@ -571,41 +590,47 @@ export function RelacionFormModal({
                     <div key={d} className="bg-surface-subtle/50 border border-border-base rounded-2xl p-4 hover:border-border-base/80 transition-all">
                       <div className="flex items-center gap-4">
                         <h5 className="text-[11px] font-black text-text-main w-24">{getDayName(d)}</h5>
-                        <div className="grid grid-cols-3 gap-4 flex-1">
-                          <input
-                            type="time"
-                            className="bg-surface-card border border-border-base rounded-lg px-3 py-1.5 text-xs outline-none focus:border-primary font-medium"
-                            value={formData.horario?.[d].inicio}
-                            onChange={e => {
-                              const h = { ...formData.horario! };
-                              h[d] = { ...h[d], inicio: e.target.value };
-                              setFormData(prev => ({ ...prev, horario: h }));
-                            }}
-                          />
-                          <input
-                            type="time"
-                            className="bg-surface-card border border-border-base rounded-lg px-3 py-1.5 text-xs outline-none focus:border-primary font-medium"
-                            value={formData.horario?.[d].fin}
-                            onChange={e => {
-                              const h = { ...formData.horario! };
-                              h[d] = { ...h[d], fin: e.target.value };
-                              setFormData(prev => ({ ...prev, horario: h }));
-                            }}
-                          />
-                          <div className="relative">
+                        <div className="grid grid-cols-3 gap-2 flex-1">
+                          <CampoCopiable texto={formData.horario?.[d].inicio}>
                             <input
-                              type="number"
-                              step="0.5"
-                              className="w-full bg-surface-card border border-border-base rounded-lg px-3 py-1.5 text-xs font-bold text-primary outline-none focus:border-primary"
-                              value={formData.horario?.[d].horas}
+                              type="time"
+                              className="w-full bg-surface-card border border-border-base rounded-lg px-3 py-1.5 text-xs outline-none focus:border-primary font-medium"
+                              value={formData.horario?.[d].inicio}
                               onChange={e => {
                                 const h = { ...formData.horario! };
-                                h[d] = { ...h[d], horas: Number(e.target.value) };
+                                h[d] = { ...h[d], inicio: e.target.value };
                                 setFormData(prev => ({ ...prev, horario: h }));
                               }}
                             />
-                            <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-text-muted">h</span>
-                          </div>
+                          </CampoCopiable>
+                          <CampoCopiable texto={formData.horario?.[d].fin}>
+                            <input
+                              type="time"
+                              className="w-full bg-surface-card border border-border-base rounded-lg px-3 py-1.5 text-xs outline-none focus:border-primary font-medium"
+                              value={formData.horario?.[d].fin}
+                              onChange={e => {
+                                const h = { ...formData.horario! };
+                                h[d] = { ...h[d], fin: e.target.value };
+                                setFormData(prev => ({ ...prev, horario: h }));
+                              }}
+                            />
+                          </CampoCopiable>
+                          <CampoCopiable texto={formData.horario?.[d].horas}>
+                            <div className="relative">
+                              <input
+                                type="number"
+                                step="0.5"
+                                className="w-full bg-surface-card border border-border-base rounded-lg px-3 py-1.5 text-xs font-bold text-primary outline-none focus:border-primary"
+                                value={formData.horario?.[d].horas}
+                                onChange={e => {
+                                  const h = { ...formData.horario! };
+                                  h[d] = { ...h[d], horas: Number(e.target.value) };
+                                  setFormData(prev => ({ ...prev, horario: h }));
+                                }}
+                              />
+                              <span className="absolute right-2 top-1/2 -translate-y-1/2 text-[9px] font-bold text-text-muted">h</span>
+                            </div>
+                          </CampoCopiable>
                         </div>
                       </div>
                     </div>
