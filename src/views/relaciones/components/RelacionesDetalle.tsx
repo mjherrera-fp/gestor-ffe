@@ -303,8 +303,8 @@ export function RelacionDetalle({
         {/* GF-113: datos de contacto del alumnado, la empresa y el tutor. */}
         <DatosRelacion
           relacion={selectedRelacion}
-          abierto={!(collapsedCards['datos'] ?? false)}
-          onToggle={() => toggleCard('datos')}
+          abierto={!!collapsedCards['datosAbiertos']}
+          onToggle={() => toggleCard('datosAbiertos')}
         />
 
         {/* ── BLOQUE 1: ANEXO DE RELACIÓN ── */}

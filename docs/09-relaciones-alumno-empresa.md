@@ -160,7 +160,7 @@ Al abrir el detalle de una relación, el bloque **Datos de la relación** muestr
 - De la empresa: nombre, CIF, dirección, correo, teléfono y persona de contacto.
 - Del tutor de empresa: nombre completo, DNI/NIF, correo y teléfono.
 
-Al pasar el ratón por un dato aparece el icono para copiarlo, como en el resto de pantallas. El bloque se puede ocultar pulsando en su título.
+Al pasar el ratón por un dato aparece el icono para copiarlo, como en el resto de pantallas. El bloque aparece cerrado; se abre y se cierra pulsando en su título.
 
 ---
 

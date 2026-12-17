@@ -1,5 +1,5 @@
 import React, {useEffect, useState} from 'react';
-import {Building2, IdCard, Info, Mail, MapPin, Phone, User, UserRound, Users} from 'lucide-react';
+import {Building2, ChevronDown, IdCard, Info, Mail, MapPin, Phone, User, UserRound, Users} from 'lucide-react';
 import type {Alumno, Empresa, RelacionAlumno, TutorEmpresa} from '../../../types/index.ts';
 import {Copiable} from '../../../components/Copiable.tsx';
 
@@ -8,34 +8,36 @@ function Dato({icono: Icono, texto, titulo}: { icono: React.ElementType; texto?:
   const valor = texto?.trim();
   if (!valor) return null;
   return (
-    <p className="flex items-center gap-1.5 text-xs text-text-main min-w-0" title={titulo}>
-      <Icono className="h-3.5 w-3.5 text-text-muted shrink-0" aria-label={titulo} />
+    <span className="inline-flex items-center gap-1 text-[11px] text-text-main min-w-0 max-w-full" title={titulo}>
+      <Icono className="h-3 w-3 text-text-muted shrink-0" aria-label={titulo} />
       <Copiable texto={valor} truncar />
-    </p>
+    </span>
   );
 }
 
 function Bloque({icono: Icono, titulo, children}: { icono: React.ElementType; titulo: string; children: React.ReactNode }) {
   return (
-    <div className="space-y-2">
-      <p className="flex items-center gap-1.5 text-[10px] font-black text-text-muted uppercase tracking-widest">
-        <Icono className="h-3.5 w-3.5" /> {titulo}
+    <div className="space-y-1">
+      <p className="flex items-center gap-1 text-[9px] font-black text-text-muted uppercase tracking-widest">
+        <Icono className="h-3 w-3" /> {titulo}
       </p>
-      {children}
+      <div className="divide-y divide-border-base">{children}</div>
     </div>
   );
 }
 
 function FichaAlumno({alumno}: { alumno: Alumno }) {
   return (
-    <div className="rounded-xl bg-surface-card border border-border-base p-3 space-y-1">
-      <p className="text-xs font-bold text-text-main flex min-w-0">
+    <div className="py-1 first:pt-0 last:pb-0 min-w-0">
+      <p className="text-xs font-bold text-text-main flex min-w-0 leading-tight">
         <Copiable texto={`${alumno.nombre} ${alumno.apellidos}`.trim()} truncar />
       </p>
-      <Dato icono={IdCard} titulo="DNI" texto={alumno.dni} />
-      <Dato icono={Mail} titulo="Correo EducaMadrid" texto={alumno.emailEduca} />
-      <Dato icono={Mail} titulo="Correo personal" texto={alumno.emailPersonal} />
-      <Dato icono={Phone} titulo="Teléfono" texto={alumno.tlfn} />
+      <div className="flex flex-wrap gap-x-2.5 gap-y-0.5">
+        <Dato icono={IdCard} titulo="DNI" texto={alumno.dni} />
+        <Dato icono={Mail} titulo="Correo EducaMadrid" texto={alumno.emailEduca} />
+        <Dato icono={Mail} titulo="Correo personal" texto={alumno.emailPersonal} />
+        <Dato icono={Phone} titulo="Teléfono" texto={alumno.tlfn} />
+      </div>
     </div>
   );
 }
@@ -47,28 +49,32 @@ function FichaEmpresa({empresa}: { empresa: Empresa }) {
     .filter((v, i, todos) => todos.indexOf(v) === i)
     .join(', ');
   return (
-    <div className="rounded-xl bg-surface-card border border-border-base p-3 space-y-1">
-      <p className="text-xs font-bold text-text-main flex min-w-0">
+    <div className="py-1 first:pt-0 last:pb-0 min-w-0">
+      <p className="text-xs font-bold text-text-main flex min-w-0 leading-tight">
         <Copiable texto={empresa.nombre} truncar />
       </p>
-      <Dato icono={IdCard} titulo="CIF" texto={empresa.cif} />
-      <Dato icono={MapPin} titulo="Dirección" texto={direccion} />
-      <Dato icono={Mail} titulo="Correo" texto={empresa.email} />
-      <Dato icono={Phone} titulo="Teléfono" texto={empresa.tlfn} />
-      <Dato icono={User} titulo="Persona de contacto" texto={empresa.personaContacto} />
+      <div className="flex flex-wrap gap-x-2.5 gap-y-0.5">
+        <Dato icono={IdCard} titulo="CIF" texto={empresa.cif} />
+        <Dato icono={MapPin} titulo="Dirección" texto={direccion} />
+        <Dato icono={Mail} titulo="Correo" texto={empresa.email} />
+        <Dato icono={Phone} titulo="Teléfono" texto={empresa.tlfn} />
+        <Dato icono={User} titulo="Persona de contacto" texto={empresa.personaContacto} />
+      </div>
     </div>
   );
 }
 
 function FichaTutor({tutor}: { tutor: TutorEmpresa }) {
   return (
-    <div className="rounded-xl bg-surface-card border border-border-base p-3 space-y-1">
-      <p className="text-xs font-bold text-text-main flex min-w-0">
+    <div className="py-1 first:pt-0 last:pb-0 min-w-0">
+      <p className="text-xs font-bold text-text-main flex min-w-0 leading-tight">
         <Copiable texto={`${tutor.nombre} ${tutor.apellidos ?? ''}`.trim()} truncar />
       </p>
-      <Dato icono={IdCard} titulo="DNI/NIF" texto={tutor.nif} />
-      <Dato icono={Mail} titulo="Correo" texto={tutor.email} />
-      <Dato icono={Phone} titulo="Teléfono" texto={tutor.tlfn} />
+      <div className="flex flex-wrap gap-x-2.5 gap-y-0.5">
+        <Dato icono={IdCard} titulo="DNI/NIF" texto={tutor.nif} />
+        <Dato icono={Mail} titulo="Correo" texto={tutor.email} />
+        <Dato icono={Phone} titulo="Teléfono" texto={tutor.tlfn} />
+      </div>
     </div>
   );
 }
@@ -100,17 +106,17 @@ export function DatosRelacion({relacion, abierto, onToggle}: {
   }, [empresaId, relacion.tutorEmpresaId]);
 
   return (
-    <section className="rounded-2xl p-4 space-y-4 bg-surface-subtle/50 border border-border-base">
+    <section className="rounded-xl px-3 py-2 space-y-2.5 bg-surface-subtle/50 border border-border-base">
       <button
         type="button"
         onClick={onToggle}
         aria-expanded={abierto}
         className="w-full flex items-center justify-between text-left"
       >
-        <span className="text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 text-primary">
+        <span className="text-[10px] font-black uppercase tracking-widest flex items-center gap-1.5 text-text-muted">
           <Info className="h-3.5 w-3.5" /> Datos de la relación
         </span>
-        <span className="text-[10px] font-semibold text-text-muted">{abierto ? 'Ocultar' : 'Mostrar'}</span>
+        <ChevronDown className={`h-3.5 w-3.5 text-text-muted transition-transform ${abierto ? 'rotate-180' : ''}`} aria-hidden="true" />
       </button>
 
       {abierto && (
