@@ -343,6 +343,7 @@ export function RelacionesListado({
                 return (
                   <tr
                     key={rel.id}
+                    data-relacion-id={rel.id}
                     onClick={() => onSelectRelacion(rel)}
 className={`cursor-pointer transition-colors group align-top border-b-12 border-border-base last:border-b-0 ${isSelected ? 'bg-primary/5' : 'hover:bg-surface-subtle/80'
                     }`}

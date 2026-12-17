@@ -496,6 +496,8 @@ export function RelacionFormModal({
                       )}
                     </div>
 
+                    {/* GF-117: el nombre del tutor elegido se puede copiar. */}
+                    <CampoCopiable texto={tutoresOptions.find(t => t.id === formData.tutorEmpresaId)?.label}>
                     <CustomSelect
                       label="Tutor Empresa"
                       options={tutoresOptions}
@@ -518,6 +520,7 @@ export function RelacionFormModal({
                         </Title>
                       }
                     />
+                    </CampoCopiable>
                     <CustomSelect
                       label="Estado de Tramitación"
                       options={estadosOptions}

@@ -1402,6 +1402,13 @@ async function startServer() {
     const ids = (v: unknown) => String(v ?? '').split(',').map(Number).filter(n => Number.isInteger(n) && n > 0);
     res.json(TareasDAO.asignables(ids(req.query.alumnoIds), ids(req.query.empresaIds)));
   });
+  // GF-117: las tareas automaticas de un convenio o de una relacion.
+  app.get('/api/tareas/vinculadas', (req, res) => {
+    const tipo = req.query.tipo === 'convenio' ? 'convenio' : req.query.tipo === 'relacion' ? 'relacion' : null;
+    const id = Number(req.query.id);
+    if (!tipo || !Number.isInteger(id) || id <= 0) return res.status(400).json({ error: 'Falta el convenio o la relación' });
+    res.json(TareasDAO.vinculadas(tipo, id));
+  });
   app.get('/api/tareas/:id', (req, res) => {
     const tarea = TareasDAO.detalle(Number(req.params.id));
     if (!tarea) return res.status(404).json({ error: 'Tarea no encontrada' });

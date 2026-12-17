@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
-import { Building2, CheckCircle2, Clock, Edit2, Mail, MapPin, Phone, RotateCcw, Send, Trash2, User, UserCheck, Users } from 'lucide-react';
+import { ArrowUpRight, Building2, CheckCircle2, Clock, Edit2, Mail, MapPin, Phone, RotateCcw, Send, Trash2, User, UserCheck, Users } from 'lucide-react';
 import { Title } from '../../../components/Title.tsx';
 import { Copiable } from '../../../components/Copiable.tsx';
-import { fechaCorta, localISO, tareaVencida, type AlumnoTarea, type CambiosTarea, type EmpresaTarea, type Etiqueta, type TareaDetalle } from '../../../lib/tareas.ts';
+import { fechaCorta, localISO, tareaVencida, type AlumnoTarea, type CambiosTarea, type EmpresaTarea, type Etiqueta, type TareaDetalle, type VinculoTarea } from '../../../lib/tareas.ts';
 import { EtiquetasEditables, FechaEditable, PosponerMenu, TextoEditable } from './CamposEditables.tsx';
 import { OrigenBadge, PrioridadBadge } from './PrioridadBadge.tsx';
 import { SubtareasLista } from './SubtareasLista.tsx';
@@ -21,6 +21,8 @@ interface Props {
   etiquetas: Etiqueta[];
   /** Tras cambiar el título, la descripción, la fecha o las etiquetas desde el detalle (GF-103). */
   onCamposCambiados: () => void;
+  /** GF-117: abre el detalle del convenio o la relacion de la tarea. */
+  onIrAVinculo?: (vinculo: VinculoTarea) => void;
 }
 
 /** Dato de contacto que se puede copiar (GF-99). */
@@ -214,7 +216,7 @@ function TarjetaEmpresa({ empresa }: { empresa: EmpresaTarea }) {
 type PestanaDetalle = 'alumnos' | 'empresas';
 
 /** Detalle de una tarea: sus datos y la informacion de lo que tiene asociado. */
-export function TareaDetallePanel({ tarea, etiquetas, onEditar, onCambiarEstado, onBorrar, onSubtareasCambiadas, onAsignadosCambiados, onCamposCambiados }: Props) {
+export function TareaDetallePanel({ tarea, etiquetas, onEditar, onCambiarEstado, onBorrar, onSubtareasCambiadas, onAsignadosCambiados, onCamposCambiados, onIrAVinculo }: Props) {
   const realizada = tarea.estado === 'REALIZADA';
   const vencida = tareaVencida(tarea);
   const hoy = tarea.fechaVencimiento === localISO();
@@ -296,6 +298,16 @@ export function TareaDetallePanel({ tarea, etiquetas, onEditar, onCambiarEstado,
           {/* GF-106: posponer el vencimiento con un clic. */}
           {!realizada && <PosponerMenu fecha={tarea.fechaVencimiento} onGuardar={fechaVencimiento => guardarCampo({ fechaVencimiento })} />}
           <OrigenBadge origen={tarea.origenTipo} />
+          {/* GF-117: salta al detalle del convenio o la relacion. */}
+          {tarea.vinculo && onIrAVinculo && (
+            <button
+              type="button"
+              onClick={() => onIrAVinculo(tarea.vinculo!)}
+              className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full bg-primary-light text-[11px] font-semibold text-primary hover:bg-primary/15 transition-colors"
+            >
+              Ver {tarea.vinculo.tipo === 'convenio' ? 'convenio' : 'relación'} <ArrowUpRight className="h-3 w-3" />
+            </button>
+          )}
           {realizada && tarea.fechaRealizada && (
             <span className="flex items-center gap-1 text-text-muted">
               <CheckCircle2 className="h-3.5 w-3.5" /> Realizada el {fechaCorta(tarea.fechaRealizada.slice(0, 10))}

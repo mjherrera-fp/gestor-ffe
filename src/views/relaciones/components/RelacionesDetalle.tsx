@@ -39,6 +39,7 @@ import {Title} from '@/src/components/Title.tsx';
 import {Copiable} from '@/src/components/Copiable.tsx';
 import {BotonAdenda, BotonCalendario} from './OtrosDocumentosAlumno.tsx';
 import {DatosRelacion} from './DatosRelacion.tsx';
+import {TareasVinculadas} from '../../../components/TareasVinculadas.tsx';
 import type {Adenda, FormatoAdenda} from '@/src/lib/adendas.ts';
 import {Modal} from '../../../components/ui/Modal.tsx';
 import {mostrarToast} from '../../../utils/toast.ts';
@@ -118,6 +119,8 @@ interface RelacionDetalleProps {
   onOpenDocManager: (rel: RelacionAlumno, entidad: string, alumno?: Alumno) => void;
   anexoRelacionExterno?: boolean;
   anexoRelacionUrl?: string;
+  /** GF-117: abrir una tarea de la relacion en Tareas. */
+  onAbrirTarea?: (tareaId: number) => void;
 }
 
 export function RelacionDetalle({
@@ -136,7 +139,8 @@ export function RelacionDetalle({
                                   onUpdateFirma,
                                   onOpenDocManager,
                                   anexoRelacionExterno = false,
-                                  anexoRelacionUrl = ''
+                                  anexoRelacionUrl = '',
+                                  onAbrirTarea,
 }: RelacionDetalleProps) {
   const emailHabilitado = useEmailHabilitado();
 
@@ -306,6 +310,17 @@ export function RelacionDetalle({
           abierto={!!collapsedCards['datosAbiertos']}
           onToggle={() => toggleCard('datosAbiertos')}
         />
+
+        {/* GF-117: su tarea y las de los documentos de sus alumnos. */}
+        {onAbrirTarea && selectedRelacion.id && (
+          <TareasVinculadas
+            tipo="relacion"
+            id={selectedRelacion.id}
+            refresco={[selectedRelacion.estado, ...(selectedRelacion.alumnos ?? []).map(a =>
+              `${a.id}:${(a as any).estadoPlanFormativo}:${(a as any).estadoSeguimiento}:${(a as any).estadoValoracion}`)].join('|')}
+            onAbrirTarea={onAbrirTarea}
+          />
+        )}
 
         {/* ── BLOQUE 1: ANEXO DE RELACIÓN ── */}
 <section className={`rounded-2xl p-4 space-y-4 transition-colors bg-surface-subtle/50 border ${anexoBtn ? 'border-border-base' : 'border-success/20'

@@ -34,10 +34,28 @@ interface Props {
   onGoToConfig?: () => void;
   profesor?: import('../../types/index.ts').Profesor;
   preloadRelacion?: { empresaId: number; alumnoIds: number[] } | null;
+  /** GF-117: relacion a marcar al llegar desde su tarea. */
+  relacionInicialId?: number | null;
+  /** GF-117: abrir una tarea de la relacion en Tareas. */
+  onAbrirTarea?: (tareaId: number) => void;
 }
 
-export default function RelacionesView({ cursoId, detalleAcademicoId, onGoToConfig, profesor, preloadRelacion }: Props) {
+export default function RelacionesView({ cursoId, detalleAcademicoId, onGoToConfig, profesor, preloadRelacion, relacionInicialId, onAbrirTarea }: Props) {
   const ctx = useRelaciones(cursoId, detalleAcademicoId, profesor, preloadRelacion);
+
+  // GF-117: al llegar desde una tarea, se marca su relacion en cuanto carga la
+  // lista, una sola vez.
+  const marcada = React.useRef<number | null>(null);
+  useEffect(() => {
+    if (!relacionInicialId || marcada.current === relacionInicialId) return;
+    const relacion = ctx.relaciones.find(r => r.id === relacionInicialId);
+    if (!relacion) return;
+    marcada.current = relacionInicialId;
+    ctx.setSelectedRelacion(relacion);
+    // La fila visible: la tabla o, en pantalla estrecha, la tarjeta.
+    requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>(`[data-relacion-id="${relacionInicialId}"]`)]
+      .find(el => el.offsetParent)?.scrollIntoView({block: 'nearest'}));
+  }, [relacionInicialId, ctx.relaciones]);
   const [plantillas, setPlantillas] = useState<any[]>([]);
   const [calendarioRelacion, setCalendarioRelacion] = useState<RelacionAlumno | null>(null);
   // Calendario de dias de un alumno, de solo lectura, que se abre desde sus
@@ -437,6 +455,7 @@ export default function RelacionesView({ cursoId, detalleAcademicoId, onGoToConf
         <div className="w-full lg:w-96 lg:shrink-0 lg:sticky lg:top-0 lg:max-h-[calc(100vh-9rem)] bg-surface-card rounded-xl border border-border-base shadow-sm flex flex-col overflow-hidden">
           <RelacionDetalle
             selectedRelacion={ctx.selectedRelacion}
+            onAbrirTarea={onAbrirTarea}
             alumnos={ctx.alumnos}
             onAdvanceStatus={ctx.advanceStatus}
             onMoveBackStatus={ctx.moveBackStatus}

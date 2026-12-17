@@ -76,6 +76,10 @@ export default function App() {
   const [avisos, setAvisos] = useState<Aviso[]>([]);
   // GF-78: tarea a abrir al pulsar «Ver tarea» en su aviso de vencimiento.
   const [tareaAbrirId, setTareaAbrirId] = useState<number | null>(null);
+  // GF-117: convenio o relacion a marcar al llegar desde su tarea.
+  const [convenioAbrirId, setConvenioAbrirId] = useState<number | null>(null);
+  const [relacionAbrirId, setRelacionAbrirId] = useState<number | null>(null);
+  const abrirTarea = (id: number) => { setTareaAbrirId(id); setActiveTab('tareas'); };
   const [showCreateNotification, setShowCreateNotification] = useState(false);
   const [preloadRelacion, setPreloadRelacion] = useState<{ empresaId: number; alumnoIds: number[] } | null>(null);
   // GF-89: empresa con la que abrir el alta de convenio desde un match sin convenio.
@@ -97,6 +101,8 @@ export default function App() {
     if (activeTab !== 'convenios') setPreloadConvenioEmpresaId(null);
     if (activeTab !== 'historico') setHistoricoAnulacionAlumnoId(null);
     if (activeTab !== 'tareas') setTareaAbrirId(null);
+    if (activeTab !== 'convenios') setConvenioAbrirId(null);
+    if (activeTab !== 'relaciones') setRelacionAbrirId(null);
     // GF-81: guardar un convenio o una relacion puede crear o cerrar su tarea
     // automatica; el contador del menu se pone al dia al cambiar de seccion.
     cargarTareasPendientes();
@@ -704,6 +710,10 @@ export default function App() {
                 cursoId={activeCurso.id!}
                 onAvisosCambiados={generarAvisos}
                 tareaInicialId={tareaAbrirId}
+                onIrAVinculo={v => {
+                  if (v.tipo === 'convenio') { setConvenioAbrirId(v.id); setActiveTab('convenios'); }
+                  else { setRelacionAbrirId(v.id); setActiveTab('relaciones'); }
+                }}
               />
             )}
             {activeTab === 'intereses' && activeCurso && (
@@ -727,10 +737,12 @@ export default function App() {
                 detalleAcademicoId={activeDetalle?.id}
                 onGoToConfig={() => { setConfigTab('correo'); setActiveTab('configuracion'); }}
                 preloadEmpresaId={preloadConvenioEmpresaId}
+                convenioInicialId={convenioAbrirId}
+                onAbrirTarea={abrirTarea}
               />
             )}
           {activeTab === 'relaciones' && activeCurso && (
-            <RelacionesView cursoId={activeCurso.id!} detalleAcademicoId={activeDetalle?.id} profesor={profesor ?? undefined} onGoToConfig={() => { setConfigTab('correo'); setActiveTab('configuracion'); }} preloadRelacion={preloadRelacion} />
+            <RelacionesView cursoId={activeCurso.id!} detalleAcademicoId={activeDetalle?.id} profesor={profesor ?? undefined} onGoToConfig={() => { setConfigTab('correo'); setActiveTab('configuracion'); }} preloadRelacion={preloadRelacion} relacionInicialId={relacionAbrirId} onAbrirTarea={abrirTarea} />
           )}
             {activeTab === 'comunicaciones-dat' && activeCurso && (
                 <ComunicacionesDatView cursoId={activeCurso.id!} detalleAcademicoId={activeDetalle?.id}/>

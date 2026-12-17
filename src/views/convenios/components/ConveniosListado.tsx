@@ -132,6 +132,7 @@ export function ConveniosListado({
         {convenios.map(conv => (
           <div
             key={conv.id}
+            data-convenio-id={conv.id}
             onClick={() => onSelectConvenio(conv)}
             className={`p-5 cursor-pointer transition-colors ${selectedConvenio?.id === conv.id ? 'bg-primary-light/40' : 'hover:bg-surface-subtle'}`}
           >
@@ -218,6 +219,7 @@ export function ConveniosListado({
             {convenios.map(conv => (
               <tr
                 key={conv.id}
+                data-convenio-id={conv.id}
                 onClick={() => onSelectConvenio(conv)}
                 className={`cursor-pointer transition-colors ${selectedConvenio?.id === conv.id ? 'bg-primary-light' : 'hover:bg-surface-subtle'}`}
               >
