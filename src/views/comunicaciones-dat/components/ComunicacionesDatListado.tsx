@@ -5,9 +5,12 @@ import {CustomSelect} from '../../../components/CustomSelect.tsx';
 import {Title} from '../../../components/Title.tsx';
 import {COM_DAT_STATUS_LABELS} from '../utils/comunicacionesDatUtils.ts';
 import {colorEstado} from '../../../utils/escalaEstados.ts';
+import {ContadorRegistros} from '../../../components/ContadorRegistros.tsx';
 
 interface Props {
     items: ComunicacionDAT[];
+    /** GF-119: todas las comunicaciones, sin filtro. */
+    totalItems: number;
     selectedItem: ComunicacionDAT | null;
     onSelectItem: (item: ComunicacionDAT) => void;
     onEdit: (item: ComunicacionDAT) => void;
@@ -44,6 +47,7 @@ const STATUS_BADGE_COLORS: Record<ComunicacionDATEstado, string> = {
 
 export function ComunicacionesDatListado({
                                              items,
+                                             totalItems,
                                              selectedItem,
                                              onSelectItem,
                                              onEdit,
@@ -68,9 +72,12 @@ export function ComunicacionesDatListado({
                         <div className="p-2 rounded-lg bg-primary/10 text-primary">
                             <FolderUp className="h-5 w-5"/>
                         </div>
-                        <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest">
-              Comunicaciones DAT
-            </span>
+                        <div>
+                            <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest">
+                                Comunicaciones DAT
+                            </span>
+                            <ContadorRegistros visibles={items.length} total={totalItems} singular="comunicación" plural="comunicaciones" className="text-primary" />
+                        </div>
                     </div>
                     <button
                         onClick={onNew}

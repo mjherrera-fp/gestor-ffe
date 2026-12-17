@@ -10,6 +10,7 @@ import { CustomSelect } from '../../../components/CustomSelect.tsx';
 import { getStatusBadgeColor, getStatusLabel } from '../utils/relacionesUtils.ts';
 import { Title } from '@/src/components/Title.tsx';
 import { formatDate } from '../../../lib/dateUtils.ts';
+import {ContadorRegistros} from '../../../components/ContadorRegistros.tsx';
 
 // ─────────────────────────────────────────
 //  SUBCOMPONENTE: Badge de estado
@@ -40,6 +41,8 @@ export function StatusBadge({ estado, type, tooltip }: StatusBadgeProps) {
 
 interface RelacionesListadoProps {
   relaciones: RelacionAlumno[];
+  /** GF-119: todas las relaciones, sin filtro. */
+  totalRelaciones: number;
   convenios: (Convenio & { empresaNombre: string })[];
   createRelacion: (rel: RelacionAlumno | null) => void;
   selectedRelacion: RelacionAlumno | null;
@@ -89,7 +92,7 @@ interface RelacionesListadoProps {
 // ─────────────────────────────────────────
 
 export function RelacionesListado({
-  relaciones, convenios, createRelacion, selectedRelacion,
+  relaciones, totalRelaciones, convenios, createRelacion, selectedRelacion,
   onSelectRelacion, onEdit, onDeleteRequest, onOpenStats, onCalendar,
   onAnularRelacion,
   onVerDiasAlumno,
@@ -145,7 +148,10 @@ export function RelacionesListado({
             <div className="p-2 rounded-lg bg-primary/10 text-primary">
               <ArrowLeftRight className="h-5 w-5" />
             </div>
-            <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest">Listado de Relaciones</span>
+            <div>
+              <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest">Listado de Relaciones</span>
+              <ContadorRegistros visibles={relaciones.length} total={totalRelaciones} singular="relación" plural="relaciones" className="text-primary" />
+            </div>
           </div>
           <div className="flex items-center gap-2">
 

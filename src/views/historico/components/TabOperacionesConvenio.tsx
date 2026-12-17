@@ -1,6 +1,7 @@
 import { formatDateTime } from '../../../lib/dateUtils.ts';
 import { useHistoricoConvenios } from '../hooks/useHistorico.ts';
 import Pagination from '../../../components/Pagination.tsx';
+import { ContadorRegistros } from '../../../components/ContadorRegistros.tsx';
 
 const TIPOS_OPERACION = ['', 'CREATE', 'UPDATE', 'DELETE'];
 
@@ -49,6 +50,10 @@ export default function TabOperacionesConvenio() {
       </div>
 
       <div className="bg-surface-card rounded-2xl border border-border-base overflow-hidden">
+        {/* GF-119: cuantos registros cumplen los filtros, de todos. */}
+        {resultado && (
+          <ContadorRegistros visibles={resultado.total} total={resultado.totalSinFiltros ?? resultado.total} singular="operación" plural="operaciones" className="px-4 pt-3 pb-1" />
+        )}
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>

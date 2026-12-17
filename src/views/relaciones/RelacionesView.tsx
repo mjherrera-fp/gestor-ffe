@@ -412,6 +412,7 @@ export default function RelacionesView({ cursoId, detalleAcademicoId, onGoToConf
         {/* Columna izquierda: listado */}
         <RelacionesListado
           relaciones={ctx.filteredAndSortedRelaciones}
+          totalRelaciones={ctx.relaciones.length}
           convenios={ctx.convenios}
           createRelacion={ctx.handleOpenForm}
           selectedRelacion={ctx.selectedRelacion}

@@ -48,6 +48,7 @@ export default function ConveniosView({cursoId, centroId, detalleAcademicoId, on
       {/* ── COLUMNA IZQUIERDA: Listado ── */}
       <ConveniosListado
         convenios={ctx.filteredAndSortedConvenios}
+        totalConvenios={ctx.convenios.length}
         selectedConvenio={ctx.selectedConvenio}
         onSelectConvenio={ctx.setSelectedConvenio}
         onEdit={ctx.handleEdit}

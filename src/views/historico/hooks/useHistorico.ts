@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback } from 'react';
 interface PaginacionResultado<T> {
   data: T[];
   total: number;
+  totalSinFiltros?: number;
   page: number;
   limit: number;
   totalPages: number;
