@@ -5,7 +5,7 @@ import type { Enlace } from './enlaces.ts';
 import type { Adenda } from './adendas.ts';
 import { claveTipo, type OtroDocumento, type TipoDocumento } from './otrosDocumentos.ts';
 import { asignadosAutomaticos, calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, ESTADO_INICIAL_DOCUMENTO, etiquetaDeAsignacion, ordenarSubtareas, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, fusionarCambiosTarea, type CambiosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, ESTADO_MATCH, tareaDeConvenio, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
-import type { AlumnoDocumentos, OrigenMatch, Subtarea, DatosTarea, Etiqueta, Asignado, AsignadoResumen, DatosTareaAutomatica, DocumentoAlumno, EstadoTarea, OrigenTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
+import type { AlumnoDocumentos, OrigenMatch, Subtarea, DatosTarea, Etiqueta, Asignado, AsignadoResumen, DatosTareaAutomatica, DocumentoAlumno, EstadoTarea, OrigenTarea, Tarea, TareaDetalle, TareaListado, TareaVinculada, VinculoTarea, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
 import {
   Alumno,
   AnulacionFFE,
@@ -2188,7 +2188,46 @@ export const TareasDAO = {
       ...tarea, alumnos, empresas, subtareas: SubtareasDAO.listar(id),
       etiquetas: conEtiquetaFija(etiquetasSistema(), asignados, etiquetasPorTarea('t.id = ?', id).get(id) ?? []),
       asignados,
+      vinculo: TareasDAO.vinculo(tarea),
     };
+  },
+
+  /**
+   * GF-117: el convenio o la relacion a cuyo detalle lleva una tarea
+   * automatica. Las del plan formativo, el seguimiento y la valoracion son del
+   * alumno: llevan a su relacion. Las de match aun no tienen ninguno.
+   */
+  vinculo: (tarea: Pick<Tarea, 'origenTipo' | 'origenId'>): VinculoTarea | null => {
+    const { origenTipo, origenId } = tarea;
+    if (!origenTipo || !origenId) return null;
+    if (origenTipo === 'convenio' || origenTipo === 'relacion') {
+      const tabla = origenTipo === 'convenio' ? 'convenios' : 'relaciones';
+      return db.prepare(`SELECT 1 FROM ${tabla} WHERE id = ?`).get(origenId) ? { tipo: origenTipo, id: origenId } : null;
+    }
+    if ((DOCUMENTOS_ALUMNO as string[]).includes(origenTipo)) {
+      const a = db.prepare('SELECT relacionId FROM alumnos WHERE id = ?').get(origenId) as { relacionId: number | null } | undefined;
+      return a?.relacionId ? { tipo: 'relacion', id: a.relacionId } : null;
+    }
+    return null;
+  },
+
+  /**
+   * GF-117: las tareas automaticas de un convenio, o de una relacion (la suya
+   * y las de los documentos de sus alumnos). Primero las pendientes.
+   */
+  vinculadas: (tipo: 'convenio' | 'relacion', id: number): TareaVinculada[] => {
+    const campos = 'id, titulo, estado, origenTipo, fechaVencimiento';
+    const orden = "ORDER BY estado = 'REALIZADA', id";
+    if (tipo === 'convenio') {
+      return db.prepare(`SELECT ${campos} FROM tareas WHERE origenTipo = 'convenio' AND origenId = ? ${orden}`).all(id) as TareaVinculada[];
+    }
+    const docs = DOCUMENTOS_ALUMNO.map(() => '?').join(', ');
+    return db.prepare(`
+      SELECT ${campos} FROM tareas
+      WHERE (origenTipo = 'relacion' AND origenId = ?)
+         OR (origenTipo IN (${docs}) AND origenId IN (SELECT id FROM alumnos WHERE relacionId = ?))
+      ${orden}
+    `).all(id, ...DOCUMENTOS_ALUMNO, id) as TareaVinculada[];
   },
 
   /**

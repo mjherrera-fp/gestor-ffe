@@ -570,3 +570,49 @@ describe('procesos iniciados a mano desde Relaciones (GF-116)', () => {
     expect(t.asignados.map((a: any) => a.tipo)).toEqual(['profesor']);
   });
 });
+
+describe('tareas vinculadas a su convenio y su relación (GF-117)', () => {
+  const dentroDe = (dias: number) => new Date(Date.now() + dias * 86_400_000).toISOString().slice(0, 10);
+  const vinculadas = async (tipo: string, id: number) =>
+    (await (await pedir(`/api/tareas/vinculadas?tipo=${tipo}&id=${id}`)).json()).map((t: any) => `${t.origenTipo}:${t.estado}`);
+  const detalle = async (id: number) => (await pedir(`/api/tareas/${id}`)).json();
+
+  it('la tarea lleva a su convenio o su relación, y estos listan sus tareas', async () => {
+    const alumnoId = (await crear('/api/alumnos', {
+      nombre: 'Vinculo', apellidos: 'Prueba', dni: '00000097T', numSS: '000000000000970', tlfn: '600000097',
+      emailEduca: 'v@educa.local', emailPersonal: 'v@personal.local', fechaNacimiento: '2005-01-01',
+      totalHorasFFE: 100, cursoId: ids.curso,
+    })).id;
+    const convenio = (estado: string) => ({ convenio: {
+      empresaId: ids.empresa, cursoId: ids.curso, centroId: ids.centro, numConvenio: 'CV-117', fechaConvenio: '2025-09-01', estado,
+    } });
+    const convenioId = (await crear('/api/convenios', convenio('PENDIENTE_ENVIAR'))).id;
+    const [tConvenio] = await (await pedir(`/api/tareas/vinculadas?tipo=convenio&id=${convenioId}`)).json();
+    expect(await vinculadas('convenio', convenioId)).toEqual(['convenio:PENDIENTE']);
+    expect((await detalle(tConvenio.id)).vinculo).toEqual({ tipo: 'convenio', id: convenioId });
+    // Completado, su tarea queda realizada y sigue en la lista.
+    await pedir(`/api/convenios/${convenioId}`, 'PUT', convenio('COMPLETADO'));
+    expect(await vinculadas('convenio', convenioId)).toEqual(['convenio:REALIZADA']);
+
+    const relacionId = (await crear('/api/relaciones-alumnos', {
+      convenioId, tutorEmpresaId: ids.tutor, numRelacion: 'R-117', estado: 'PENDIENTE_ENVIAR_EMPRESA', horario: {},
+      alumnos: [{ id: alumnoId, totalHorasFFE: 100, fechaInicio: dentroDe(-10), fechaFin: dentroDe(90), festivosPersonalizados: [] }],
+    })).id;
+    await pedir(`/api/alumnos/${alumnoId}/estado-seguimiento`, 'PUT', { estadoSeguimiento: 'ENVIADO_A_EMPRESA' });
+
+    expect(await vinculadas('relacion', relacionId)).toEqual(['relacion:PENDIENTE', 'seguimiento:PENDIENTE']);
+    const [tRelacion, tSeguimiento] = await (await pedir(`/api/tareas/vinculadas?tipo=relacion&id=${relacionId}`)).json();
+    expect((await detalle(tRelacion.id)).vinculo).toEqual({ tipo: 'relacion', id: relacionId });
+    // Las de los documentos del alumno llevan a su relacion.
+    expect((await detalle(tSeguimiento.id)).vinculo).toEqual({ tipo: 'relacion', id: relacionId });
+
+    // Las realizadas siguen en la lista, al final.
+    await pedir(`/api/alumnos/${alumnoId}/estado-seguimiento`, 'PUT', { estadoSeguimiento: 'RECIBIDO' });
+    expect(await vinculadas('relacion', relacionId)).toEqual(['relacion:PENDIENTE', 'seguimiento:REALIZADA']);
+
+    // Una tarea a mano no lleva a ningún sitio.
+    const aMano = (await crear('/api/tareas', { titulo: 'A mano' })).id;
+    expect((await detalle(aMano)).vinculo).toBeNull();
+    expect((await pedir('/api/tareas/vinculadas?tipo=otro&id=1')).status).toBe(400);
+  });
+});

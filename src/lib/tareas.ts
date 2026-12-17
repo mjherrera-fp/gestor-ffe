@@ -236,6 +236,20 @@ export interface TareaDetalle extends Tarea {
   subtareas: Subtarea[];
   etiquetas: Etiqueta[];
   asignados: AsignadoResumen[];
+  /** GF-117: el convenio o la relacion de la que sale, para saltar a su detalle. */
+  vinculo?: VinculoTarea | null;
+}
+
+/** GF-117: la pantalla de detalle a la que lleva una tarea automatica. */
+export interface VinculoTarea { tipo: 'convenio' | 'relacion'; id: number }
+
+/** GF-117: una tarea en el detalle de su convenio o su relacion. */
+export interface TareaVinculada {
+  id: number;
+  titulo: string;
+  estado: EstadoTarea;
+  origenTipo: OrigenTarea;
+  fechaVencimiento: string | null;
 }
 
 export type DestinoRapido = 'profesor' | 'empresa' | 'alumnos';

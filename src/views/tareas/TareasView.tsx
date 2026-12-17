@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Building2, CalendarClock, CheckCircle2, Circle, ClipboardList, ListChecks, Loader2, Plus, Search, UserCheck, Users } from 'lucide-react';
 import { CustomSelect } from '../../components/CustomSelect.tsx';
 import { LimpiarBusqueda } from '../../components/LimpiarBusqueda.tsx';
 import { Title } from '../../components/Title.tsx';
 import { ConfirmarEliminarModal } from '../../components/ConfirmarEliminarModal.tsx';
-import { ASIGNADO_PROFESOR, claveAsignado, cumpleFiltroAsignado, cumpleFiltroFecha, FILTROS_ASIGNADO_TIPO, MODOS_FILTRO_FECHA, type ModoFiltroFecha, fechaCorta, localISO, tareaVencida, TIPOS_ASIGNADO, type AsignadoResumen, type Etiqueta, type EstadoTarea, type TareaDetalle, type TareaListado } from '../../lib/tareas.ts';
+import { ASIGNADO_PROFESOR, claveAsignado, cumpleFiltroAsignado, cumpleFiltroFecha, FILTROS_ASIGNADO_TIPO, MODOS_FILTRO_FECHA, type ModoFiltroFecha, fechaCorta, localISO, tareaVencida, TIPOS_ASIGNADO, type AsignadoResumen, type Etiqueta, type EstadoTarea, type TareaDetalle, type TareaListado, type VinculoTarea } from '../../lib/tareas.ts';
 import { EtiquetaChip } from './components/EtiquetaChip.tsx';
 import { TareaDetallePanel } from './components/TareaDetallePanel.tsx';
 import { TareaFormModal } from './components/TareaFormModal.tsx';
@@ -17,6 +17,8 @@ interface Props {
   onAvisosCambiados: () => void;
   /** Tarea a abrir al entrar (desde el aviso de vencimiento). */
   tareaInicialId?: number | null;
+  /** GF-117: abrir el convenio o la relacion de una tarea automatica. */
+  onIrAVinculo?: (vinculo: VinculoTarea) => void;
 }
 
 const CLAVE_PROFESOR = claveAsignado(ASIGNADO_PROFESOR);
@@ -43,7 +45,7 @@ function Vencimiento({ tarea }: { tarea: TareaListado }) {
  * Gestor de tareas (GF-78): listado de pendientes (o de realizadas), el
  * detalle de la elegida con sus alumnos y empresas, y el alta y edicion.
  */
-export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId }: Props) {
+export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId, onIrAVinculo }: Props) {
   const [vista, setVista] = useState<EstadoTarea>('PENDIENTE');
   const [tareas, setTareas] = useState<TareaListado[]>([]);
   const [cargando, setCargando] = useState(true);
@@ -99,9 +101,17 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
   }, [vista, seleccionadaId, cargarTareas, cargarDetalle]);
 
   // Al llegar desde un aviso con la vista ya montada.
+  // GF-117: o desde un convenio o una relacion, que puede ser ya realizada: al
+  // cargarla se pasa a su pestana, una sola vez.
+  const ajustarVista = useRef(false);
   useEffect(() => {
-    if (tareaInicialId) { setVista('PENDIENTE'); setSeleccionadaId(tareaInicialId); }
+    if (tareaInicialId) { setVista('PENDIENTE'); setSeleccionadaId(tareaInicialId); ajustarVista.current = true; }
   }, [tareaInicialId]);
+  useEffect(() => {
+    if (!ajustarVista.current || !detalle || detalle.id !== tareaInicialId) return;
+    ajustarVista.current = false;
+    if (detalle.estado !== vista) setVista(detalle.estado);
+  }, [detalle, tareaInicialId, vista]);
 
   useEffect(() => {
     fetch(`/api/alumnos?cursoId=${cursoId}`)
@@ -409,6 +419,7 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
               etiquetas={etiquetas}
               onCamposCambiados={() => { cargarTareas(vista); cargarDetalle(seleccionadaId); }}
               onBorrar={() => setAEliminar(detalle)}
+              onIrAVinculo={onIrAVinculo}
             />
           ) : (
             <div className="p-10 text-center">

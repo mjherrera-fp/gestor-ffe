@@ -1,4 +1,4 @@
-import React, {useState} from 'react';
+import React, {useEffect, useRef, useState} from 'react';
 import {Trash2, X} from 'lucide-react';
 
 import {useConvenios, ConvenioExtendido} from './hooks/useConvenios.ts';
@@ -17,11 +17,29 @@ interface Props {
   onGoToConfig?: () => void;
   /** GF-89: abre el alta de convenio con esta empresa ya elegida. */
   preloadEmpresaId?: number | null;
+  /** GF-117: convenio a marcar al llegar desde su tarea. */
+  convenioInicialId?: number | null;
+  /** GF-117: abrir una tarea del convenio en Tareas. */
+  onAbrirTarea?: (tareaId: number) => void;
 }
 
-export default function ConveniosView({cursoId, centroId, detalleAcademicoId, onGoToConfig, preloadEmpresaId}: Props) {
+export default function ConveniosView({cursoId, centroId, detalleAcademicoId, onGoToConfig, preloadEmpresaId, convenioInicialId, onAbrirTarea}: Props) {
   const emailHabilitado = useEmailHabilitado();
   const ctx = useConvenios(cursoId, centroId, preloadEmpresaId);
+
+  // GF-117: al llegar desde una tarea, se marca su convenio en cuanto carga la
+  // lista, una sola vez.
+  const marcado = useRef<number | null>(null);
+  useEffect(() => {
+    if (!convenioInicialId || marcado.current === convenioInicialId) return;
+    const convenio = ctx.convenios.find(c => c.id === convenioInicialId);
+    if (!convenio) return;
+    marcado.current = convenioInicialId;
+    ctx.setSelectedConvenio(convenio);
+    // La fila visible: la tabla o, en pantalla estrecha, la tarjeta.
+    requestAnimationFrame(() => [...document.querySelectorAll<HTMLElement>(`[data-convenio-id="${convenioInicialId}"]`)]
+      .find(el => el.offsetParent)?.scrollIntoView({block: 'nearest'}));
+  }, [convenioInicialId, ctx.convenios]);
   const [calendarioConvenio, setCalendarioConvenio] = useState<ConvenioExtendido | null>(null);
 
   return (
@@ -62,6 +80,7 @@ export default function ConveniosView({cursoId, centroId, detalleAcademicoId, on
           onAdvanceStatus={ctx.advanceStatus}
           onMoveBackStatus={ctx.moveBackStatus}
           onChangeFirma={ctx.updateFirma}
+          onAbrirTarea={onAbrirTarea}
         />
       </div>
 

@@ -4,6 +4,7 @@ import { ConvenioEstado, ConvenioEstadoLabels, FirmaTipo, FirmaTipoLabels } from
 import { Title } from '../../../components/Title.tsx';
 import { Copiable } from '../../../components/Copiable.tsx';
 import { ConvenioExtendido } from '../hooks/useConvenios.ts';
+import { TareasVinculadas } from '../../../components/TareasVinculadas.tsx';
 import { getStatusButton } from '../utils/conveniosUtils.ts';
 
 interface ConvenioDetalleProps {
@@ -11,6 +12,8 @@ interface ConvenioDetalleProps {
   onAdvanceStatus:  (c: ConvenioExtendido) => void;
   onMoveBackStatus: (c: ConvenioExtendido) => void;
   onChangeFirma: (c: ConvenioExtendido, t: FirmaTipo) => void;
+  /** GF-117: abrir una tarea del convenio en Tareas. */
+  onAbrirTarea?: (tareaId: number) => void;
 }
 
 const FIRMA_CICLO: FirmaTipo[] = [FirmaTipo.SIN_ASIGNAR, FirmaTipo.DIGITAL, FirmaTipo.MANUAL];
@@ -41,7 +44,7 @@ function FirmaSelector({ value, onChange }: { value?: FirmaTipo; onChange: (v: F
 }
 
 export function ConvenioDetalle({
-  selectedConvenio, onAdvanceStatus, onMoveBackStatus, onChangeFirma,
+  selectedConvenio, onAdvanceStatus, onMoveBackStatus, onChangeFirma, onAbrirTarea,
 }: ConvenioDetalleProps) {
 
   if (!selectedConvenio) {
@@ -90,6 +93,11 @@ export function ConvenioDetalle({
           <div className="text-[10px] font-bold text-text-muted uppercase tracking-widest mb-1">Empresa Colaboradora</div>
           <div className="text-sm font-bold text-text-main"><Copiable texto={selectedConvenio.empresaNombre} /></div>
         </div>
+
+        {/* GF-117: su tarea automatica. */}
+        {onAbrirTarea && selectedConvenio.id && (
+          <TareasVinculadas tipo="convenio" id={selectedConvenio.id} refresco={selectedConvenio.estado} onAbrirTarea={onAbrirTarea} />
+        )}
 
         {/* Acciones de estado */}
         <div className="pt-6 border-t border-border-base">
