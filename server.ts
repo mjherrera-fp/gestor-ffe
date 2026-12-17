@@ -995,18 +995,20 @@ async function startServer() {
     const anterior = AlumnoDAO.getById(id);
     AlumnoDAO.update(id, req.body);
     // GF-81: si cambia el estado de un documento, su tarea le sigue (o se crea).
+    // GF-116: lo cambia el usuario, asi que se crea aunque no toque por plazo.
+    const cambia = (antes: string | undefined, ahora: unknown) => ahora !== undefined && antes !== ahora;
     sincronizarTareaAutomatica(() => TareasDAO.sincronizarDocumentosAlumno(id, {
-      plan_formativo: !!anterior && anterior.estadoPlanFormativo !== req.body.estadoPlanFormativo,
-      seguimiento: !!anterior && anterior.estadoSeguimiento !== req.body.estadoSeguimiento,
-      valoracion: !!anterior && anterior.estadoValoracion !== req.body.estadoValoracion,
-    }));
+      plan_formativo: !!anterior && cambia(anterior.estadoPlanFormativo, req.body.estadoPlanFormativo),
+      seguimiento: !!anterior && cambia(anterior.estadoSeguimiento, req.body.estadoSeguimiento),
+      valoracion: !!anterior && cambia(anterior.estadoValoracion, req.body.estadoValoracion),
+    }, undefined, true));
     res.json({ success: true });
   });
   app.put('/api/alumnos/:id/estado-plan-formativo', (req, res) => {
     const old = AlumnoDAO.getById(Number(req.params.id));
     AlumnoDAO.updateEstadoPlanFormativo(Number(req.params.id), req.body.estadoPlanFormativo);
     sincronizarTareaAutomatica(() => TareasDAO.sincronizarDocumentosAlumno(Number(req.params.id),
-      { plan_formativo: !!old && old.estadoPlanFormativo !== req.body.estadoPlanFormativo }));
+      { plan_formativo: !!old && old.estadoPlanFormativo !== req.body.estadoPlanFormativo }, undefined, true));
     try {
       if (old) HistoricoDAO.logCambioEstado('plan_formativo', old.estadoPlanFormativo, req.body.estadoPlanFormativo, Number(req.params.id));
     } catch {}
@@ -1016,7 +1018,7 @@ async function startServer() {
     const old = AlumnoDAO.getById(Number(req.params.id));
     AlumnoDAO.updateEstadoSeguimiento(Number(req.params.id), req.body.estadoSeguimiento);
     sincronizarTareaAutomatica(() => TareasDAO.sincronizarDocumentosAlumno(Number(req.params.id),
-      { seguimiento: !!old && old.estadoSeguimiento !== req.body.estadoSeguimiento }));
+      { seguimiento: !!old && old.estadoSeguimiento !== req.body.estadoSeguimiento }, undefined, true));
     try {
       if (old) HistoricoDAO.logCambioEstado('seguimiento', old.estadoSeguimiento, req.body.estadoSeguimiento, Number(req.params.id));
     } catch {}
@@ -1026,7 +1028,7 @@ async function startServer() {
     const old = AlumnoDAO.getById(Number(req.params.id));
     AlumnoDAO.updateEstadoValoracion(Number(req.params.id), req.body.estadoValoracion);
     sincronizarTareaAutomatica(() => TareasDAO.sincronizarDocumentosAlumno(Number(req.params.id),
-      { valoracion: !!old && old.estadoValoracion !== req.body.estadoValoracion }));
+      { valoracion: !!old && old.estadoValoracion !== req.body.estadoValoracion }, undefined, true));
     try {
       if (old) HistoricoDAO.logCambioEstado('valoracion', old.estadoValoracion, req.body.estadoValoracion, Number(req.params.id));
     } catch {}

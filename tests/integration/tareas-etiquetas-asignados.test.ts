@@ -494,3 +494,79 @@ describe('asignación automática según el estado (GF-109)', () => {
     }
   });
 });
+
+describe('procesos iniciados a mano desde Relaciones (GF-116)', () => {
+  const tareaDe = async (origenTipo: string, origenId: number) => {
+    const lista = await (await pedir('/api/tareas?estado=PENDIENTE')).json();
+    return lista.find((x: any) => x.origenTipo === origenTipo && x.origenId === origenId);
+  };
+  const dentroDe = (dias: number) => new Date(Date.now() + dias * 86_400_000).toISOString().slice(0, 10);
+
+  it('crean su tarea, con su asignación, aunque aún no toque por plazo', async () => {
+    const alumnoId = (await crear('/api/alumnos', {
+      nombre: 'Manual', apellidos: 'Prueba', dni: '00000099T', numSS: '000000000000990', tlfn: '600000099',
+      emailEduca: 'm@educa.local', emailPersonal: 'm@personal.local', fechaNacimiento: '2005-01-01',
+      totalHorasFFE: 100, cursoId: ids.curso,
+    })).id;
+    const convenioId = (await crear('/api/convenios', { convenio: {
+      empresaId: ids.empresa, cursoId: ids.curso, centroId: ids.centro, numConvenio: 'CV-116', fechaConvenio: '2025-09-01', estado: 'COMPLETADO',
+    } })).id;
+    // Relacion sin validar y que acaba dentro de tres meses: nada se crea solo.
+    await crear('/api/relaciones-alumnos', {
+      convenioId, tutorEmpresaId: ids.tutor, numRelacion: 'R-116', estado: 'PENDIENTE_ENVIAR_EMPRESA', horario: {},
+      alumnos: [{ id: alumnoId, totalHorasFFE: 100, fechaInicio: dentroDe(-10), fechaFin: dentroDe(90), festivosPersonalizados: [] }],
+    });
+    for (const doc of ['plan_formativo', 'seguimiento', 'valoracion']) expect(await tareaDe(doc, alumnoId)).toBeUndefined();
+
+    await pedir(`/api/alumnos/${alumnoId}/estado-plan-formativo`, 'PUT', { estadoPlanFormativo: 'PENDIENTE_FIRMAR_ESTUDIANTE' });
+    await pedir(`/api/alumnos/${alumnoId}/estado-seguimiento`, 'PUT', { estadoSeguimiento: 'ENVIADO_A_EMPRESA' });
+    await pedir(`/api/alumnos/${alumnoId}/estado-valoracion`, 'PUT', { estadoValoracion: 'ENVIADO_A_EMPRESA' });
+
+    const asignados = async (doc: string) => (await tareaDe(doc, alumnoId))?.asignados.map((a: any) => `${a.tipo}:${a.nombre}`);
+    expect(await asignados('plan_formativo')).toEqual(['alumno:Manual Prueba']);
+    expect(await asignados('seguimiento')).toEqual(['empresa:Acme']);
+    expect(await asignados('valoracion')).toEqual(['empresa:Acme']);
+    expect((await tareaDe('seguimiento', alumnoId)).titulo).toMatch(/^Gestionar seguimiento de Manual Prueba en estado/);
+
+    // Al avanzar, la misma tarea sigue al estado.
+    const seguimiento = (await tareaDe('seguimiento', alumnoId)).id;
+    await pedir(`/api/alumnos/${alumnoId}/estado-plan-formativo`, 'PUT', { estadoPlanFormativo: 'PENDIENTE_ENVIAR_EMPRESA' });
+    expect(await asignados('plan_formativo')).toEqual(['profesor:Profe De Prueba']);
+
+    // Devueltos al estado inicial fuera de plazo, sus tareas se quitan.
+    await pedir(`/api/alumnos/${alumnoId}/estado-seguimiento`, 'PUT', { estadoSeguimiento: 'PENDIENTE' });
+    expect(await tareaDe('seguimiento', alumnoId)).toBeUndefined();
+    expect((await pedir(`/api/tareas/${seguimiento}`)).status).toBe(404);
+    await pedir(`/api/alumnos/${alumnoId}/estado-plan-formativo`, 'PUT', { estadoPlanFormativo: 'PENDIENTE_FIRMAR_ESTUDIANTE' });
+    await pedir(`/api/alumnos/${alumnoId}/estado-plan-formativo`, 'PUT', { estadoPlanFormativo: 'PENDIENTE_ENVIAR_ESTUDIANTE' });
+    expect(await tareaDe('plan_formativo', alumnoId)).toBeUndefined();
+    // La valoracion no se ha tocado: sigue.
+    expect(await asignados('valoracion')).toEqual(['empresa:Acme']);
+    // Y se pueden volver a iniciar.
+    await pedir(`/api/alumnos/${alumnoId}/estado-seguimiento`, 'PUT', { estadoSeguimiento: 'ENVIADO_A_EMPRESA' });
+    expect(await asignados('seguimiento')).toEqual(['empresa:Acme']);
+  });
+
+  it('devueltos al estado inicial dentro de plazo, la tarea se queda', async () => {
+    const alumnoId = (await crear('/api/alumnos', {
+      nombre: 'Plazo', apellidos: 'Prueba', dni: '00000098T', numSS: '000000000000980', tlfn: '600000098',
+      emailEduca: 'p@educa.local', emailPersonal: 'p@personal.local', fechaNacimiento: '2005-01-01',
+      totalHorasFFE: 100, cursoId: ids.curso,
+    })).id;
+    const convenioId = (await crear('/api/convenios', { convenio: {
+      empresaId: ids.empresa, cursoId: ids.curso, centroId: ids.centro, numConvenio: 'CV-116b', fechaConvenio: '2025-09-01', estado: 'COMPLETADO',
+    } })).id;
+    // Acaba dentro de diez dias: el seguimiento ya toca.
+    await crear('/api/relaciones-alumnos', {
+      convenioId, tutorEmpresaId: ids.tutor, numRelacion: 'R-116b', estado: 'PENDIENTE_ENVIAR_EMPRESA', horario: {},
+      alumnos: [{ id: alumnoId, totalHorasFFE: 100, fechaInicio: dentroDe(-30), fechaFin: dentroDe(10), festivosPersonalizados: [] }],
+    });
+    await pedir(`/api/alumnos/${alumnoId}/estado-seguimiento`, 'PUT', { estadoSeguimiento: 'ENVIADO_A_EMPRESA' });
+    const id = (await tareaDe('seguimiento', alumnoId)).id;
+    await pedir(`/api/alumnos/${alumnoId}/estado-seguimiento`, 'PUT', { estadoSeguimiento: 'PENDIENTE' });
+    const t = await tareaDe('seguimiento', alumnoId);
+    expect(t.id).toBe(id);
+    expect(t.titulo).toMatch(/en estado Pendiente/);
+    expect(t.asignados.map((a: any) => a.tipo)).toEqual(['profesor']);
+  });
+});

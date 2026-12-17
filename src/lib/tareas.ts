@@ -31,6 +31,13 @@ export type OrigenTarea = 'convenio' | 'relacion' | DocumentoAlumno | OrigenMatc
 
 export const DOCUMENTOS_ALUMNO: DocumentoAlumno[] = ['plan_formativo', 'seguimiento', 'valoracion'];
 
+/** El estado con el que empieza cada documento del alumno (GF-116). */
+export const ESTADO_INICIAL_DOCUMENTO: Record<DocumentoAlumno, string> = {
+  plan_formativo: 'PENDIENTE_ENVIAR_ESTUDIANTE',
+  seguimiento: 'PENDIENTE',
+  valoracion: 'PENDIENTE',
+};
+
 export const NOMBRE_ORIGEN: Record<OrigenTarea, string> = {
   convenio: 'Convenio',
   relacion: 'Relación',

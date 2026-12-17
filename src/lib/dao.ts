@@ -4,7 +4,7 @@ import { contarDiasCotizacion } from './seguridadSocial.ts';
 import type { Enlace } from './enlaces.ts';
 import type { Adenda } from './adendas.ts';
 import { claveTipo, type OtroDocumento, type TipoDocumento } from './otrosDocumentos.ts';
-import { asignadosAutomaticos, calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, etiquetaDeAsignacion, ordenarSubtareas, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, fusionarCambiosTarea, type CambiosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, ESTADO_MATCH, tareaDeConvenio, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
+import { asignadosAutomaticos, calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, ESTADO_INICIAL_DOCUMENTO, etiquetaDeAsignacion, ordenarSubtareas, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, fusionarCambiosTarea, type CambiosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, ESTADO_MATCH, tareaDeConvenio, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
 import type { AlumnoDocumentos, OrigenMatch, Subtarea, DatosTarea, Etiqueta, Asignado, AsignadoResumen, DatosTareaAutomatica, DocumentoAlumno, EstadoTarea, OrigenTarea, Tarea, TareaDetalle, TareaListado, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
 import {
   Alumno,
@@ -2683,8 +2683,14 @@ export const TareasDAO = {
    * valoracion a un mes o menos del fin. Las que ya existen siguen el estado
    * del documento. Sin relacion (ha salido de ella, anulacion o borrado), se
    * quitan las pendientes.
+   *
+   * GF-116: con `manual` (el estado lo ha cambiado el usuario, p. ej. al
+   * iniciar el proceso desde Relaciones) se crean sin esperar a esos plazos.
+   * Y si lo devuelve a su estado inicial fuera de plazo, se quita la tarea: se
+   * habia iniciado antes de tiempo. Dentro de plazo se queda, como si la
+   * hubiera creado la aplicacion.
    */
-  sincronizarDocumentosAlumno: (alumnoId: number, crear: Partial<Record<DocumentoAlumno, boolean>>, hoy: string = localISO()) => {
+  sincronizarDocumentosAlumno: (alumnoId: number, crear: Partial<Record<DocumentoAlumno, boolean>>, hoy: string = localISO(), manual = false) => {
     const a = db.prepare(`
       SELECT a.id AS alumnoId, a.nombre, a.apellidos, a.fechaFin, a.relacionId,
         a.estadoPlanFormativo, a.estadoSeguimiento, a.estadoValoracion,
@@ -2700,13 +2706,18 @@ export const TareasDAO = {
       for (const doc of DOCUMENTOS_ALUMNO) TareasDAO.quitarAutomaticas(doc, alumnoId);
       return;
     }
-    const puede: Record<DocumentoAlumno, boolean> = {
-      plan_formativo: !!crear.plan_formativo && TareasDAO.relacionFinalizada(a.relacionId),
-      seguimiento: !!crear.seguimiento && enPlazoSeguimiento(a.fechaFin, hoy),
-      valoracion: !!crear.valoracion && enPlazoSeguimiento(a.fechaFin, hoy),
+    const enPlazo: Record<DocumentoAlumno, boolean> = {
+      plan_formativo: TareasDAO.relacionFinalizada(a.relacionId),
+      seguimiento: enPlazoSeguimiento(a.fechaFin, hoy),
+      valoracion: enPlazoSeguimiento(a.fechaFin, hoy),
     };
     for (const doc of DOCUMENTOS_ALUMNO) {
-      TareasDAO.sincronizarAutomatica(doc, alumnoId, tareaDeDocumento(doc, a), puede[doc], hoy);
+      const datos = tareaDeDocumento(doc, a);
+      if (manual && crear[doc] && !enPlazo[doc] && datos.estado === ESTADO_INICIAL_DOCUMENTO[doc]) {
+        TareasDAO.quitarAutomaticas(doc, alumnoId);
+        continue;
+      }
+      TareasDAO.sincronizarAutomatica(doc, alumnoId, datos, !!crear[doc] && (manual || enPlazo[doc]), hoy);
     }
   },
 
