@@ -19,6 +19,8 @@ Para crear una relación:
 7. Define las **horas FFE** y la **fecha de inicio** para cada alumno.
 8. Selecciona el **estado de tramitación**.
 
+Al pasar el ratón por las fechas, las horas FFE, las jornadas previstas y las horas del horario (generales y de cada día) aparece el icono para copiar su valor. Las fechas se copian como se leen, dd/mm/aaaa.
+
 > `[IMAGEN: Modal de creación de relación con campos de convenio, tutor, horario y alumnos]`
 
 ## 9.2 Horario semanal
