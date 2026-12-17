@@ -326,10 +326,15 @@ function buildPaginacion(baseSql: string, countSql: string, params: any[], filtr
 interface PaginacionResultado<T> {
   data: T[];
   total: number;
+  /** GF-119: todos los registros, sin filtros, para el «10 de 25». */
+  totalSinFiltros?: number;
   page: number;
   limit: number;
   totalPages: number;
 }
+
+const contarTabla = (tabla: string): number =>
+  (db.prepare(`SELECT count(*) AS n FROM ${tabla}`).get() as { n: number }).n;
 
 export const HistoricoDAO = {
   logComunicacion(para: string, cc: string, cco: string, asunto: string, cuerpo: string, ficheros: string[]): void {
@@ -407,7 +412,7 @@ export const HistoricoDAO = {
     const countSql = `SELECT count(*) as total FROM historico_comunicaciones${where}`;
     const { sql, countParams, total, page, limit } = buildPaginacion(baseSql, countSql, params, filtros);
     const data = db.prepare(sql).all(...countParams, limit, (page - 1) * limit) as any[];
-    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+    return { data, total, page, limit, totalPages: Math.ceil(total / limit), totalSinFiltros: contarTabla('historico_comunicaciones') };
   },
 
   getOperacionesConvenio(filtros: PaginacionFiltros): PaginacionResultado<{
@@ -434,7 +439,7 @@ export const HistoricoDAO = {
     const countSql = `SELECT count(*) as total FROM historico_operaciones_convenio${where}`;
     const { sql, countParams, total, page, limit } = buildPaginacion(baseSql, countSql, params, filtros);
     const data = db.prepare(sql).all(...countParams, limit, (page - 1) * limit) as any[];
-    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+    return { data, total, page, limit, totalPages: Math.ceil(total / limit), totalSinFiltros: contarTabla('historico_operaciones_convenio') };
   },
 
   getOperacionesRelacion(filtros: PaginacionFiltros): PaginacionResultado<{
@@ -461,7 +466,7 @@ export const HistoricoDAO = {
     const countSql = `SELECT count(*) as total FROM historico_operaciones_relacion${where}`;
     const { sql, countParams, total, page, limit } = buildPaginacion(baseSql, countSql, params, filtros);
     const data = db.prepare(sql).all(...countParams, limit, (page - 1) * limit) as any[];
-    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+    return { data, total, page, limit, totalPages: Math.ceil(total / limit), totalSinFiltros: contarTabla('historico_operaciones_relacion') };
   },
 
   getCambiosEstado(filtros: PaginacionFiltros): PaginacionResultado<{
@@ -489,7 +494,7 @@ export const HistoricoDAO = {
     const countSql = `SELECT count(*) as total FROM historico_cambios_estado${where}`;
     const { sql, countParams, total, page, limit } = buildPaginacion(baseSql, countSql, params, filtros);
     const data = db.prepare(sql).all(...countParams, limit, (page - 1) * limit) as any[];
-    return { data, total, page, limit, totalPages: Math.ceil(total / limit) };
+    return { data, total, page, limit, totalPages: Math.ceil(total / limit), totalSinFiltros: contarTabla('historico_cambios_estado') };
   },
 
   getAnulacionesFFE(filtros: PaginacionFiltros): PaginacionResultado<AnulacionFFE> {
@@ -519,7 +524,7 @@ export const HistoricoDAO = {
     const countSql = `SELECT count(*) as total FROM historico_anulaciones_ffe${where}`;
     const { sql, countParams, total, page, limit } = buildPaginacion(baseSql, countSql, params, filtros);
     const data = db.prepare(sql).all(...countParams, limit, (page - 1) * limit) as any[];
-    return { data: data.map(mapAnulacionRow), total, page, limit, totalPages: Math.ceil(total / limit) };
+    return { data: data.map(mapAnulacionRow), total, page, limit, totalPages: Math.ceil(total / limit), totalSinFiltros: contarTabla('historico_anulaciones_ffe') };
   },
 
   countAnulacionesPorAlumno(alumnoIds: number[]): Record<number, number> {

@@ -1,6 +1,7 @@
 import React, { useState, useMemo } from 'react';
 import { Search } from 'lucide-react';
 import { LimpiarBusqueda } from '../../../components/LimpiarBusqueda.tsx';
+import { ContadorRegistros } from '../../../components/ContadorRegistros.tsx';
 import { SeguridadSocialData } from '../../../types/index.ts';
 import { SeguridadSocialTable } from './SeguridadSocialTable.tsx';
 
@@ -127,9 +128,8 @@ export function SeguridadSocialTab({ ctx }: { ctx: Ctx }) {
           ))}
         </div>
 
-        <p className="text-xs text-text-muted font-medium">
-          {filteredAlumnos.length} alumno{filteredAlumnos.length !== 1 ? 's' : ''}
-        </p>
+        {/* GF-119: con filtro, cuantos lo cumplen del total. */}
+        <ContadorRegistros visibles={filteredAlumnos.length} total={ctx.ssData.alumnos.length} singular="alumno" />
       </div>
 
       <SeguridadSocialTable data={filteredData} />

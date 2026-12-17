@@ -616,3 +616,14 @@ describe('tareas vinculadas a su convenio y su relación (GF-117)', () => {
     expect((await pedir('/api/tareas/vinculadas?tipo=otro&id=1')).status).toBe(400);
   });
 });
+
+describe('histórico: total sin filtros (GF-119)', () => {
+  it('devuelve los que cumplen el filtro y todos', async () => {
+    const todos = await (await pedir('/api/historico/convenios?page=1&limit=50')).json();
+    expect(todos.total).toBeGreaterThan(0);
+    expect(todos.totalSinFiltros).toBe(todos.total);
+    const borrados = await (await pedir('/api/historico/convenios?page=1&limit=50&tipoOperacion=DELETE')).json();
+    expect(borrados.total).toBeLessThan(todos.total);
+    expect(borrados.totalSinFiltros).toBe(todos.total);
+  });
+});

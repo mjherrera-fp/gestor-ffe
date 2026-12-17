@@ -20,6 +20,7 @@ export default function ComunicacionesDatView({cursoId, detalleAcademicoId}: Pro
 
             <ComunicacionesDatListado
                 items={ctx.filteredAndSortedItems}
+                totalItems={ctx.items.length}
                 selectedItem={ctx.selectedItem}
                 onSelectItem={ctx.setSelectedItem}
                 onEdit={ctx.handleEdit}

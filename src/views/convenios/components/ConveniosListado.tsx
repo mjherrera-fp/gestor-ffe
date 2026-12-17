@@ -5,9 +5,12 @@ import {CustomSelect} from '../../../components/CustomSelect.tsx';
 import {ConvenioExtendido, SortField, SortOrder} from '../hooks/useConvenios.ts';
 import {StatusBadge} from './StatusBadge.tsx';
 import {Title} from '@/src/components/Title.tsx';
+import {ContadorRegistros} from '../../../components/ContadorRegistros.tsx';
 
 interface ConveniosListadoProps {
   convenios: ConvenioExtendido[];
+  /** GF-119: todos los convenios, sin filtro. */
+  totalConvenios: number;
   selectedConvenio: ConvenioExtendido | null;
   onSelectConvenio: (c: ConvenioExtendido) => void;
   onEdit: (c: ConvenioExtendido) => void;
@@ -28,7 +31,7 @@ interface ConveniosListadoProps {
 }
 
 export function ConveniosListado({
-  convenios, selectedConvenio,
+  convenios, selectedConvenio, totalConvenios,
                                    onSelectConvenio, onEdit, onDeleteRequest, onNew, onUploadDocument, onCalendar, onEmail, conveniosUrl,
   listSearchTerm, onListSearchChange,
   statusFilter, onStatusFilterChange,
@@ -57,9 +60,12 @@ export function ConveniosListado({
             <div className="p-2 rounded-lg bg-primary/10 text-primary">
               <FileText className="h-5 w-5" />
             </div>
-            <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest">
-              Listado de Convenios
-            </span>
+            <div>
+              <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest">
+                Listado de Convenios
+              </span>
+              <ContadorRegistros visibles={convenios.length} total={totalConvenios} singular="convenio" className="text-primary" />
+            </div>
           </div>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
             {conveniosUrl && (

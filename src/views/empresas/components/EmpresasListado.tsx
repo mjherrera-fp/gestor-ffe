@@ -30,10 +30,12 @@ interface EmpresasListadoProps {
   onFilterContactadoChange: (v: 'todas' | 'contactada' | 'no_contactada') => void;
   cursosUnicos: string[];
   seleccion: Seleccion;
+  /** GF-119: todas las empresas, sin filtro. */
+  totalEmpresas: number;
 }
 
 export function EmpresasListado({
-  empresas, selectedEmpresa,
+  empresas, selectedEmpresa, totalEmpresas,
   searchTerm, onSearchChange,
   onSelectEmpresa, onEdit, onDeleteRequest,
   onIndividualEmail,
@@ -173,6 +175,7 @@ export function EmpresasListado({
             estado={seleccion.estado}
             seleccionadas={seleccion.seleccionadas.length}
             totalVisibles={seleccion.totalVisibles}
+            total={totalEmpresas}
             nombre="empresa"
             femenino
             onTodas={seleccion.seleccionarTodas}

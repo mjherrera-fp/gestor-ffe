@@ -3,6 +3,7 @@ import { Search, X, Send, Briefcase, Trophy, CheckCircle2, Minus } from 'lucide-
 import { Alumno, Empresa } from '../../../types/index.ts';
 import { Interesado, MatchResult } from '../hooks/useIntereses.ts';
 import { InteresesEmptyState } from './InteresesEmptyState.tsx';
+import {ContadorRegistros} from '../../../components/ContadorRegistros.tsx';
 
 // ─────────────────────────────────────────
 //  TIPOS
@@ -166,6 +167,8 @@ interface InteresesGridProps {
   selectedAlumno: Alumno | null;
   selectedAlumnoIds: number[];
   empresas: Empresa[];
+  /** GF-119: todas las empresas, sin filtro. */
+  totalEmpresas: number;
   searchEmpresa: string;
   onSearchEmpresaChange: (v: string) => void;
   isMatched: (alId: number, emId: number) => MatchResult;
@@ -174,7 +177,7 @@ interface InteresesGridProps {
 }
 
 export function InteresesGrid({
-  selectedAlumno, selectedAlumnoIds, empresas,
+  selectedAlumno, selectedAlumnoIds, empresas, totalEmpresas,
   searchEmpresa, onSearchEmpresaChange,
   isMatched, onToggle, onCreateRelacion,
 }: InteresesGridProps) {
@@ -240,6 +243,7 @@ export function InteresesGrid({
           )}
         </div>
         <div className="flex flex-col sm:items-end gap-3">
+          <ContadorRegistros visibles={empresas.length} total={totalEmpresas} singular="empresa" className="text-primary" />
           {leyenda}
           {/* Buscador empresa */}
           <div className="relative w-full sm:w-64">

@@ -209,6 +209,7 @@ export function useIntereses(cursoId: number, detalleAcademicoId?: number) {
   return {
     // Datos derivados
     filteredAlumnos, filteredEmpresas, empresas,
+    totalAlumnos: alumnos.length,
     coincidenciasPorAlumno,
     // UI
     selectedAlumno, setSelectedAlumno,

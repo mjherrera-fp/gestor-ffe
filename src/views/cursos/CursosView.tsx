@@ -6,6 +6,7 @@ import {useCursos} from './hooks/useCursos.ts';
 import {CursoFormModal} from './components/CursoFormModal.tsx';
 import {CursosMobileList} from './components/CursosMobileList.tsx';
 import {CursosTable} from './components/CursosTable.tsx';
+import {ContadorRegistros} from '../../components/ContadorRegistros.tsx';
 
 interface Props {
   cursos: Curso[];
@@ -123,9 +124,12 @@ export default function CursosView({ cursos, onUpdate }: Props) {
             <div className="p-2 rounded-lg bg-primary/10 text-primary">
               <BookOpen className="h-5 w-5"/>
             </div>
-            <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest">
-              Cursos
-            </span>
+            <div>
+              <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest">
+                Cursos
+              </span>
+              <ContadorRegistros visibles={ctx.filteredCursos.length} total={ctx.filteredCursos.length} singular="curso" className="text-primary" />
+            </div>
           </div>
         </div>
 

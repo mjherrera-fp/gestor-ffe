@@ -3,9 +3,12 @@ import { GraduationCap, Search, X, ArrowUpDown, Send, Building2, GitCompare, Che
 import { Alumno } from '../../../types/index.ts';
 import { SortField, SortOrder, FilterMatchStatus } from '../hooks/useIntereses.ts';
 import type { CoincidenciaEmpresa } from '../../../lib/interesesBusqueda.ts';
+import {ContadorRegistros} from '../../../components/ContadorRegistros.tsx';
 
 interface AlumnosSidebarProps {
   alumnos: Alumno[];
+  /** GF-119: todos los estudiantes, sin filtro. */
+  totalAlumnos: number;
   selectedAlumnoIds: number[];
   searchAlumno: string;
   onSearchChange: (v: string) => void;
@@ -28,7 +31,7 @@ interface AlumnosSidebarProps {
 }
 
 export function AlumnosSidebar({
-  alumnos, selectedAlumnoIds,
+  alumnos, totalAlumnos, selectedAlumnoIds,
   searchAlumno, onSearchChange,
   onToggleSelection, onClearSelection,
   getAlumnoStats,
@@ -50,9 +53,12 @@ export function AlumnosSidebar({
           <div className="p-2 rounded-lg bg-primary/10 text-primary">
             <GraduationCap className="h-5 w-5" />
           </div>
-          <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest">
-            Listado de Estudiantes
-          </span>
+          <div>
+            <span className="text-[10px] font-bold text-text-muted uppercase tracking-widest">
+              Listado de Estudiantes
+            </span>
+            <ContadorRegistros visibles={alumnos.length} total={totalAlumnos} singular="estudiante" className="text-primary" />
+          </div>
         </div>
         <div className="relative">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-text-muted" />

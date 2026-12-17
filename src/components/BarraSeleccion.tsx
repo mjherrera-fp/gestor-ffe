@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import type { EstadoSeleccion } from '../lib/seleccion.ts';
+import { textoContador } from '../lib/contador.ts';
 
 interface CasillaProps {
   /** `algunas` pinta la casilla a medias (indeterminada). */
@@ -40,6 +41,8 @@ interface BarraSeleccionProps {
   estado: EstadoSeleccion;
   seleccionadas: number;
   totalVisibles: number;
+  /** GF-119: todos, sin filtro; con filtro se ve "10 de 25". */
+  total?: number;
   /** "alumno" / "empresa", para los textos. */
   nombre: string;
   /** Femenino ("seleccionadas") o masculino ("seleccionados"). */
@@ -56,10 +59,9 @@ interface BarraSeleccionProps {
  * acciones sobre ellas.
  */
 export function BarraSeleccion({
-  estado, seleccionadas, totalVisibles, nombre, femenino = false, onTodas, onNinguna, children,
+  estado, seleccionadas, totalVisibles, total = totalVisibles, nombre, femenino = false, onTodas, onNinguna, children,
 }: BarraSeleccionProps) {
   const o = femenino ? 'a' : 'o';
-  const plural = (n: number) => (n === 1 ? nombre : `${nombre}s`);
 
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -69,9 +71,11 @@ export function BarraSeleccion({
           onChange={estado === 'todas' ? onNinguna : onTodas}
           etiqueta={estado === 'todas' ? `Deseleccionar tod${o}s` : `Seleccionar tod${o}s l${o}s ${nombre}s visibles`}
         />
-        {seleccionadas > 0
-          ? `${seleccionadas} de ${totalVisibles} ${plural(totalVisibles)} seleccionad${o}${seleccionadas === 1 ? '' : 's'}`
-          : `Seleccionar ${plural(2)}`}
+        {/* GF-119: siempre cuantos hay (de cuantos, si se filtra) y, aparte, los seleccionados. */}
+        <span data-contador>{textoContador(totalVisibles, total, nombre)}</span>
+        {seleccionadas > 0 && (
+          <span className="text-primary">· {seleccionadas} seleccionad{o}{seleccionadas === 1 ? '' : 's'}</span>
+        )}
       </label>
       <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-wider">
         <button
