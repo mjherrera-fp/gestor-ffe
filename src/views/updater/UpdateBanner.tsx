@@ -13,6 +13,21 @@ import { useUpdaterStatus } from './useUpdaterStatus.tsx';
 // pantalla. top-24 (96px) salva los 80px del header mas aire.
 const SUBTLE_TEXT = 'font-bold text-text-main uppercase tracking-wider';
 
+/** Enlace a las notas de la version en GitHub (se abre en el navegador). */
+function NotasVersion({ url }: { url: string }) {
+  return (
+    <a
+      href={url}
+      target="_blank"
+      rel="noopener noreferrer"
+      className="inline-flex items-center gap-1 text-[10px] font-bold text-primary hover:underline underline-offset-2 mt-1"
+    >
+      Ver notas de la versión
+      <ExternalLink className="h-3 w-3" />
+    </a>
+  );
+}
+
 export function UpdateBanner() {
   const { status, visible, dismiss, cerrarResultado } = useUpdaterStatus();
 
@@ -30,6 +45,8 @@ export function UpdateBanner() {
             <div>
               <p className="font-bold text-sm text-text-main leading-tight">Actualización completada</p>
               <p className="text-xs text-text-muted mt-0.5">Ya estás en la versión {status.version}.</p>
+              {/* GF-118: lo que trae la version recien instalada. */}
+              {status.releaseUrl && <NotasVersion url={status.releaseUrl} />}
             </div>
           </div>
           <button onClick={cerrarResultado} className="text-text-muted hover:text-text-main p-1 -m-1" aria-label="Cerrar">
@@ -97,17 +114,7 @@ export function UpdateBanner() {
                     ? `La versión ${status.version} está descargada y lista.`
                     : `Existe la versión ${status.version}.`}
                 </p>
-                {status.releaseUrl && (
-                  <a
-                    href={status.releaseUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="inline-flex items-center gap-1 text-[10px] font-bold text-primary hover:underline underline-offset-2 mt-1"
-                  >
-                    Ver notas de la versión
-                    <ExternalLink className="h-3 w-3" />
-                  </a>
-                )}
+                {status.releaseUrl && <NotasVersion url={status.releaseUrl} />}
               </div>
             </div>
             <button

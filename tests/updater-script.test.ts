@@ -3,7 +3,7 @@ import { spawn, spawnSync, type ChildProcess } from 'child_process';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { compareVersions, interpretarResultado, scriptAplicar, MOTIVOS_FALLO } from '../src/lib/updaterScript.js';
+import { compareVersions, interpretarResultado, scriptAplicar, urlNotasVersion, MOTIVOS_FALLO } from '../src/lib/updaterScript.js';
 
 // GF-77: el script que sustituye el exe portable y el aviso del resultado.
 
@@ -121,4 +121,16 @@ describe.runIf(process.platform === 'win32')('scriptAplicar en Windows', () => {
     const r = interpretarResultado(fs.readFileSync(resultado, 'utf8'), '0.1.36-alpha');
     expect(r).toEqual({ state: 'apply-error', version: '0.1.37-alpha', message: MOTIVOS_FALLO.bloqueado });
   }, 60_000);
+});
+
+describe('urlNotasVersion (GF-118)', () => {
+  const repo = { owner: 'mjherrera-fp', repo: 'gestor-ffe' };
+  it('lleva a la release de la etiqueta con «v»', () => {
+    expect(urlNotasVersion(repo, '0.1.60-alpha')).toBe('https://github.com/mjherrera-fp/gestor-ffe/releases/tag/v0.1.60-alpha');
+    expect(urlNotasVersion(repo, 'v0.1.60-alpha')).toBe('https://github.com/mjherrera-fp/gestor-ffe/releases/tag/v0.1.60-alpha');
+  });
+  it('sin version o sin repositorio no hay enlace', () => {
+    expect(urlNotasVersion(repo, '')).toBeUndefined();
+    expect(urlNotasVersion({ owner: '', repo: 'gestor-ffe' }, '0.1.60-alpha')).toBeUndefined();
+  });
 });
