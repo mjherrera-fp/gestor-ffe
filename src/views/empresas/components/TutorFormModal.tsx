@@ -25,9 +25,13 @@ interface TutorFormModalProps {
   onChange: (data: Partial<TutorEmpresa>) => void;
   onSubmit: (e: React.FormEvent) => void;
   onClose: () => void;
+  /** GF-114: por encima de otro modal (el de la relacion). */
+  zIndex?: number;
+  /** GF-114: debajo del titulo, por ejemplo la empresa del tutor. */
+  subtitulo?: string;
 }
 
-export function TutorFormModal({ open, editing, formData, onChange, onSubmit, onClose }: TutorFormModalProps) {
+export function TutorFormModal({ open, editing, formData, onChange, onSubmit, onClose, zIndex, subtitulo }: TutorFormModalProps) {
   const { errors, onBlur, validateAll } = useFormValidation(RULES);
 
   const update = (field: keyof TutorEmpresa) => (e: React.ChangeEvent<HTMLInputElement>) =>
@@ -40,13 +44,16 @@ export function TutorFormModal({ open, editing, formData, onChange, onSubmit, on
   };
 
   return (
-    <Modal open={open} onClose={onClose} maxWidth="md" cardClass="rounded-3xl">
+    <Modal open={open} onClose={onClose} maxWidth="md" cardClass="rounded-3xl" zIndex={zIndex}>
 
         {/* Header */}
         <div className="px-8 py-6 border-b border-border-base bg-surface-subtle flex items-center justify-between shrink-0">
-          <h3 className="text-xl font-black text-text-main tracking-tight">
-            {editing ? 'Editar Tutor' : 'Nuevo Tutor'}
-          </h3>
+          <div className="min-w-0">
+            <h3 className="text-xl font-black text-text-main tracking-tight">
+              {editing ? 'Editar Tutor' : 'Nuevo Tutor'}
+            </h3>
+            {subtitulo && <p className="text-xs text-text-muted mt-0.5 truncate">{subtitulo}</p>}
+          </div>
           <button onClick={onClose} className="text-text-muted hover:text-text-main transition-colors">
             <X className="h-5 w-5" />
           </button>

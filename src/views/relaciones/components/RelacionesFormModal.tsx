@@ -1,5 +1,5 @@
 import React from 'react';
-import {ArrowLeftRight, Building2, Calendar, CalendarOff, Clock, Info, Plus, User, X} from 'lucide-react';
+import {ArrowLeftRight, Building2, Calendar, CalendarOff, Clock, Info, Plus, User, UserPlus, X} from 'lucide-react';
 import { LimpiarBusqueda } from '../../../components/LimpiarBusqueda.tsx';
 import {
   Alumno,
@@ -15,6 +15,8 @@ import {CustomSelect} from '../../../components/CustomSelect.tsx';
 import {CampoCopiable, Copiable} from '../../../components/Copiable.tsx';
 import {Modal} from '../../../components/ui/Modal.tsx';
 import {FestivosModal} from '../../../components/ui/FestivosModal.tsx';
+import {TutorFormModal} from '../../empresas/components/TutorFormModal.tsx';
+import {Title} from '../../../components/Title.tsx';
 import {jornadasPrevistas, rangoEsValido} from '../../../lib/calendarioFestivos.ts';
 import {DEFAULT_HORARIO, diasConHorasDelHorario, getDayName, horarioTieneHoras} from '../utils/relacionesUtils.ts';
 import {BulkHorario} from '../hooks/useRelaciones.ts';
@@ -97,6 +99,8 @@ interface RelacionFormModalProps {
   setIsConvenioDropdownOpen: (v: boolean) => void;
   // Tutor
   tutores: TutorEmpresa[];
+  /** GF-114: crea un tutor en la empresa del convenio; devuelve su id o null. */
+  onCrearTutor: (datos: Partial<TutorEmpresa>) => Promise<number | null>;
   // Horario
   bulkHorario: BulkHorario;
   setBulkHorario: React.Dispatch<React.SetStateAction<BulkHorario>>;
@@ -116,7 +120,7 @@ export function RelacionFormModal({
   onApplyStartDateToAll, onApplyTargetEndDate,
   convenios, filteredConvenios, searchTermConvenio, setSearchTermConvenio,
   isConvenioDropdownOpen, setIsConvenioDropdownOpen,
-  tutores, bulkHorario, setBulkHorario, onApplyBulkHorario,
+  tutores, onCrearTutor, bulkHorario, setBulkHorario, onApplyBulkHorario,
   onSubmit, onClose,
 }: RelacionFormModalProps) {
   const { errors, onBlur, validateAll } = useFormValidation(RULES);
@@ -140,6 +144,20 @@ export function RelacionFormModal({
   const avisarHorarioSinHoras =
     !horarioTieneHoras(formData.horario) &&
     !!formData.alumnos?.some(a => (a.totalHorasFFE ?? 0) > 0);
+
+  // GF-114: alta de un tutor sin salir de la relacion. Va a la empresa del
+  // convenio elegido, asi que sin convenio no se puede.
+  const convenioElegido = convenios.find(c => c.id === formData.convenioId);
+  const [nuevoTutor, setNuevoTutor] = React.useState<Partial<TutorEmpresa> | null>(null);
+  const guardarNuevoTutor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!nuevoTutor) return;
+    const id = await onCrearTutor(nuevoTutor);
+    if (id === null) return;
+    setFormData(prev => ({ ...prev, tutorEmpresaId: id }));
+    onBlur('tutorEmpresaId', id);
+    setNuevoTutor(null);
+  };
 
   const tutoresOptions = tutores.map(t => ({
     id: t.id,
@@ -486,6 +504,19 @@ export function RelacionFormModal({
                       required
                       name="tutorEmpresaId"
                       error={errors.tutorEmpresaId}
+                      suffix={
+                        <Title text={convenioElegido ? 'Nuevo tutor de la empresa' : 'Selecciona primero el convenio'}>
+                          <button
+                            type="button"
+                            aria-label="Nuevo tutor de la empresa"
+                            disabled={!convenioElegido}
+                            onClick={() => setNuevoTutor({nombre: '', apellidos: '', nif: '', email: '', tlfn: ''})}
+                            className="ml-1.5 shrink-0 p-2.5 rounded-xl border border-border-base bg-surface-card text-primary hover:bg-primary-light transition-colors disabled:text-text-muted disabled:bg-surface-hover disabled:cursor-not-allowed"
+                          >
+                            <UserPlus className="h-4 w-4" />
+                          </button>
+                        </Title>
+                      }
                     />
                     <CustomSelect
                       label="Estado de Tramitación"
@@ -659,6 +690,19 @@ export function RelacionFormModal({
           </div>
         </form>
     </Modal>
+
+    {/* GF-114: nuevo tutor de la empresa del convenio. Fuera del formulario
+        de la relacion por lo mismo que el editor de dias. */}
+    <TutorFormModal
+      open={nuevoTutor !== null}
+      editing={null}
+      formData={nuevoTutor ?? {}}
+      onChange={setNuevoTutor}
+      onSubmit={guardarNuevoTutor}
+      onClose={() => setNuevoTutor(null)}
+      subtitulo={convenioElegido?.empresaNombre}
+      zIndex={70}
+    />
 
     {/* Editor de dias no lectivos del alumno. Va fuera del formulario de la
         relacion a proposito: el modal de dias trae su propio formulario, y
