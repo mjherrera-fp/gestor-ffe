@@ -4,7 +4,7 @@ import { CustomSelect } from '../../components/CustomSelect.tsx';
 import { LimpiarBusqueda } from '../../components/LimpiarBusqueda.tsx';
 import { Title } from '../../components/Title.tsx';
 import { ConfirmarEliminarModal } from '../../components/ConfirmarEliminarModal.tsx';
-import { ASIGNADO_PROFESOR, claveAsignado, fechaCorta, localISO, tareaVencida, TIPOS_ASIGNADO, type AsignadoResumen, type Etiqueta, type EstadoTarea, type TareaDetalle, type TareaListado } from '../../lib/tareas.ts';
+import { ASIGNADO_PROFESOR, claveAsignado, cumpleFiltroAsignado, cumpleFiltroFecha, FILTROS_ASIGNADO_TIPO, MODOS_FILTRO_FECHA, type ModoFiltroFecha, fechaCorta, localISO, tareaVencida, TIPOS_ASIGNADO, type AsignadoResumen, type Etiqueta, type EstadoTarea, type TareaDetalle, type TareaListado } from '../../lib/tareas.ts';
 import { EtiquetaChip } from './components/EtiquetaChip.tsx';
 import { TareaDetallePanel } from './components/TareaDetallePanel.tsx';
 import { TareaFormModal } from './components/TareaFormModal.tsx';
@@ -61,6 +61,9 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
   const [etiquetas, setEtiquetas] = useState<Etiqueta[]>([]);
   const [filtroEtiqueta, setFiltroEtiqueta] = useState<number | ''>('');
   const [filtroAsignado, setFiltroAsignado] = useState('');
+  // GF-115: por fecha de vencimiento, un dia concreto o hasta un dia.
+  const [modoFecha, setModoFecha] = useState<ModoFiltroFecha>('');
+  const [filtroFecha, setFiltroFecha] = useState('');
 
   const cargarTareas = useCallback(async (estado: EstadoTarea) => {
     setCargando(true);
@@ -132,7 +135,8 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
   // Si en la lista nueva (otra pestana, o tras reasignar) ya no esta el
   // asignado filtrado, el filtro vuelve a "cualquiera".
   useEffect(() => {
-    if (cargando || !filtroAsignado) return;
+    // Los genericos (a estudiantes, a empresas) siguen valiendo aunque no haya ninguno.
+    if (cargando || !filtroAsignado || FILTROS_ASIGNADO_TIPO.some(f => f.id === filtroAsignado)) return;
     if (!asignadosListado.some(a => claveAsignado(a) === filtroAsignado)) setFiltroAsignado('');
   }, [asignadosListado, filtroAsignado, cargando]);
 
@@ -140,15 +144,16 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
     const q = normalizar(busqueda.trim());
     return tareas.filter(t =>
       (filtroEtiqueta === '' || t.etiquetas.some(e => e.id === filtroEtiqueta))
-      && (!filtroAsignado || t.asignados.some(a => claveAsignado(a) === filtroAsignado))
+      && cumpleFiltroAsignado(t.asignados, filtroAsignado)
+      && cumpleFiltroFecha(t.fechaVencimiento, modoFecha, filtroFecha)
       && (!q || normalizar([
         t.titulo, t.descripcion, ...t.alumnos.map(a => a.nombre), ...t.empresas.map(e => e.nombre),
         ...t.etiquetas.map(e => e.nombre), ...t.asignados.map(a => a.nombre),
       ].join(' ')).includes(q)));
-  }, [tareas, busqueda, filtroEtiqueta, filtroAsignado]);
+  }, [tareas, busqueda, filtroEtiqueta, filtroAsignado, modoFecha, filtroFecha]);
   // GF-96: cuantas de la pestana actual tiene el profesor.
   const misTareas = useMemo(() => tareas.filter(t => t.asignados.some(a => a.tipo === 'profesor')).length, [tareas]);
-  const hayFiltros = !!busqueda.trim() || filtroEtiqueta !== '' || !!filtroAsignado;
+  const hayFiltros = !!busqueda.trim() || filtroEtiqueta !== '' || !!filtroAsignado || (!!modoFecha && !!filtroFecha);
 
   const trasCambio = async (id: number | null) => {
     await cargarTareas(vista);
@@ -284,9 +289,28 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId 
                 onChange={v => setFiltroAsignado(String(v))}
                 options={[
                   { id: '', label: 'Asignadas a cualquiera' },
+                  ...FILTROS_ASIGNADO_TIPO.map(f => ({ id: f.id, label: f.etiqueta })),
                   ...asignadosListado.map(a => ({ id: claveAsignado(a), label: `${a.nombre} (${TIPOS_ASIGNADO[a.tipo]})` })),
                 ]}
               />
+              <div className="flex flex-wrap items-center gap-x-2 flex-1 min-w-[10rem]">
+                <CustomSelect
+                  flotante
+                  wrapperClassName="flex-1 min-w-[10rem]"
+                  value={modoFecha}
+                  onChange={v => setModoFecha(v as ModoFiltroFecha)}
+                  options={MODOS_FILTRO_FECHA.map(m => ({ id: m.id, label: m.etiqueta }))}
+                />
+                {modoFecha && (
+                  <input
+                    type="date"
+                    aria-label="Fecha de vencimiento"
+                    value={filtroFecha}
+                    onChange={e => setFiltroFecha(e.target.value)}
+                    className="mt-1 flex-1 min-w-[8rem] bg-surface-card border border-border-base rounded-xl px-3 py-2 text-xs font-bold text-text-main outline-none focus:ring-4 focus:ring-primary/10 focus:border-primary"
+                  />
+                )}
+              </div>
             </div>
           </div>
 

@@ -371,6 +371,41 @@ export function tareaVencida(t: Pick<Tarea, 'estado' | 'fechaVencimiento'>, hoy:
   return t.estado === 'PENDIENTE' && !!t.fechaVencimiento && t.fechaVencimiento <= hoy;
 }
 
+/**
+ * GF-115: filtros genericos de asignado. Ademas de un asignado concreto
+ * (su clave), el filtro puede pedir cualquier tarea de un tipo.
+ */
+export const FILTROS_ASIGNADO_TIPO = [
+  { id: 'tipo:alumno', etiqueta: 'Asignadas a estudiantes', tipo: 'alumno' },
+  { id: 'tipo:empresa', etiqueta: 'Asignadas a empresas', tipo: 'empresa' },
+] as const;
+
+/** GF-115: si la tarea pasa el filtro de asignado ('' = cualquiera). */
+export function cumpleFiltroAsignado(asignados: Array<Pick<Asignado, 'tipo' | 'refId'>>, filtro: string): boolean {
+  if (!filtro) return true;
+  const generico = FILTROS_ASIGNADO_TIPO.find(f => f.id === filtro);
+  if (generico) return asignados.some(a => a.tipo === generico.tipo);
+  return asignados.some(a => claveAsignado(a) === filtro);
+}
+
+/** GF-115: filtro por fecha de vencimiento: un dia concreto, o hasta un dia (incluido). */
+export type ModoFiltroFecha = '' | 'el' | 'hasta';
+export const MODOS_FILTRO_FECHA: Array<{ id: ModoFiltroFecha; etiqueta: string }> = [
+  { id: '', etiqueta: 'Cualquier fecha' },
+  { id: 'el', etiqueta: 'Vence el día' },
+  { id: 'hasta', etiqueta: 'Vence hasta el día' },
+];
+
+/**
+ * GF-115: si la tarea pasa el filtro de fecha. Sin modo o sin fecha elegida
+ * no filtra; con filtro, las tareas sin vencimiento no pasan.
+ */
+export function cumpleFiltroFecha(vencimiento: string | null | undefined, modo: ModoFiltroFecha, fecha: string): boolean {
+  if (!modo || !FECHA.test(fecha)) return true;
+  if (!vencimiento) return false;
+  return modo === 'el' ? vencimiento === fecha : vencimiento <= fecha;
+}
+
 /** DD/MM/YYYY para mostrar. */
 export function fechaCorta(f: string | null | undefined): string {
   if (!f || !FECHA.test(f)) return '';
