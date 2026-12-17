@@ -2683,8 +2683,11 @@ export const TareasDAO = {
    * valoracion a un mes o menos del fin. Las que ya existen siguen el estado
    * del documento. Sin relacion (ha salido de ella, anulacion o borrado), se
    * quitan las pendientes.
+   *
+   * GF-116: con `manual` (el estado lo ha cambiado el usuario, p. ej. al
+   * iniciar el proceso desde Relaciones) se crean sin esperar a esos plazos.
    */
-  sincronizarDocumentosAlumno: (alumnoId: number, crear: Partial<Record<DocumentoAlumno, boolean>>, hoy: string = localISO()) => {
+  sincronizarDocumentosAlumno: (alumnoId: number, crear: Partial<Record<DocumentoAlumno, boolean>>, hoy: string = localISO(), manual = false) => {
     const a = db.prepare(`
       SELECT a.id AS alumnoId, a.nombre, a.apellidos, a.fechaFin, a.relacionId,
         a.estadoPlanFormativo, a.estadoSeguimiento, a.estadoValoracion,
@@ -2701,9 +2704,9 @@ export const TareasDAO = {
       return;
     }
     const puede: Record<DocumentoAlumno, boolean> = {
-      plan_formativo: !!crear.plan_formativo && TareasDAO.relacionFinalizada(a.relacionId),
-      seguimiento: !!crear.seguimiento && enPlazoSeguimiento(a.fechaFin, hoy),
-      valoracion: !!crear.valoracion && enPlazoSeguimiento(a.fechaFin, hoy),
+      plan_formativo: !!crear.plan_formativo && (manual || TareasDAO.relacionFinalizada(a.relacionId)),
+      seguimiento: !!crear.seguimiento && (manual || enPlazoSeguimiento(a.fechaFin, hoy)),
+      valoracion: !!crear.valoracion && (manual || enPlazoSeguimiento(a.fechaFin, hoy)),
     };
     for (const doc of DOCUMENTOS_ALUMNO) {
       TareasDAO.sincronizarAutomatica(doc, alumnoId, tareaDeDocumento(doc, a), puede[doc], hoy);

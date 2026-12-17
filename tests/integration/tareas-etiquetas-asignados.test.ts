@@ -494,3 +494,38 @@ describe('asignación automática según el estado (GF-109)', () => {
     }
   });
 });
+
+describe('procesos iniciados a mano desde Relaciones (GF-116)', () => {
+  const tareaDe = async (origenTipo: string, origenId: number) => {
+    const lista = await (await pedir('/api/tareas?estado=PENDIENTE')).json();
+    return lista.find((x: any) => x.origenTipo === origenTipo && x.origenId === origenId);
+  };
+  const dentroDe = (dias: number) => new Date(Date.now() + dias * 86_400_000).toISOString().slice(0, 10);
+
+  it('crean su tarea, con su asignación, aunque aún no toque por plazo', async () => {
+    const alumnoId = (await crear('/api/alumnos', {
+      nombre: 'Manual', apellidos: 'Prueba', dni: '00000099T', numSS: '000000000000990', tlfn: '600000099',
+      emailEduca: 'm@educa.local', emailPersonal: 'm@personal.local', fechaNacimiento: '2005-01-01',
+      totalHorasFFE: 100, cursoId: ids.curso,
+    })).id;
+    const convenioId = (await crear('/api/convenios', { convenio: {
+      empresaId: ids.empresa, cursoId: ids.curso, centroId: ids.centro, numConvenio: 'CV-116', fechaConvenio: '2025-09-01', estado: 'COMPLETADO',
+    } })).id;
+    // Relacion sin validar y que acaba dentro de tres meses: nada se crea solo.
+    await crear('/api/relaciones-alumnos', {
+      convenioId, tutorEmpresaId: ids.tutor, numRelacion: 'R-116', estado: 'PENDIENTE_ENVIAR_EMPRESA', horario: {},
+      alumnos: [{ id: alumnoId, totalHorasFFE: 100, fechaInicio: dentroDe(-10), fechaFin: dentroDe(90), festivosPersonalizados: [] }],
+    });
+    for (const doc of ['plan_formativo', 'seguimiento', 'valoracion']) expect(await tareaDe(doc, alumnoId)).toBeUndefined();
+
+    await pedir(`/api/alumnos/${alumnoId}/estado-plan-formativo`, 'PUT', { estadoPlanFormativo: 'PENDIENTE_FIRMAR_ESTUDIANTE' });
+    await pedir(`/api/alumnos/${alumnoId}/estado-seguimiento`, 'PUT', { estadoSeguimiento: 'ENVIADO_A_EMPRESA' });
+    await pedir(`/api/alumnos/${alumnoId}/estado-valoracion`, 'PUT', { estadoValoracion: 'ENVIADO_A_EMPRESA' });
+
+    const asignados = async (doc: string) => (await tareaDe(doc, alumnoId))?.asignados.map((a: any) => `${a.tipo}:${a.nombre}`);
+    expect(await asignados('plan_formativo')).toEqual(['alumno:Manual Prueba']);
+    expect(await asignados('seguimiento')).toEqual(['empresa:Acme']);
+    expect(await asignados('valoracion')).toEqual(['empresa:Acme']);
+    expect((await tareaDe('seguimiento', alumnoId)).titulo).toMatch(/^Gestionar seguimiento de Manual Prueba en estado/);
+  });
+});
