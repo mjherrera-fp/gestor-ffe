@@ -13,7 +13,7 @@ Para crear una relación:
 1. Pulsa **Nueva Relación**.
 2. Introduce el **número de relación**.
 3. Selecciona un **convenio** (debe estar en estado COMPLETADO).
-4. Selecciona un **tutor de empresa**.
+4. Selecciona un **tutor de empresa**. Si aún no está dado de alta, pulsa el botón **+** junto al desplegable: se crea en la empresa del convenio y queda elegido. Hace falta haber elegido antes el convenio.
 5. Configura el **horario semanal** (horas por día).
 6. Añade los **alumnos** que participan en esta relación.
 7. Define las **horas FFE** y la **fecha de inicio** para cada alumno.

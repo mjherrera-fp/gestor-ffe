@@ -2253,9 +2253,34 @@ export function useRelaciones(cursoId: number, detalleAcademicoId?: number, prof
     //  RETURN
     // ─────────────────────────────────────────
 
+    /**
+     * GF-114: da de alta un tutor en la empresa del convenio del formulario y
+     * recarga la lista. Devuelve su id, o null si no se pudo.
+     */
+    const crearTutor = async (datos: Partial<TutorEmpresa>): Promise<number | null> => {
+        const empresaId = convenios.find(c => c.id === formData.convenioId)?.empresaId;
+        if (!empresaId) return null;
+        try {
+            const res = await fetch('/api/tutores-empresa', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({...datos, empresaId}),
+            });
+            if (!res.ok) throw new Error(await res.text().catch(() => ''));
+            const {id} = await res.json();
+            const lista: TutorEmpresa[] = await fetch(`/api/empresas/${empresaId}/tutores`).then(r => r.json());
+            setTutores(lista);
+            mostrarToast('Tutor creado', 'success');
+            return Number(id);
+        } catch (e) {
+            mostrarToast(`No se pudo crear el tutor. ${e instanceof Error ? e.message : ''}`.trim(), 'error');
+            return null;
+        }
+    };
+
     return {
         // Datos
-        relaciones, convenios, alumnos, tutores, curso, centroFestivos, profesor,
+        relaciones, convenios, alumnos, tutores, crearTutor, curso, centroFestivos, profesor,
         usarFestivos, usarFestivosEmpresa, empresaFestivosActuales, setEmpresaFestivosActuales,
         modoCreacion, carpetaEstudiante,
         anexoRelacionModo, anexoRelacionExterno, anexoRelacionUrl,

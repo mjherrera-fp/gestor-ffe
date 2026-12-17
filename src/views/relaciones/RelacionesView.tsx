@@ -547,6 +547,7 @@ export default function RelacionesView({ cursoId, detalleAcademicoId, onGoToConf
         isConvenioDropdownOpen={ctx.isConvenioDropdownOpen}
         setIsConvenioDropdownOpen={ctx.setIsConvenioDropdownOpen}
         tutores={ctx.tutores}
+        onCrearTutor={ctx.crearTutor}
         bulkHorario={ctx.bulkHorario}
         setBulkHorario={ctx.setBulkHorario}
         onApplyBulkHorario={ctx.applyBulkHorario}
