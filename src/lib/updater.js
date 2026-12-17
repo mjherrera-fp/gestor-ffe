@@ -20,7 +20,7 @@ import { app, net } from 'electron';
 import path from 'path';
 import fs from 'fs';
 import { spawn } from 'child_process';
-import { compareVersions, interpretarResultado, scriptAplicar } from './updaterScript.js';
+import { compareVersions, interpretarResultado, scriptAplicar, urlNotasVersion } from './updaterScript.js';
 
 export { compareVersions };
 
@@ -292,7 +292,11 @@ function leerResultadoArranque() {
   try { contenido = fs.readFileSync(resultFile(), 'utf8'); } catch { return null; }
   try { fs.unlinkSync(resultFile()); } catch { /* noop */ }
   resultadoArranque = interpretarResultado(contenido, app.getVersion());
-  if (resultadoArranque?.state === 'updated') clearPending();
+  if (resultadoArranque?.state === 'updated') {
+    clearPending();
+    // GF-118: el aviso de la actualizacion completada enlaza a sus notas.
+    resultadoArranque.releaseUrl = urlNotasVersion(UPDATE_CONFIG, resultadoArranque.version);
+  }
   return resultadoArranque;
 }
 

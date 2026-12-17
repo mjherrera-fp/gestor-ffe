@@ -71,6 +71,19 @@ export function compareVersions(a, b) {
 //   5. Relanza el exe que haya quedado (el nuevo o, si falló, el antiguo).
 // El "<exe>.old" lo borra la app al arrancar (cleanupRollback).
 
+/**
+ * GF-118: las notas de una version publicada en GitHub. Las etiquetas de las
+ * releases son la version con una «v» delante (v0.1.60-alpha).
+ *
+ * @param {{owner: string, repo: string}} repo
+ * @param {string} version
+ */
+export function urlNotasVersion({ owner, repo }, version) {
+  const v = String(version || '').trim().replace(/^v/, '');
+  if (!owner || !repo || !v) return undefined;
+  return `https://github.com/${owner}/${repo}/releases/tag/v${encodeURIComponent(v)}`;
+}
+
 export const MOTIVOS_FALLO = {
   bloqueado: 'No se pudo sustituir el ejecutable porque seguía en uso. Vuelve a intentarlo; si se repite, cierra la aplicación, espera unos segundos y actualiza de nuevo.',
   mover: 'No se pudo copiar la versión nueva en la carpeta de la aplicación. Se ha mantenido la versión anterior.',
