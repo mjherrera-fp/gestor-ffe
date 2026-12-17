@@ -108,12 +108,12 @@ export function etiquetaDeAsignacion(asignados: Pick<Asignado, 'tipo'>[]): Etiqu
 }
 
 /** A quien se asigna una tarea (GF-96). El profesor va con refId 0. */
-export type TipoAsignado = 'profesor' | 'centro' | 'empresa' | 'tutor' | 'alumno' | 'contacto';
+/** GF-115: el tutor de empresa ya no: se asigna a la empresa. */
+export type TipoAsignado = 'profesor' | 'centro' | 'empresa' | 'alumno' | 'contacto';
 export const TIPOS_ASIGNADO: Record<TipoAsignado, string> = {
   profesor: 'Profesor',
   centro: 'Centro educativo',
   empresa: 'Empresa',
-  tutor: 'Tutor de empresa',
   alumno: 'Alumno',
   contacto: 'Contacto',
 };

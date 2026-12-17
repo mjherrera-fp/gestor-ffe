@@ -271,7 +271,7 @@ describe('tareas de match con varios alumnos (GF-87)', () => {
 describe('etiquetaDeAsignacion (GF-96)', () => {
   it('a mí si el profesor está; a otros si solo hay otros; ninguna sin asignar', () => {
     expect(etiquetaDeAsignacion([{ tipo: 'contacto' }, { tipo: 'profesor' }])).toBe('asignada_mi');
-    expect(etiquetaDeAsignacion([{ tipo: 'tutor' }, { tipo: 'alumno' }])).toBe('asignada_otros');
+    expect(etiquetaDeAsignacion([{ tipo: 'empresa' }, { tipo: 'alumno' }])).toBe('asignada_otros');
     expect(etiquetaDeAsignacion([])).toBeNull();
   });
 });
@@ -350,7 +350,6 @@ describe('asignación automática (GF-109)', () => {
 describe('filtros de tareas (GF-115)', () => {
   const alumno = { tipo: 'alumno' as const, refId: 3 };
   const empresa = { tipo: 'empresa' as const, refId: 7 };
-  const tutor = { tipo: 'tutor' as const, refId: 9 };
 
   it('los genéricos van en este orden', () => {
     expect(FILTROS_ASIGNADO_TIPO.map(f => f.etiqueta)).toEqual(['Asignadas a estudiantes', 'Asignadas a empresas']);
@@ -361,8 +360,7 @@ describe('filtros de tareas (GF-115)', () => {
     expect(cumpleFiltroAsignado([empresa, alumno], 'tipo:alumno')).toBe(true);
     expect(cumpleFiltroAsignado([empresa], 'tipo:alumno')).toBe(false);
     expect(cumpleFiltroAsignado([empresa], 'tipo:empresa')).toBe(true);
-    // El tutor no es la empresa.
-    expect(cumpleFiltroAsignado([tutor], 'tipo:empresa')).toBe(false);
+    expect(cumpleFiltroAsignado([alumno], 'tipo:empresa')).toBe(false);
     expect(cumpleFiltroAsignado([], 'tipo:empresa')).toBe(false);
   });
 
