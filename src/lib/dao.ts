@@ -2045,11 +2045,10 @@ const asignadosPorTarea = (filtro: string, ...params: unknown[]): Map<number, As
         WHEN 'profesor' THEN (SELECT TRIM(nombre || ' ' || apellidos) FROM profesores ORDER BY id LIMIT 1)
         WHEN 'centro'   THEN (SELECT nombre FROM centros_educativos WHERE id = ta.refId)
         WHEN 'empresa'  THEN (SELECT nombre FROM empresas WHERE id = ta.refId)
-        WHEN 'tutor'    THEN (SELECT TRIM(nombre || ' ' || apellidos) FROM empresa_tutores WHERE id = ta.refId)
         WHEN 'alumno'   THEN (SELECT TRIM(nombre || ' ' || apellidos) FROM alumnos WHERE id = ta.refId)
         WHEN 'contacto' THEN (SELECT nombre FROM contactos WHERE id = ta.refId)
       END AS nombre,
-      CASE ta.tipo WHEN 'profesor' THEN 0 WHEN 'centro' THEN 1 WHEN 'empresa' THEN 2 WHEN 'tutor' THEN 3 WHEN 'alumno' THEN 4 ELSE 5 END AS orden
+      CASE ta.tipo WHEN 'profesor' THEN 0 WHEN 'centro' THEN 1 WHEN 'empresa' THEN 2 WHEN 'alumno' THEN 3 ELSE 4 END AS orden
     FROM tarea_asignados ta JOIN tareas t ON t.id = ta.tareaId
     WHERE ${filtro}
   `).all(...params) as Array<AsignadoResumen & { tareaId: number; nombre: string | null; orden: number }>;
@@ -2194,7 +2193,7 @@ export const TareasDAO = {
 
   /**
    * A quien se puede asignar una tarea con esos alumnos y empresas (GF-96):
-   * el profesor, los centros educativos (GF-109), las empresas, sus tutores, los alumnos asociados, los
+   * el profesor, los centros educativos (GF-109), las empresas (no sus tutores, GF-115), los alumnos asociados, los
    * elegidos por esas empresas y los que han aplicado a ellas (una sola vez
    * cada uno), y los contactos del
  * «Grupo de tareas».
@@ -2203,11 +2202,6 @@ export const TareasDAO = {
     const marcas = (n: number) => Array(n).fill('?').join(',') || 'NULL';
     const empresas = db.prepare(`SELECT id, nombre FROM empresas WHERE id IN (${marcas(empresaIds.length)}) ORDER BY nombre COLLATE NOCASE`)
       .all(...empresaIds) as Array<{ id: number; nombre: string }>;
-    const tutores = db.prepare(`
-      SELECT t.id, TRIM(t.nombre || ' ' || t.apellidos) AS nombre, e.nombre AS empresa
-      FROM empresa_tutores t JOIN empresas e ON e.id = t.empresaId
-      WHERE t.empresaId IN (${marcas(empresaIds.length)}) ORDER BY t.apellidos, t.nombre
-    `).all(...empresaIds) as Array<{ id: number; nombre: string; empresa: string }>;
     const asociados = db.prepare(`SELECT id, nombre, apellidos FROM alumnos WHERE id IN (${marcas(alumnoIds.length)})`)
       .all(...alumnoIds) as Array<{ id: number; nombre: string; apellidos: string }>;
     const aplicados = db.prepare(`
@@ -2241,7 +2235,6 @@ export const TareasDAO = {
       asignadoProfesor(),
       ...centros.map(c => ({ tipo: 'centro' as const, refId: c.id, nombre: c.nombre, detalle: c.ciudad })),
       ...empresas.map(e => ({ tipo: 'empresa' as const, refId: e.id, nombre: e.nombre })),
-      ...tutores.map(t => ({ tipo: 'tutor' as const, refId: t.id, nombre: t.nombre, detalle: t.empresa })),
       ...[...alumnos.entries()]
         .sort(([, x], [, y]) => x.apellidos.localeCompare(y.apellidos, 'es') || x.nombre.localeCompare(y.nombre, 'es'))
         .map(([id, a]) => ({ tipo: 'alumno' as const, refId: id, nombre: `${a.nombre} ${a.apellidos}`.trim(), detalle: a.detalle })),

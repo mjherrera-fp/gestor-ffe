@@ -117,6 +117,32 @@ function dropColumnIfExists(db: any, table: string, column: string): void {
   }
 }
 
+/**
+ * GF-115: las tareas ya no se asignan al tutor de la empresa, sino a la
+ * empresa. Lo asignado a un tutor pasa a su empresa (sin duplicar si ya
+ * estaba); si el tutor ya no existe, la asignacion se pierde, como ya pasaba
+ * al mostrarla. Despues se rehace la tabla sin el tipo 'tutor' en el CHECK.
+ */
+export function migrarAsignadosTutorAEmpresa(db: any): void {
+  db.exec(`
+    INSERT OR IGNORE INTO tarea_asignados (tareaId, tipo, refId)
+    SELECT ta.tareaId, 'empresa', t.empresaId
+    FROM tarea_asignados ta JOIN empresa_tutores t ON t.id = ta.refId
+    WHERE ta.tipo = 'tutor';
+    DELETE FROM tarea_asignados WHERE tipo = 'tutor';
+    CREATE TABLE tarea_asignados_nueva (
+      tareaId INTEGER NOT NULL,
+      tipo TEXT NOT NULL CHECK (tipo IN ('profesor','centro','empresa','alumno','contacto')),
+      refId INTEGER NOT NULL DEFAULT 0,
+      PRIMARY KEY (tareaId, tipo, refId),
+      FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE
+    );
+    INSERT INTO tarea_asignados_nueva (tareaId, tipo, refId) SELECT tareaId, tipo, refId FROM tarea_asignados;
+    DROP TABLE tarea_asignados;
+    ALTER TABLE tarea_asignados_nueva RENAME TO tarea_asignados;
+  `);
+}
+
 // Migraciones de esquema ordenadas. SCHEMA_MIGRATIONS[i] migra de versión i a i+1.
 // Las migraciones deben ser idempotentes: en bases nuevas el esquema base ya trae
 // los cambios y aquí quedan como no-op; en instalaciones antiguas reconcilian el esquema.
@@ -356,6 +382,8 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
       );
     `);
   },
+  // v15 -> v16: lo asignado a un tutor de empresa pasa a su empresa (GF-115).
+  (db) => migrarAsignadosTutorAEmpresa(db),
 ];
 
 const CURRENT_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
@@ -822,7 +850,7 @@ function setupTables() {
     );
     CREATE TABLE IF NOT EXISTS tarea_asignados (
       tareaId INTEGER NOT NULL,
-      tipo TEXT NOT NULL CHECK (tipo IN ('profesor','centro','empresa','tutor','alumno','contacto')),
+      tipo TEXT NOT NULL CHECK (tipo IN ('profesor','centro','empresa','alumno','contacto')),
       refId INTEGER NOT NULL DEFAULT 0,
       PRIMARY KEY (tareaId, tipo, refId),
       FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE

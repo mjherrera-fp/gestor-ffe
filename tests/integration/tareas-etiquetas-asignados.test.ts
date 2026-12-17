@@ -204,7 +204,7 @@ describe('grupo de tareas', () => {
 });
 
 describe('asignacion de tareas', () => {
-  it('ofrece profesor, centro, empresa, tutor, alumnos asociados, elegidos o que han aplicado (una vez) y los contactos del grupo de tareas', async () => {
+  it('ofrece profesor, centro, empresa (no sus tutores, GF-115), alumnos asociados, elegidos o que han aplicado (una vez) y los contactos del grupo de tareas', async () => {
     const res = await pedir(`/api/tareas/asignables?alumnoIds=${ids.Asociado},${ids.Ambos}&empresaIds=${ids.empresa}`);
     expect(res.status, `Salida:\n${salida}`).toBe(200);
     const lista: Array<{ tipo: string; refId: number; nombre: string }> = await res.json();
@@ -212,7 +212,6 @@ describe('asignacion de tareas', () => {
       'profesor:Profe De Prueba',
       'centro:IES Prueba',
       'empresa:Acme',
-      'tutor:Tere Tutora',
       'alumno:Ambos Prueba',
       'alumno:Aplicado Prueba',
       'alumno:Asociado Prueba',
@@ -252,6 +251,8 @@ describe('asignacion de tareas', () => {
       empresaIds: [ids.empresa],
       etiquetaIds: [ids.urgente, ids.llamada],
       asignados: [
+        { tipo: 'empresa', refId: ids.empresa },
+        // GF-115: al tutor ya no se asigna; se descarta.
         { tipo: 'tutor', refId: ids.tutor },
         { tipo: 'contacto', refId: ids.contacto },
         { tipo: 'contacto', refId: ids.contacto },
@@ -260,7 +261,7 @@ describe('asignacion de tareas', () => {
     })).id;
     const t = await leerTarea(ids.tarea);
     expect(t.etiquetas.map((e: any) => e.nombre)).toEqual(['Asignada a otros', 'Llamadas', 'Urgente']);
-    expect(t.asignados.map((a: any) => `${a.tipo}:${a.nombre}`)).toEqual(['tutor:Tere Tutora', 'contacto:Carla Contacto']);
+    expect(t.asignados.map((a: any) => `${a.tipo}:${a.nombre}`)).toEqual(['empresa:Acme', 'contacto:Carla Contacto']);
 
     const listado = await (await pedir('/api/tareas?estado=PENDIENTE')).json();
     const fila = listado.find((x: any) => x.id === ids.tarea);
@@ -282,7 +283,8 @@ describe('asignacion de tareas', () => {
     const id = (await crear('/api/tareas', { titulo: 'Cambiar asignación', descripcion: 'Igual', empresaIds: [ids.empresa], etiquetaIds: [ids.llamada] })).id;
     const res = await pedir(`/api/tareas/${id}/asignados`, 'PUT', {
       asignados: [
-        { tipo: 'tutor', refId: ids.tutor },
+        { tipo: 'empresa', refId: ids.empresa },
+        { tipo: 'tutor', refId: ids.tutor },           // GF-115: ya no es asignable
         { tipo: 'contacto', refId: ids.otroContacto }, // fuera del grupo de tareas
         { tipo: 'alumno', refId: ids.Ajeno },          // ni asociado ni ha aplicado
       ],
@@ -290,7 +292,7 @@ describe('asignacion de tareas', () => {
     expect(res.status, `Salida:
 ${salida}`).toBe(200);
     const t = await leerTarea(id);
-    expect(t.asignados.map((a: any) => `${a.tipo}:${a.nombre}`)).toEqual(['tutor:Tere Tutora']);
+    expect(t.asignados.map((a: any) => `${a.tipo}:${a.nombre}`)).toEqual(['empresa:Acme']);
     expect(t.titulo).toBe('Cambiar asignación');
     expect(t.descripcion).toBe('Igual');
     expect(t.etiquetas.map((e: any) => e.nombre)).toEqual(['Asignada a otros', 'Llamadas']);
@@ -369,7 +371,7 @@ ${salida}`).toBe(200);
     expect((await pedir(`/api/contactos/${ids.contacto}`, 'DELETE')).status).toBe(200);
     const t = await leerTarea(ids.tarea);
     expect(t.etiquetas.map((e: any) => e.nombre)).toEqual(['Asignada a otros', 'Llamadas']);
-    expect(t.asignados.map((a: any) => a.tipo)).toEqual(['tutor']);
+    expect(t.asignados.map((a: any) => a.tipo)).toEqual(['empresa']);
   });
 
   it('las tareas de match son del profesor', async () => {

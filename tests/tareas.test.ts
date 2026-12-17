@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { asignacionesRapidas, asignadosAutomaticos, normalizarAsignados, responsableDeEstado, calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, listaNombres, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, errorTarea, etiquetaDeAsignacion, fechaPospuesta, fusionarCambiosTarea, OPCIONES_POSPONER, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
+import { cumpleFiltroAsignado, cumpleFiltroFecha, FILTROS_ASIGNADO_TIPO, asignacionesRapidas, asignadosAutomaticos, normalizarAsignados, responsableDeEstado, calcularPrioridadDinamica, diasHasta, errorSubtarea, moverSubtarea, ordenarSubtareas, enPlazoSeguimiento, sumarDias, sumarMeses, tareaDeDocumento, tareaDeConvenio, listaNombres, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, errorTarea, etiquetaDeAsignacion, fechaPospuesta, fusionarCambiosTarea, OPCIONES_POSPONER, fechaCorta, localISO, normalizarDatosTarea, prioridadEfectiva, tareaVencida, textoAvisoTarea } from '../src/lib/tareas.ts';
 import { ConvenioEstado, PlanFormativoEstado, RelacionEstado, SeguimientoEstado, ValoracionEstado } from '../src/types/index.ts';
 
 describe('errorTarea', () => {
@@ -271,7 +271,7 @@ describe('tareas de match con varios alumnos (GF-87)', () => {
 describe('etiquetaDeAsignacion (GF-96)', () => {
   it('a mí si el profesor está; a otros si solo hay otros; ninguna sin asignar', () => {
     expect(etiquetaDeAsignacion([{ tipo: 'contacto' }, { tipo: 'profesor' }])).toBe('asignada_mi');
-    expect(etiquetaDeAsignacion([{ tipo: 'tutor' }, { tipo: 'alumno' }])).toBe('asignada_otros');
+    expect(etiquetaDeAsignacion([{ tipo: 'empresa' }, { tipo: 'alumno' }])).toBe('asignada_otros');
     expect(etiquetaDeAsignacion([])).toBeNull();
   });
 });
@@ -344,5 +344,44 @@ describe('asignación automática (GF-109)', () => {
 
   it('el centro es un asignado válido', () => {
     expect(normalizarAsignados([{ tipo: 'centro', refId: 3 }, { tipo: 'centro', refId: 0 }])).toEqual([{ tipo: 'centro', refId: 3 }]);
+  });
+});
+
+describe('filtros de tareas (GF-115)', () => {
+  const alumno = { tipo: 'alumno' as const, refId: 3 };
+  const empresa = { tipo: 'empresa' as const, refId: 7 };
+
+  it('los genéricos van en este orden', () => {
+    expect(FILTROS_ASIGNADO_TIPO.map(f => f.etiqueta)).toEqual(['Asignadas a estudiantes', 'Asignadas a empresas']);
+  });
+
+  it('a estudiantes y a empresas cogen cualquiera de ese tipo', () => {
+    expect(cumpleFiltroAsignado([alumno], 'tipo:alumno')).toBe(true);
+    expect(cumpleFiltroAsignado([empresa, alumno], 'tipo:alumno')).toBe(true);
+    expect(cumpleFiltroAsignado([empresa], 'tipo:alumno')).toBe(false);
+    expect(cumpleFiltroAsignado([empresa], 'tipo:empresa')).toBe(true);
+    expect(cumpleFiltroAsignado([alumno], 'tipo:empresa')).toBe(false);
+    expect(cumpleFiltroAsignado([], 'tipo:empresa')).toBe(false);
+  });
+
+  it('un asignado concreto y cualquiera siguen igual', () => {
+    expect(cumpleFiltroAsignado([alumno], 'alumno:3')).toBe(true);
+    expect(cumpleFiltroAsignado([alumno], 'alumno:4')).toBe(false);
+    expect(cumpleFiltroAsignado([], '')).toBe(true);
+  });
+
+  it('fecha: el día exacto o hasta el día, incluido', () => {
+    expect(cumpleFiltroFecha('2026-12-20', 'el', '2026-12-20')).toBe(true);
+    expect(cumpleFiltroFecha('2026-12-19', 'el', '2026-12-20')).toBe(false);
+    expect(cumpleFiltroFecha('2026-12-19', 'hasta', '2026-12-20')).toBe(true);
+    expect(cumpleFiltroFecha('2026-12-20', 'hasta', '2026-12-20')).toBe(true);
+    expect(cumpleFiltroFecha('2026-12-21', 'hasta', '2026-12-20')).toBe(false);
+  });
+
+  it('fecha: sin modo o sin día no filtra; con filtro, sin vencimiento no pasa', () => {
+    expect(cumpleFiltroFecha(null, '', '2026-12-20')).toBe(true);
+    expect(cumpleFiltroFecha(null, 'hasta', '')).toBe(true);
+    expect(cumpleFiltroFecha(null, 'hasta', '2026-12-20')).toBe(false);
+    expect(cumpleFiltroFecha(undefined, 'el', '2026-12-20')).toBe(false);
   });
 });
