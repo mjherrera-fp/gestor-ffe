@@ -105,7 +105,9 @@ export default function App() {
     if (activeTab !== 'relaciones') setRelacionAbrirId(null);
     // GF-81: guardar un convenio o una relacion puede crear o cerrar su tarea
     // automatica; el contador del menu se pone al dia al cambiar de seccion.
-    cargarTareasPendientes();
+    // GF-121: y los avisos, sin volver a sacar los pospuestos.
+    if (!loading && !isLocked && !showTerms) recalcularAvisos();
+    else cargarTareasPendientes();
   }, [activeTab]);
 
   // GF-79: numero de tareas pendientes en el menu. Se pone al dia cada vez
@@ -127,6 +129,21 @@ export default function App() {
         setAvisos(data);
       }
     } catch { }
+  };
+
+  // GF-121: tras cambiar tareas (o a peticion desde la campana) los avisos
+  // se ponen al dia sin volver a salir en pantalla: solo cambia el numero.
+  const recalcularAvisos = async () => {
+    cargarTareasPendientes();
+    try {
+      const res = await fetch('/api/avisos/recalcular', { method: 'POST' });
+      if (res.ok) setAvisos(await res.json());
+    } catch { }
+  };
+
+  const handlePosponerTodos = async () => {
+    const res = await fetch('/api/avisos/posponer-todos', { method: 'PUT' }).catch(() => null);
+    if (res?.ok) setAvisos(prev => prev.map(a => a.estado === 'pendiente' ? { ...a, estado: 'pospuesto' } : a));
   };
 
   const handleDescartarAviso = async (id: number) => {
@@ -625,6 +642,7 @@ export default function App() {
               avisos={avisos}
               onDescartar={handleDescartarAviso}
               onAbrirCrear={() => setShowCreateNotification(true)}
+              onRecalcular={recalcularAvisos}
             />
             <UpdateButton />
             <Title text="Configuración">
@@ -708,7 +726,7 @@ export default function App() {
             {activeTab === 'tareas' && activeCurso && (
               <TareasView
                 cursoId={activeCurso.id!}
-                onAvisosCambiados={generarAvisos}
+                onAvisosCambiados={recalcularAvisos}
                 tareaInicialId={tareaAbrirId}
                 onIrAVinculo={v => {
                   if (v.tipo === 'convenio') { setConvenioAbrirId(v.id); setActiveTab('convenios'); }
@@ -759,6 +777,7 @@ export default function App() {
         avisos={avisos}
         onDescartar={handleDescartarAviso}
         onPosponer={handlePosponerAviso}
+        onPosponerTodos={handlePosponerTodos}
         onCompletarTarea={handleCompletarTareaAviso}
         onVerTarea={handleVerTareaAviso}
       />

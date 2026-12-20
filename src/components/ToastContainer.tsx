@@ -6,12 +6,14 @@ interface ToastContainerProps {
   avisos: Aviso[];
   onDescartar: (id: number) => void;
   onPosponer: (id: number) => void;
+  /** GF-121: pospone todos los que están en pantalla. */
+  onPosponerTodos: () => void;
   /** GF-78: los avisos de tarea se cierran marcando la tarea como realizada. */
   onCompletarTarea: (tareaId: number) => void;
   onVerTarea: (tareaId: number) => void;
 }
 
-export default function ToastContainer({ avisos, onDescartar, onPosponer, onCompletarTarea, onVerTarea }: ToastContainerProps) {
+export default function ToastContainer({ avisos, onDescartar, onPosponer, onPosponerTodos, onCompletarTarea, onVerTarea }: ToastContainerProps) {
   const pendientes = avisos.filter(a => a.estado === 'pendiente');
 
   return (
@@ -20,7 +22,10 @@ export default function ToastContainer({ avisos, onDescartar, onPosponer, onComp
     // mientras dura la actualizacion y, con los avisos delante (z-100 frente a
     // z-[70]), taparia sus botones, incluido el de descargar. Separarlos en
     // vertical evita tener que coordinar alturas ni compartir estado.
-    <div className="fixed bottom-4 right-4 z-100 flex flex-col gap-2 w-full max-w-[min(24rem,calc(100vw-2rem))] pointer-events-none">
+    // GF-121: «Posponer todos» va abajo, fuera de la lista, para que siempre
+    // se vea; si hay muchos avisos, la lista se desplaza por dentro.
+    <div className="fixed bottom-4 right-4 z-100 flex flex-col items-end gap-2 w-full max-w-[min(24rem,calc(100vw-2rem))] max-h-[calc(100vh-6.5rem)] pointer-events-none">
+      <div className="flex flex-col gap-2 w-full min-h-0 overflow-y-auto overflow-x-hidden overscroll-contain p-1 -m-1 [scrollbar-width:thin] pointer-events-auto empty:hidden">
       <AnimatePresence mode="popLayout">
         {pendientes.map(aviso => (
           <motion.div
@@ -80,6 +85,16 @@ export default function ToastContainer({ avisos, onDescartar, onPosponer, onComp
           </motion.div>
         ))}
       </AnimatePresence>
+      </div>
+      {pendientes.length > 0 && (
+        <button
+          onClick={onPosponerTodos}
+          className="shrink-0 pointer-events-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-card border border-border-base shadow-lg text-[10px] font-bold uppercase text-text-main hover:bg-surface-hover transition-colors"
+        >
+          <Clock className="h-3 w-3" />
+          Posponer todos ({pendientes.length})
+        </button>
+      )}
     </div>
   );
 }

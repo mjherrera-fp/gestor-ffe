@@ -1875,6 +1875,22 @@ export const AvisosDAO = {
     db.prepare("UPDATE avisos SET estado = 'pospuesto', pospuesto_en = datetime('now') WHERE id = ?").run(id);
   },
 
+  /** GF-121: pospone de una vez todos los avisos que están en pantalla. */
+  posponerTodos: (): number =>
+    db.prepare("UPDATE avisos SET estado = 'pospuesto', pospuesto_en = datetime('now') WHERE estado = 'pendiente'").run().changes,
+
+  /**
+   * GF-121: pone al día los avisos de las tareas sin volver a sacar en
+   * pantalla los pospuestos (eso solo pasa al arrancar). Los avisos de
+   * tareas que acaban de vencer se crean ya pospuestos: solo cambia el
+   * número de la campana.
+   */
+  recalcular: (): Aviso[] => {
+    TareasDAO.recalcularPrioridades();
+    TareasDAO.recalcularAvisos(localISO(), 'pospuesto');
+    return AvisosDAO.getActivos();
+  },
+
   reactivarVencidos: (): void => {
     db.prepare("UPDATE avisos SET estado = 'pendiente', pospuesto_en = NULL WHERE estado = 'pospuesto' AND pospuesto_en IS NOT NULL AND datetime(pospuesto_en) < datetime('now', '-24 hours')").run();
   },
@@ -1963,7 +1979,7 @@ export const AvisosDAO = {
     // las que han llegado a su fecha (GF-78)
     TareasDAO.recalcularPrioridades();
     TareasDAO.generarTareasSeguimiento();
-    TareasDAO.generarAvisosVencidas();
+    TareasDAO.recalcularAvisos();
 
     return AvisosDAO.getActivos();
   },
@@ -2312,9 +2328,9 @@ export const TareasDAO = {
       TareasDAO.guardarAsociaciones(id, d.alumnoIds, d.empresaIds);
       if (d.etiquetaIds) guardarEtiquetasTarea(id, d.etiquetaIds);
       if (d.asignados) guardarAsignadosTarea(id, d.asignados);
-      // La fecha o el titulo pueden haber cambiado: el aviso se rehace (o
-      // desaparece si ya no vence) en la siguiente generacion.
-      TareasDAO.quitarAvisos(id);
+      // GF-121: la fecha o el titulo pueden haber cambiado. El aviso no se
+      // borra: el recalculo lo pone al dia, o lo quita si ya no vence, sin
+      // volver a sacarlo en pantalla si estaba pospuesto.
       return true;
     })();
   },
@@ -2330,7 +2346,7 @@ export const TareasDAO = {
     db.prepare('UPDATE tareas SET titulo = ?, descripcion = ?, fechaVencimiento = ?, prioridad = ?, prioridadDinamica = ? WHERE id = ?')
       .run(d.titulo, d.descripcion, d.fechaVencimiento, prioridadEfectiva(d), d.prioridadDinamica ? 1 : 0, id);
     if (d.etiquetaIds) guardarEtiquetasTarea(id, d.etiquetaIds);
-    if (d.titulo !== tarea.titulo || d.fechaVencimiento !== tarea.fechaVencimiento) TareasDAO.quitarAvisos(id);
+    // GF-121: el aviso lo pone al dia el recalculo (ver `actualizar`).
     return true;
   })(),
 
@@ -2786,10 +2802,34 @@ export const TareasDAO = {
   },
 
   /**
+   * GF-121: pone al dia los avisos de tareas. Los de tareas que ya no estan
+   * pendientes o ya no vencen (se cambio la fecha) se quitan; los demas
+   * conservan su estado (pospuesto o no) con el texto al dia, y se crean los
+   * que falten con `estadoNuevos`.
+   */
+  recalcularAvisos: (hoy: string = localISO(), estadoNuevos: 'pendiente' | 'pospuesto' = 'pendiente') => {
+    db.transaction(() => {
+      const filas = db.prepare(`
+        SELECT a.id, a.asunto, a.descripcion, t.estado, t.titulo, t.descripcion AS tDescripcion, t.fechaVencimiento
+        FROM avisos a LEFT JOIN tareas t ON t.id = a.tarea_id
+        WHERE a.tarea_id IS NOT NULL AND a.estado IN ('pendiente', 'pospuesto')
+      `).all() as Array<{ id: number; asunto: string; descripcion: string; estado: Tarea['estado'] | null; titulo: string; tDescripcion: string | null; fechaVencimiento: string | null }>;
+      const borrar = db.prepare('DELETE FROM avisos WHERE id = ?');
+      const reescribir = db.prepare('UPDATE avisos SET asunto = ?, descripcion = ? WHERE id = ?');
+      for (const f of filas) {
+        if (!f.estado || !tareaVencida({ estado: f.estado, fechaVencimiento: f.fechaVencimiento }, hoy)) { borrar.run(f.id); continue; }
+        const { asunto, descripcion } = textoAvisoTarea({ titulo: f.titulo, descripcion: f.tDescripcion ?? '', fechaVencimiento: f.fechaVencimiento }, hoy);
+        if (asunto !== f.asunto || descripcion !== f.descripcion) reescribir.run(asunto, descripcion, f.id);
+      }
+      TareasDAO.generarAvisosVencidas(hoy, estadoNuevos);
+    })();
+  },
+
+  /**
    * Crea el aviso de cada tarea pendiente que ha llegado a su fecha y aun no
    * lo tiene. Si el aviso esta pospuesto no se duplica.
    */
-  generarAvisosVencidas: (hoy: string = localISO()) => {
+  generarAvisosVencidas: (hoy: string = localISO(), estado: 'pendiente' | 'pospuesto' = 'pendiente') => {
     const tareas = db.prepare(`
       SELECT t.* FROM tareas t
       WHERE t.estado = 'PENDIENTE' AND t.fechaVencimiento IS NOT NULL AND t.fechaVencimiento <= ?
@@ -2798,7 +2838,8 @@ export const TareasDAO = {
     for (const t of tareas) {
       if (!tareaVencida(t, hoy)) continue;
       const { asunto, descripcion } = textoAvisoTarea(t, hoy);
-      AvisosDAO.crear({ fecha_aviso: hoy, asunto, descripcion, origen: 'automatico', tipo_aviso: 'tarea', tarea_id: t.id! });
+      const id = AvisosDAO.crear({ fecha_aviso: hoy, asunto, descripcion, origen: 'automatico', tipo_aviso: 'tarea', tarea_id: t.id! });
+      if (estado === 'pospuesto') AvisosDAO.posponer(id);
     }
   },
 };
