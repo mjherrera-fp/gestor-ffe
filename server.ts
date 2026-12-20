@@ -2478,6 +2478,23 @@ async function startServer() {
     }
   });
 
+  // GF-121: recalcular sin volver a sacar en pantalla los pospuestos.
+  app.post('/api/avisos/recalcular', (_req, res) => {
+    try {
+      res.json(AvisosDAO.recalcular());
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
+  app.put('/api/avisos/posponer-todos', (_req, res) => {
+    try {
+      res.json({ pospuestos: AvisosDAO.posponerTodos() });
+    } catch (e: any) {
+      res.status(500).json({ error: e.message });
+    }
+  });
+
   app.put('/api/avisos/:id/posponer', (req, res) => {
     try {
       AvisosDAO.posponer(Number(req.params.id));

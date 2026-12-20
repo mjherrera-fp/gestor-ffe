@@ -1,5 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
-import { Bell, Plus, X } from 'lucide-react';
+import { Bell, Plus, RefreshCw, X } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Aviso } from '../types/index.ts';
 import { Title } from './Title.tsx';
@@ -8,10 +8,18 @@ interface NotificationBellProps {
   avisos: Aviso[];
   onDescartar: (id: number) => void;
   onAbrirCrear: () => void;
+  /** GF-121: pone al día los avisos sin volver a sacarlos en pantalla. */
+  onRecalcular: () => Promise<void>;
 }
 
-export default function NotificationBell({ avisos, onDescartar, onAbrirCrear }: NotificationBellProps) {
+export default function NotificationBell({ avisos, onDescartar, onAbrirCrear, onRecalcular }: NotificationBellProps) {
   const [open, setOpen] = useState(false);
+  const [recalculando, setRecalculando] = useState(false);
+  const recalcular = async () => {
+    setRecalculando(true);
+    await onRecalcular();
+    setRecalculando(false);
+  };
   const ref = useRef<HTMLDivElement>(null);
 
   const pospuestos = avisos.filter(a => a.estado === 'pospuesto');
@@ -56,6 +64,17 @@ export default function NotificationBell({ avisos, onDescartar, onAbrirCrear }: 
               <span className="text-[10px] font-bold uppercase text-text-muted">
                 Avisos pospuestos ({pospuestos.length})
               </span>
+              <div className="flex items-center gap-0.5">
+              <Title text="Recalcular avisos">
+                <button
+                  onClick={recalcular}
+                  disabled={recalculando}
+                  aria-label="Recalcular avisos"
+                  className="p-1 rounded-lg text-text-muted hover:text-primary hover:bg-primary-light transition-colors disabled:opacity-60"
+                >
+                  <RefreshCw className={`h-4 w-4 ${recalculando ? 'animate-spin' : ''}`} />
+                </button>
+              </Title>
               <Title text="Crear aviso manual">
                 <button
                   onClick={() => { onAbrirCrear(); setOpen(false); }}
@@ -64,6 +83,7 @@ export default function NotificationBell({ avisos, onDescartar, onAbrirCrear }: 
                   <Plus className="h-4 w-4" />
                 </button>
               </Title>
+              </div>
             </div>
 
             {pospuestos.length === 0 ? (

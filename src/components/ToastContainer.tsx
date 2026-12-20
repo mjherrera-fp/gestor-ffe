@@ -6,12 +6,14 @@ interface ToastContainerProps {
   avisos: Aviso[];
   onDescartar: (id: number) => void;
   onPosponer: (id: number) => void;
+  /** GF-121: pospone todos los que están en pantalla. */
+  onPosponerTodos: () => void;
   /** GF-78: los avisos de tarea se cierran marcando la tarea como realizada. */
   onCompletarTarea: (tareaId: number) => void;
   onVerTarea: (tareaId: number) => void;
 }
 
-export default function ToastContainer({ avisos, onDescartar, onPosponer, onCompletarTarea, onVerTarea }: ToastContainerProps) {
+export default function ToastContainer({ avisos, onDescartar, onPosponer, onPosponerTodos, onCompletarTarea, onVerTarea }: ToastContainerProps) {
   const pendientes = avisos.filter(a => a.estado === 'pendiente');
 
   return (
@@ -22,6 +24,24 @@ export default function ToastContainer({ avisos, onDescartar, onPosponer, onComp
     // vertical evita tener que coordinar alturas ni compartir estado.
     <div className="fixed bottom-4 right-4 z-100 flex flex-col gap-2 w-full max-w-[min(24rem,calc(100vw-2rem))] pointer-events-none">
       <AnimatePresence mode="popLayout">
+        {pendientes.length > 1 && (
+          <motion.div
+            key="posponer-todos"
+            layout
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 10 }}
+            className="self-end pointer-events-auto"
+          >
+            <button
+              onClick={onPosponerTodos}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-surface-card border border-border-base shadow-lg text-[10px] font-bold uppercase text-text-main hover:bg-surface-hover transition-colors"
+            >
+              <Clock className="h-3 w-3" />
+              Posponer todos ({pendientes.length})
+            </button>
+          </motion.div>
+        )}
         {pendientes.map(aviso => (
           <motion.div
             key={aviso.id}

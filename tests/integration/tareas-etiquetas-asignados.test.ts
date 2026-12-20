@@ -627,3 +627,55 @@ describe('histórico: total sin filtros (GF-119)', () => {
     expect(borrados.totalSinFiltros).toBe(todos.total);
   });
 });
+
+/** GF-121: recalcular los avisos sin volver a sacarlos y posponerlos todos. */
+describe('avisos: recalcular y posponer todos (GF-121)', () => {
+  type Aviso = { id: number; estado: string; tarea_id: number | null; asunto: string };
+  const fecha = (dias: number) => {
+    const d = new Date(); d.setDate(d.getDate() + dias);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+  };
+  const recalcular = async () => (await (await pedir('/api/avisos/recalcular', 'POST')).json()) as Aviso[];
+  const deTarea = (avisos: Aviso[], id: number) => avisos.filter(a => a.tarea_id === id);
+  let a: number;
+  let b: number;
+
+  beforeAll(async () => {
+    a = (await crear('/api/tareas', { titulo: 'Aviso A', fechaVencimiento: fecha(-1) })).id;
+    b = (await crear('/api/tareas', { titulo: 'Aviso B', fechaVencimiento: fecha(-2) })).id;
+  });
+
+  it('posponer todos y, al recalcular, siguen pospuestos', async () => {
+    const generados = (await (await pedir('/api/avisos/generate', 'POST')).json()) as Aviso[];
+    expect(deTarea(generados, a)[0].estado).toBe('pendiente');
+    const res = await (await pedir('/api/avisos/posponer-todos', 'PUT')).json();
+    expect(res.pospuestos).toBeGreaterThanOrEqual(2);
+
+    // Marcar otra como realizada y recalcular: los demas no vuelven a pantalla.
+    await pedir(`/api/tareas/${b}/estado`, 'PUT', { estado: 'REALIZADA' });
+    const tras = await recalcular();
+    expect(tras.filter(x => x.estado === 'pendiente')).toEqual([]);
+    expect(deTarea(tras, a)).toHaveLength(1);
+    expect(deTarea(tras, b)).toHaveLength(0);
+  });
+
+  it('cambiar la fecha o el título pone al día el aviso sin sacarlo', async () => {
+    await pedir(`/api/tareas/${a}`, 'PATCH', { titulo: 'Aviso A2' });
+    let [aviso] = deTarea(await recalcular(), a);
+    expect(aviso).toMatchObject({ estado: 'pospuesto', asunto: 'Tarea: Aviso A2' });
+
+    // Ya no vence: el aviso se va (solo cambia el número).
+    await pedir(`/api/tareas/${a}`, 'PUT', { titulo: 'Aviso A2', fechaVencimiento: fecha(10) });
+    expect(deTarea(await recalcular(), a)).toHaveLength(0);
+
+    // Vuelve a vencer: al recalcular se crea, pero pospuesto.
+    await pedir(`/api/tareas/${a}`, 'PUT', { titulo: 'Aviso A2', fechaVencimiento: fecha(0) });
+    [aviso] = deTarea(await recalcular(), a);
+    expect(aviso.estado).toBe('pospuesto');
+
+    // Al arrancar (generar) sí vuelve a salir.
+    const generados = (await (await pedir('/api/avisos/generate', 'POST')).json()) as Aviso[];
+    expect(deTarea(generados, a)[0].estado).toBe('pendiente');
+  });
+});
