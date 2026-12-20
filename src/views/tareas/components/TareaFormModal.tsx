@@ -5,7 +5,7 @@ import {
   ASIGNADO_PROFESOR, asignadoDeClave, calcularPrioridadDinamica, claveAsignado, errorTarea, normalizarAsignados, PRIORIDAD_POR_DEFECTO, PRIORIDADES, TIPOS_ASIGNADO,
   type Asignado, type AsignadoResumen, type DatosTarea, type Etiqueta, type PrioridadTarea,
 } from '../../../lib/tareas.ts';
-import { EtiquetaChip } from './EtiquetaChip.tsx';
+import { EtiquetasEditables } from './CamposEditables.tsx';
 import { COLOR_PRIORIDAD, PrioridadBadge } from './PrioridadBadge.tsx';
 import { SelectorMultiple, type OpcionSelector } from './SelectorMultiple.tsx';
 
@@ -20,6 +20,8 @@ interface Props {
   empresas: OpcionSelector[];
   /** Etiquetas que se pueden asignar (GF-96). */
   etiquetas: Etiqueta[];
+  /** GF-120: crea una etiqueta desde el formulario; devuelve la creada o el error. */
+  onCrearEtiqueta?: (nombre: string, color: string) => Promise<Etiqueta | string>;
   onClose: () => void;
   onGuardada: (id: number) => void;
 }
@@ -28,7 +30,7 @@ type Candidato = AsignadoResumen & { detalle?: string };
 
 const desdeClave = asignadoDeClave;
 
-export function TareaFormModal({ open, inicial, alumnos, empresas, etiquetas, onClose, onGuardada }: Props) {
+export function TareaFormModal({ open, inicial, alumnos, empresas, etiquetas, onCrearEtiqueta, onClose, onGuardada }: Props) {
   const [titulo, setTitulo] = useState('');
   const [descripcion, setDescripcion] = useState('');
   const [fecha, setFecha] = useState('');
@@ -80,8 +82,6 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, etiquetas, on
   // Las fijas (asignada a mi / a otros) se ponen solas: no se eligen.
   const elegibles = etiquetas.filter(e => !e.sistema);
 
-  const alternarEtiqueta = (id: number) =>
-    setEtiquetaIds(prev => (prev.includes(id) ? prev.filter(e => e !== id) : [...prev, id]));
 
   const guardar = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -171,26 +171,15 @@ export function TareaFormModal({ open, inicial, alumnos, empresas, etiquetas, on
         </div>
         <div>
           <label className={labelCls}>Etiquetas {etiquetaIds.length > 0 && <span className="text-primary">({etiquetaIds.length})</span>}</label>
-          {elegibles.length === 0 ? (
+          {/* GF-120: el mismo selector que en el detalle: buscar o crear. */}
+          <EtiquetasEditables
+            actuales={elegibles.filter(e => etiquetaIds.includes(e.id))}
+            disponibles={etiquetas}
+            onGuardar={async ids => { setEtiquetaIds(ids); return true; }}
+            onCrear={onCrearEtiqueta}
+          />
+          {elegibles.length === 0 && !onCrearEtiqueta && (
             <p className="text-xs text-text-muted">No hay etiquetas. Puedes crearlas en Configuración › General.</p>
-          ) : (
-            <div className="flex flex-wrap gap-1.5">
-              {elegibles.map(e => {
-                const activa = etiquetaIds.includes(e.id);
-                return (
-                  <button
-                    key={e.id}
-                    type="button"
-                    aria-pressed={activa}
-                    onClick={() => alternarEtiqueta(e.id)}
-                    className={`rounded-full transition-opacity ${activa ? '' : 'opacity-45 hover:opacity-100'}`}
-                    style={activa ? { boxShadow: `0 0 0 2px ${e.color}` } : undefined}
-                  >
-                    <EtiquetaChip etiqueta={e} />
-                  </button>
-                );
-              })}
-            </div>
           )}
         </div>
         <div>
