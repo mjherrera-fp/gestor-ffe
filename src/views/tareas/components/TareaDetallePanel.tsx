@@ -23,6 +23,8 @@ interface Props {
   onCamposCambiados: () => void;
   /** GF-117: abre el detalle del convenio o la relacion de la tarea. */
   onIrAVinculo?: (vinculo: VinculoTarea) => void;
+  /** GF-120: crea una etiqueta desde el detalle; devuelve la creada o el error. */
+  onCrearEtiqueta?: (nombre: string, color: string) => Promise<Etiqueta | string>;
 }
 
 /** Dato de contacto que se puede copiar (GF-99). */
@@ -216,7 +218,7 @@ function TarjetaEmpresa({ empresa }: { empresa: EmpresaTarea }) {
 type PestanaDetalle = 'alumnos' | 'empresas';
 
 /** Detalle de una tarea: sus datos y la informacion de lo que tiene asociado. */
-export function TareaDetallePanel({ tarea, etiquetas, onEditar, onCambiarEstado, onBorrar, onSubtareasCambiadas, onAsignadosCambiados, onCamposCambiados, onIrAVinculo }: Props) {
+export function TareaDetallePanel({ tarea, etiquetas, onEditar, onCambiarEstado, onBorrar, onSubtareasCambiadas, onAsignadosCambiados, onCamposCambiados, onIrAVinculo, onCrearEtiqueta }: Props) {
   const realizada = tarea.estado === 'REALIZADA';
   const vencida = tareaVencida(tarea);
   const hoy = tarea.fechaVencimiento === localISO();
@@ -325,6 +327,7 @@ export function TareaDetallePanel({ tarea, etiquetas, onEditar, onCambiarEstado,
           disponibles={etiquetas}
           deshabilitado={realizada}
           onGuardar={etiquetaIds => guardarCampo({ etiquetaIds })}
+          onCrear={onCrearEtiqueta}
         />
         {errorCampo && <p role="alert" className="text-xs font-medium text-danger">{errorCampo}</p>}
         <AsignadosTarea tarea={tarea} onCambiados={onAsignadosCambiados} />
