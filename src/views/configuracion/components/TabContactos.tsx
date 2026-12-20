@@ -2,6 +2,7 @@ import React, {useCallback, useEffect, useState} from 'react';
 import {CheckSquare, Loader2, Lock, Pencil, Phone, Plus, Save, Trash2, User, Users, X} from 'lucide-react';
 import { LimpiarBusqueda } from '../../../components/LimpiarBusqueda.tsx';
 import { Copiable } from '../../../components/Copiable.tsx';
+import { ContadorRegistros } from '../../../components/ContadorRegistros.tsx';
 import {Contacto, GrupoContacto} from '../../../types/email.ts';
 
 // GF-96: los contactos y sus grupos salen de Correo a su propia opcion para
@@ -209,6 +210,7 @@ export function TabContactos() {
               </div>
               <div>
                 <h3 className="text-lg font-bold text-text-main">Contactos</h3>
+                <ContadorRegistros visibles={contactos.length} total={contactos.length} singular="contacto" className="text-primary" />
                 <p className="text-sm text-text-muted">
                   Gestiona tus contactos para los correos y para asignarles tareas.
                 </p>
@@ -289,6 +291,7 @@ export function TabContactos() {
               </div>
               <div>
                 <h3 className="text-lg font-bold text-text-main">Grupos de contactos</h3>
+                <ContadorRegistros visibles={grupos.length} total={grupos.length} singular="grupo" className="text-primary" />
                 <p className="text-sm text-text-muted">
                   Crea grupos de contactos para agilizar el envío de correos a múltiples destinatarios.
                 </p>

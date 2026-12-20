@@ -94,6 +94,7 @@ export default function EmpresasView({ cursoId, onGoToConfig }: Props) {
         {/* Columna izquierda: listado */}
         <EmpresasListado
           empresas={ctx.filteredEmpresas}
+          totalEmpresas={ctx.empresas.length}
           selectedEmpresa={ctx.selectedEmpresa}
           searchTerm={ctx.searchTerm}
           onSearchChange={ctx.setSearchTerm}

@@ -275,7 +275,10 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId,
                   className={`px-3 py-1.5 rounded-md text-[11px] font-bold uppercase tracking-wider transition-all ${vista === e ? 'bg-surface-card text-primary shadow-sm' : 'text-text-muted hover:text-text-main'}`}
                 >
                   {e === 'PENDIENTE' ? 'Pendientes' : 'Realizadas'}
-                  {vista === e && !cargando && ` (${tareas.length})`}
+                  {/* GF-119: con filtro, cuantas lo cumplen de las de la pestana. */}
+                  {vista === e && !cargando && (
+                    <span data-contador>{filtradas.length === tareas.length ? ` (${tareas.length})` : ` (${filtradas.length} de ${tareas.length})`}</span>
+                  )}
                 </button>
               ))}
             </div>

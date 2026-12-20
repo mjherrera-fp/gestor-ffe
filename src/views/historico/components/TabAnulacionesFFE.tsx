@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { formatDate, formatDateTime } from '../../../lib/dateUtils.ts';
 import { useHistoricoAnulaciones } from '../hooks/useHistorico.ts';
 import Pagination from '../../../components/Pagination.tsx';
+import { ContadorRegistros } from '../../../components/ContadorRegistros.tsx';
 
 interface Props {
   initialAlumnoId?: number | null;
@@ -66,6 +67,10 @@ export default function TabAnulacionesFFE({ initialAlumnoId }: Props) {
       </div>
 
       <div className="bg-surface-card rounded-2xl border border-border-base overflow-hidden">
+        {/* GF-119: cuantos registros cumplen los filtros, de todos. */}
+        {resultado && (
+          <ContadorRegistros visibles={resultado.total} total={resultado.totalSinFiltros ?? resultado.total} singular="anulación" plural="anulaciones" className="px-4 pt-3 pb-1" />
+        )}
         <div className="overflow-x-auto">
           <table className="w-full text-xs min-w-[900px]">
             <thead>

@@ -64,6 +64,7 @@ import {HorizontalRuleButton} from '@/components/tiptap-ui/horizontal-rule-butto
 import {EmojiPicker} from '@/components/tiptap-ui/emoji-picker';
 import {ImageInsertButton} from '@/components/tiptap-ui/image-insert-button';
 import {WordCharacterCount} from '@/components/tiptap-ui/word-character-count';
+import { ContadorRegistros } from '../../../components/ContadorRegistros.tsx';
 
 const labelClass = 'block text-[10px] font-bold text-text-muted uppercase tracking-wider mb-1.5';
 const inputClass = 'w-full bg-surface-card border border-border-base rounded-lg px-4 py-2.5 text-text-main text-sm outline-none focus:ring-2 focus:ring-primary/10 focus:border-primary transition-all font-sans';
@@ -993,8 +994,12 @@ export function TabCorreo({ emailConfig, onChange, saving, success, error, onSub
               if (filterTipo && p.tipo !== filterTipo) return false;
               return true;
             });
-            if (filtered.length === 0) return <p className="text-sm text-text-muted text-center py-8">No hay plantillas para este ámbito.</p>;
+            // GF-119: cuantas cumplen los filtros, de todas.
+            const contador = <ContadorRegistros visibles={filtered.length} total={plantillas.length} singular="plantilla" className="text-primary mb-3" />;
+            if (filtered.length === 0) return <>{contador}<p className="text-sm text-text-muted text-center py-8">No hay plantillas para este ámbito.</p></>;
             return (
+            <>
+            {contador}
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
               {filtered.map((p) => {
                 const IconComponent = p.tipo === 'sistema' ? (ICON_MAP[p.icon] || FileText) : PencilRuler;
@@ -1067,6 +1072,7 @@ export function TabCorreo({ emailConfig, onChange, saving, success, error, onSub
                 );
               })}
             </div>
+            </>
             );
           })()}
         </div>

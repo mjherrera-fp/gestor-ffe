@@ -89,6 +89,7 @@ export default function AlumnosView({ cursoId, detalleAcademicoId, onGoToConfig,
           estado={ctx.seleccion.estado}
           seleccionadas={ctx.seleccion.seleccionadas.length}
           totalVisibles={ctx.seleccion.totalVisibles}
+          total={ctx.alumnos.length}
           nombre="alumno"
           onTodas={ctx.seleccion.seleccionarTodas}
           onNinguna={ctx.seleccion.seleccionarNinguna}

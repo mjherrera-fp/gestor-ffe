@@ -1,6 +1,7 @@
 import { formatDateTime } from '../../../lib/dateUtils.ts';
 import { useHistoricoEstados } from '../hooks/useHistorico.ts';
 import Pagination from '../../../components/Pagination.tsx';
+import { ContadorRegistros } from '../../../components/ContadorRegistros.tsx';
 
 const TIPOS_PROCESO = ['', 'convenio', 'relacion', 'plan_formativo', 'seguimiento', 'valoracion'];
 
@@ -57,6 +58,10 @@ export default function TabCambiosEstado() {
       </div>
 
       <div className="bg-surface-card rounded-2xl border border-border-base overflow-hidden">
+        {/* GF-119: cuantos registros cumplen los filtros, de todos. */}
+        {resultado && (
+          <ContadorRegistros visibles={resultado.total} total={resultado.totalSinFiltros ?? resultado.total} singular="cambio de estado" plural="cambios de estado" className="px-4 pt-3 pb-1" />
+        )}
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>

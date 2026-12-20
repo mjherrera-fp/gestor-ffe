@@ -5,6 +5,7 @@ import {
 } from 'lucide-react';
 import { Title } from '../../../components/Title.tsx';
 import { Copiable } from '../../../components/Copiable.tsx';
+import { ContadorRegistros } from '../../../components/ContadorRegistros.tsx';
 import { CentroEducativo, DetalleAcademico, ResultadoAprendizaje } from '../../../types/index.ts';
 import { CentroWithDetalles } from '../hooks/useCentros.ts';
 
@@ -45,6 +46,7 @@ export function CentrosEducativos({
           </div>
           <div>
             <h2 className="text-lg font-bold text-text-main tracking-tight">Centros Educativos</h2>
+            {!loading && <ContadorRegistros visibles={centros.length} total={centros.length} singular="centro" className="text-primary" />}
             <p className="text-xs text-text-muted">Un profesor puede estar adscrito a varios centros.</p>
           </div>
         </div>

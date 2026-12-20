@@ -182,6 +182,7 @@ export default function InteresesView({ cursoId, detalleAcademicoId, onCreateRel
       {/* ── COLUMNA IZQUIERDA: Alumnos ── */}
       <AlumnosSidebar
         alumnos={ctx.filteredAlumnos}
+        totalAlumnos={ctx.totalAlumnos}
         selectedAlumnoIds={ctx.selectedAlumnoIds}
         searchAlumno={ctx.searchAlumno}
         onSearchChange={ctx.setSearchAlumno}
@@ -208,6 +209,7 @@ export default function InteresesView({ cursoId, detalleAcademicoId, onCreateRel
           selectedAlumno={gridAlumno}
           selectedAlumnoIds={ctx.selectedAlumnoIds}
           empresas={ctx.filteredEmpresas}
+          totalEmpresas={ctx.empresas.length}
           searchEmpresa={ctx.searchEmpresa}
           onSearchEmpresaChange={ctx.setSearchEmpresa}
           isMatched={ctx.isMatched}
