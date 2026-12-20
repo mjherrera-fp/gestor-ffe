@@ -61,6 +61,28 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId,
   const [empresas, setEmpresas] = useState<OpcionSelector[]>([]);
   // GF-96: etiquetas y filtros por etiqueta y por asignado.
   const [etiquetas, setEtiquetas] = useState<Etiqueta[]>([]);
+  const cargarEtiquetas = useCallback(() => fetch('/api/etiquetas')
+    .then(r => (r.ok ? r.json() : []))
+    .then((lista: Etiqueta[]) => { setEtiquetas(lista); return lista; })
+    .catch(() => { setEtiquetas([]); return [] as Etiqueta[]; }), []);
+
+  // GF-120: una etiqueta nueva desde el detalle de la tarea. Las mismas
+  // reglas que en Configuración: el servidor valida el nombre y el color.
+  const crearEtiqueta = async (nombre: string, color: string): Promise<Etiqueta | string> => {
+    try {
+      const res = await fetch('/api/etiquetas', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ nombre, color }),
+      });
+      const datos = await res.json().catch(() => ({}));
+      if (!res.ok) return datos.error || 'No se pudo crear la etiqueta.';
+      const lista = await cargarEtiquetas();
+      return lista.find(e => e.id === datos.id) ?? { id: datos.id, nombre, color, sistema: null };
+    } catch {
+      return 'No se pudo crear la etiqueta.';
+    }
+  };
   const [filtroEtiqueta, setFiltroEtiqueta] = useState<number | ''>('');
   const [filtroAsignado, setFiltroAsignado] = useState('');
   // GF-115: por fecha de vencimiento, un dia concreto o hasta un dia.
@@ -121,10 +143,7 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId,
           .map(a => ({ id: a.id, etiqueta: `${a.nombre} ${a.apellidos}`.trim(), detalle: a.dni }))
           .sort((x, y) => x.etiqueta.localeCompare(y.etiqueta, 'es'))))
       .catch(() => setAlumnos([]));
-    fetch('/api/etiquetas')
-      .then(r => (r.ok ? r.json() : []))
-      .then(setEtiquetas)
-      .catch(() => setEtiquetas([]));
+    cargarEtiquetas();
     fetch('/api/empresas')
       .then(r => (r.ok ? r.json() : []))
       .then((lista: Array<{ id: number; nombre: string; ciudad?: string }>) =>
@@ -423,6 +442,7 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId,
               onCamposCambiados={() => { cargarTareas(vista); cargarDetalle(seleccionadaId); }}
               onBorrar={() => setAEliminar(detalle)}
               onIrAVinculo={onIrAVinculo}
+              onCrearEtiqueta={crearEtiqueta}
             />
           ) : (
             <div className="p-10 text-center">

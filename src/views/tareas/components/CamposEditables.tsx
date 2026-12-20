@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
+import React, { useEffect, useRef, useState, type ReactNode } from 'react';
+import { Menu, MenuButton, MenuItem, MenuItems, Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 import { CalendarClock, CalendarPlus, Loader2, Pencil, Plus, X } from 'lucide-react';
-import { fechaCorta, fechaPospuesta, localISO, OPCIONES_POSPONER, type Etiqueta } from '../../../lib/tareas.ts';
+import { COLORES_ETIQUETA, fechaCorta, fechaPospuesta, localISO, OPCIONES_POSPONER, type Etiqueta } from '../../../lib/tareas.ts';
 import { EtiquetaChip } from './EtiquetaChip.tsx';
 
 // ─────────────────────────────────────────────────────────────────────
@@ -207,12 +207,14 @@ export function FechaEditable({ fecha, deshabilitado, className, onGuardar, onCa
 }
 
 /** Etiquetas de la tarea: se quitan con la X y se añaden desde el menú. */
-export function EtiquetasEditables({ actuales, disponibles, deshabilitado, onGuardar }: {
+export function EtiquetasEditables({ actuales, disponibles, deshabilitado, onGuardar, onCrear }: {
   actuales: Etiqueta[];
   /** Todas las etiquetas (las fijas no se pueden poner ni quitar a mano). */
   disponibles: Etiqueta[];
   deshabilitado?: boolean;
   onGuardar: (etiquetaIds: number[]) => Promise<boolean>;
+  /** GF-120: crea una etiqueta nueva; devuelve la creada o el error. */
+  onCrear?: (nombre: string, color: string) => Promise<Etiqueta | string>;
 }) {
   const [guardando, setGuardando] = useState(false);
   const propias = actuales.filter(e => !e.sistema).map(e => e.id);
@@ -224,7 +226,7 @@ export function EtiquetasEditables({ actuales, disponibles, deshabilitado, onGua
     setGuardando(false);
   };
 
-  if (deshabilitado || (actuales.length === 0 && libres.length === 0)) {
+  if (deshabilitado || (actuales.length === 0 && libres.length === 0 && !onCrear)) {
     return actuales.length > 0
       ? <div className="flex flex-wrap gap-1">{actuales.map(e => <EtiquetaChip key={e.id} etiqueta={e} />)}</div>
       : null;
@@ -247,33 +249,140 @@ export function EtiquetasEditables({ actuales, disponibles, deshabilitado, onGua
             </button>
           </EtiquetaChip>
         ))}
-      {libres.length > 0 && (
-        <Menu>
-          <MenuButton
+      {(libres.length > 0 || onCrear) && (
+        <Popover>
+          <PopoverButton
             aria-label="Añadir etiqueta"
-            className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full border border-dashed border-border-strong text-[11px] font-semibold text-text-muted hover:text-primary hover:border-primary transition-colors"
+            className="inline-flex items-center gap-0.5 px-2 py-0.5 rounded-full border border-dashed border-border-strong text-[11px] font-semibold text-text-muted hover:text-primary hover:border-primary transition-colors focus:outline-none focus-visible:ring-2 focus-visible:ring-primary/40"
           >
             <Plus className="h-3 w-3" /> Etiqueta
-          </MenuButton>
-          <MenuItems
+          </PopoverButton>
+          <PopoverPanel
             anchor="bottom start"
-            className="z-50 w-56 max-h-64 overflow-y-auto rounded-xl border border-border-base bg-surface-card p-1 shadow-lg focus:outline-none [--anchor-gap:4px]"
+            className="z-50 w-64 rounded-xl border border-border-base bg-surface-card p-1.5 shadow-lg focus:outline-none [--anchor-gap:4px]"
           >
-            {libres.map(e => (
-              <MenuItem key={e.id}>
-                <button
-                  type="button"
-                  onClick={() => guardar([...propias, e.id])}
-                  className="w-full text-left px-2 py-1.5 rounded-lg data-[focus]:bg-surface-hover"
-                >
-                  <EtiquetaChip etiqueta={e} />
-                </button>
-              </MenuItem>
-            ))}
-          </MenuItems>
-        </Menu>
+            {({ close }) => (
+              <ElegirEtiqueta
+                libres={libres}
+                todas={disponibles}
+                onElegir={async id => { close(); await guardar([...propias, id]); }}
+                onCrear={onCrear && (async (nombre, color) => {
+                  const r = await onCrear(nombre, color);
+                  if (typeof r === 'string') return r;
+                  close();
+                  await guardar([...propias, r.id]);
+                  return null;
+                })}
+              />
+            )}
+          </PopoverPanel>
+        </Popover>
       )}
       {guardando && <Loader2 className="h-3.5 w-3.5 animate-spin text-text-muted" />}
+    </div>
+  );
+}
+
+const normalizarNombre = (t: string) => t.trim().toLocaleLowerCase('es');
+
+/**
+ * GF-120: buscar entre las etiquetas que se pueden poner o, si no está,
+ * crearla con su color. Intro pone la que coincide (la exacta o, si no, la
+ * primera); solo crea si no coincide ninguna. El botón crea siempre.
+ */
+function ElegirEtiqueta({ libres, todas, onElegir, onCrear }: {
+  libres: Etiqueta[];
+  todas: Etiqueta[];
+  onElegir: (id: number) => void;
+  /** Devuelve el error, o null si se ha creado. */
+  onCrear?: (nombre: string, color: string) => Promise<string | null>;
+}) {
+  const [texto, setTexto] = useState('');
+  const usados = new Set(todas.map(e => e.color));
+  const [color, setColor] = useState(COLORES_ETIQUETA.find(c => !usados.has(c)) ?? COLORES_ETIQUETA[0]);
+  const [creando, setCreando] = useState(false);
+  const [error, setError] = useState('');
+
+  const q = normalizarNombre(texto);
+  const visibles = q ? libres.filter(e => normalizarNombre(e.nombre).includes(q)) : libres;
+  const exacta = q ? todas.find(e => normalizarNombre(e.nombre) === q) : undefined;
+  const sePuedeCrear = !!onCrear && !!q && !exacta;
+
+  const crear = async () => {
+    if (!onCrear || !sePuedeCrear || creando) return;
+    setCreando(true);
+    setError('');
+    const e = await onCrear(texto.trim(), color);
+    setCreando(false);
+    if (e) setError(e);
+  };
+
+  const alPulsarTecla = (ev: React.KeyboardEvent) => {
+    if (ev.key !== 'Enter') return;
+    ev.preventDefault();
+    const libre = exacta && libres.find(e => e.id === exacta.id);
+    if (libre) onElegir(libre.id);
+    else if (visibles.length > 0) onElegir(visibles[0].id);
+    else if (sePuedeCrear) crear();
+  };
+
+  return (
+    <div className="space-y-1">
+      <input
+        autoFocus
+        value={texto}
+        onChange={e => { setTexto(e.target.value); setError(''); }}
+        onKeyDown={alPulsarTecla}
+        maxLength={40}
+        placeholder={onCrear ? 'Buscar o crear etiqueta…' : 'Buscar etiqueta…'}
+        aria-label={onCrear ? 'Buscar o crear etiqueta' : 'Buscar etiqueta'}
+        className="w-full px-2 py-1.5 rounded-lg border border-border-base bg-surface-card text-xs outline-none focus:border-primary"
+      />
+      <div className="max-h-52 overflow-y-auto">
+        {visibles.map(e => (
+          <button
+            key={e.id}
+            type="button"
+            onClick={() => onElegir(e.id)}
+            className="w-full text-left px-2 py-1.5 rounded-lg hover:bg-surface-hover focus:bg-surface-hover focus:outline-none"
+          >
+            <EtiquetaChip etiqueta={e} />
+          </button>
+        ))}
+        {visibles.length === 0 && !sePuedeCrear && (
+          <p className="px-2 py-1.5 text-xs text-text-muted italic">
+            {exacta ? 'La tarea ya tiene esa etiqueta.' : libres.length ? 'Ninguna coincide.' : 'No quedan etiquetas por poner.'}
+          </p>
+        )}
+      </div>
+      {sePuedeCrear && (
+        <div className="border-t border-border-base pt-1.5 space-y-1.5">
+          <div className="flex flex-wrap gap-1 px-1" role="radiogroup" aria-label="Color de la etiqueta">
+            {COLORES_ETIQUETA.map(c => (
+              <button
+                key={c}
+                type="button"
+                role="radio"
+                aria-checked={color === c}
+                aria-label={`Color ${c}`}
+                onClick={() => setColor(c)}
+                className={`h-4 w-4 rounded-full transition-transform ${color === c ? 'ring-2 ring-offset-1 ring-text-main scale-110' : 'hover:scale-110'}`}
+                style={{ backgroundColor: c }}
+              />
+            ))}
+          </div>
+          <button
+            type="button"
+            onClick={crear}
+            disabled={creando}
+            className="w-full flex items-center gap-1.5 px-2 py-1.5 rounded-lg text-left text-xs font-semibold text-primary hover:bg-primary-light disabled:opacity-60"
+          >
+            {creando ? <Loader2 className="h-3.5 w-3.5 animate-spin shrink-0" /> : <Plus className="h-3.5 w-3.5 shrink-0" />}
+            <span className="min-w-0 truncate">Crear «{texto.trim()}»</span>
+          </button>
+        </div>
+      )}
+      {error && <p role="alert" className="px-2 text-xs font-medium text-danger">{error}</p>}
     </div>
   );
 }
