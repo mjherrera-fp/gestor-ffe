@@ -512,7 +512,7 @@ describe('migracion de una instalacion anterior', () => {
     expect(tablasGF96).toEqual(['etiquetas', 'tarea_asignados', 'tarea_etiquetas']);
     // GF-109: la tarea que ya habia conserva a quien estaba asignada.
     expect(asignadosAnterior).toEqual([{ tipo: 'profesor', refId: 0 }]);
-    expect(version).toBe(17);
+    expect(version).toBe(18);
   }, 90_000);
 
   afterAll(async () => {

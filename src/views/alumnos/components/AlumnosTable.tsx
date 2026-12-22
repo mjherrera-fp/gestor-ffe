@@ -5,6 +5,7 @@ import { Title } from '../../../components/Title.tsx';
 import { Copiable } from '../../../components/Copiable.tsx';
 import { Modal } from '../../../components/ui/Modal.tsx';
 import { Casilla } from '../../../components/BarraSeleccion.tsx';
+import { IconoCarnet } from './IconoCarnet.tsx';
 import type { Seleccion } from '../../../hooks/useSeleccion.ts';
 import { useEmailHabilitado } from '../../../hooks/useEnvioEmail.ts';
 
@@ -202,7 +203,7 @@ export function AlumnosTable({ alumnos, onEdit, onDelete, onAcademicDetail, onEm
                       <User className="h-5 w-5" />
                     </div>
                     <div className="min-w-0">
-                      <div className="font-bold text-text-main text-sm">{alumno.nombre}</div>
+                      <div className="font-bold text-text-main text-sm flex items-center gap-1.5">{alumno.nombre} <IconoCarnet alumno={alumno} /></div>
                       <div className="text-[10px] text-text-muted font-bold uppercase tracking-tight">{alumno.apellidos}</div>
                       <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                         {!alumno.numSS?.trim() && (

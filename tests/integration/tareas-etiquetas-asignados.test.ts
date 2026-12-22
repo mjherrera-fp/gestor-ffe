@@ -729,3 +729,32 @@ describe('relaciones entre tareas (GF-122)', () => {
     expect(await resumen(a)).toEqual([]);
   });
 });
+
+/** GF-123: carnet de conducir y coche del alumno. */
+describe('alumnos: carnet de conducir y coche (GF-123)', () => {
+  const base = {
+    nombre: 'Conductor', apellidos: 'Prueba', dni: '00000077T', numSS: '000000000000770', tlfn: '600000077',
+    emailEduca: 'c77@educa.local', emailPersonal: 'c77@personal.local', fechaNacimiento: '2005-01-01', totalHorasFFE: 100,
+  };
+  const datos = async (id: number) => {
+    const a = ((await (await pedir(`/api/alumnos?cursoId=${ids.curso}`)).json()) as Array<{ id: number; carnetConducir: number; coche: number }>)
+      .find(x => x.id === id)!;
+    return { carnet: a.carnetConducir, coche: a.coche };
+  };
+
+  it('opcionales; sin carnet no se guarda el coche', async () => {
+    const sin = (await crear('/api/alumnos', { ...base, cursoId: ids.curso })).id;
+    expect(await datos(sin)).toEqual({ carnet: 0, coche: 0 });
+    await pedir(`/api/alumnos/${sin}`, 'PUT', { ...base, cursoId: ids.curso, carnetConducir: false, coche: true });
+    expect(await datos(sin)).toEqual({ carnet: 0, coche: 0 });
+
+    await pedir(`/api/alumnos/${sin}`, 'PUT', { ...base, cursoId: ids.curso, carnetConducir: true, coche: true });
+    expect(await datos(sin)).toEqual({ carnet: 1, coche: 1 });
+    // Una edicion que no los envia los deja como estaban.
+    await pedir(`/api/alumnos/${sin}`, 'PUT', { ...base, cursoId: ids.curso, comentario: 'otro' });
+    expect(await datos(sin)).toEqual({ carnet: 1, coche: 1 });
+    // Quitar el carnet quita el coche.
+    await pedir(`/api/alumnos/${sin}`, 'PUT', { ...base, cursoId: ids.curso, carnetConducir: false });
+    expect(await datos(sin)).toEqual({ carnet: 0, coche: 0 });
+  });
+});
