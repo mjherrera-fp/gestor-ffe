@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
-import { GraduationCap, Search, X, ArrowUpDown, Send, Building2, GitCompare, ChevronDown, ChevronUp, FileDown, Loader2 } from 'lucide-react';
+import { GraduationCap, Search, X, ArrowUpDown, Send, Building2, GitCompare, ChevronDown, ChevronUp, FileDown, Loader2, Car } from 'lucide-react';
+import { FILTROS_CARNET, type FiltroCarnet } from '../../../lib/carnet.ts';
+import { IconoCarnet } from '../../alumnos/components/IconoCarnet.tsx';
 import { Alumno } from '../../../types/index.ts';
 import { SortField, SortOrder, FilterMatchStatus } from '../hooks/useIntereses.ts';
 import type { CoincidenciaEmpresa } from '../../../lib/interesesBusqueda.ts';
@@ -24,6 +26,9 @@ interface AlumnosSidebarProps {
   onFilterEmpresasInteresadasChange: (v: 'all' | 'con' | 'sin') => void;
   filterMatchStatus: FilterMatchStatus;
   onFilterMatchStatusChange: (v: FilterMatchStatus) => void;
+  /** GF-123: carnet de conducir y coche. */
+  filterCarnet: FiltroCarnet;
+  onFilterCarnetChange: (v: FiltroCarnet) => void;
   /** Empresas por las que sale cada alumno al buscar una empresa. */
   coincidenciasPorAlumno: Map<number, CoincidenciaEmpresa[]>;
   onDescargarCVs: () => void;
@@ -39,9 +44,10 @@ export function AlumnosSidebar({
   filterMinCVEnvios, onFilterMinCVEnviosChange,
   filterEmpresasInteresadas, onFilterEmpresasInteresadasChange,
   filterMatchStatus, onFilterMatchStatusChange,
+  filterCarnet, onFilterCarnetChange,
   coincidenciasPorAlumno, onDescargarCVs, descargandoCVs,
 }: AlumnosSidebarProps) {
-  const anyFilterActive = filterMinCVEnvios > 0 || filterEmpresasInteresadas !== 'all' || filterMatchStatus !== 'all';
+  const anyFilterActive = filterMinCVEnvios > 0 || filterEmpresasInteresadas !== 'all' || filterMatchStatus !== 'all' || filterCarnet !== 'all';
   const [filtersOpen, setFiltersOpen] = useState(false);
 
   return (
@@ -185,12 +191,32 @@ export function AlumnosSidebar({
             ))}
           </div>
 
+          {/* GF-123: carnet de conducir y coche */}
+          <div className="flex items-center gap-1" role="group" aria-label="Carnet de conducir y coche">
+            <Car className="h-3 w-3 text-text-muted shrink-0" />
+            {FILTROS_CARNET.map(opt => (
+              <button
+                key={opt.id}
+                onClick={() => onFilterCarnetChange(opt.id)}
+                aria-pressed={filterCarnet === opt.id}
+                className={`px-2 py-0.5 rounded text-[9px] font-bold transition-all border ${
+                  filterCarnet === opt.id
+                    ? 'bg-info-soft text-info-strong border-info-strong/20'
+                    : 'bg-surface-card text-text-muted border-border-base hover:border-text-muted'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
           {anyFilterActive && (
             <button
               onClick={() => {
                 onFilterMinCVEnviosChange(0);
                 onFilterEmpresasInteresadasChange('all');
                 onFilterMatchStatusChange('all');
+                onFilterCarnetChange('all');
               }}
               className="w-full mt-1 px-2 py-1 rounded text-[9px] font-bold text-danger border border-danger/20 bg-danger-soft hover:bg-danger-soft transition-all"
             >
@@ -218,10 +244,11 @@ export function AlumnosSidebar({
             >
               <div className="flex-1 min-w-0 py-3">
                 <div className="flex flex-col gap-2">
-                  <div className={`font-bold text-sm leading-tight truncate ${
+                  <div className={`font-bold text-sm leading-tight flex items-center gap-1.5 min-w-0 ${
                     isSelected ? 'text-primary' : 'text-text-main'
                   }`}>
-                    {al.nombre} {al.apellidos}
+                    <span className="truncate">{al.nombre} {al.apellidos}</span>
+                    <IconoCarnet alumno={al} />
                   </div>
                   <div className="flex gap-1.5">
                     <span className="text-[9px] font-bold px-2 py-0.5 rounded-full bg-primary-light text-primary border border-primary-light">

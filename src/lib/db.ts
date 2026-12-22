@@ -401,6 +401,11 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
     CREATE INDEX IF NOT EXISTS idx_tarea_relaciones_destino ON tarea_relaciones (destinoId);
     `);
   },
+  // v17 -> v18: carnet de conducir y coche del alumno (GF-123). Opcionales: 0 = no consta.
+  (db) => {
+    ensureColumn(db, 'alumnos', 'carnetConducir', 'carnetConducir INTEGER NOT NULL DEFAULT 0');
+    ensureColumn(db, 'alumnos', 'coche', 'coche INTEGER NOT NULL DEFAULT 0');
+  },
 ];
 
 const CURRENT_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
@@ -626,6 +631,9 @@ function setupTables() {
     relacionId INTEGER,
     detalleAcademicoId INTEGER,
     comentario TEXT,
+    -- GF-123: opcionales; 0 = no consta.
+    carnetConducir INTEGER NOT NULL DEFAULT 0,
+    coche INTEGER NOT NULL DEFAULT 0,
     FOREIGN KEY(cursoId) REFERENCES cursos(id),
     FOREIGN KEY(relacionId) REFERENCES relaciones(id) ON DELETE SET NULL,
     FOREIGN KEY(detalleAcademicoId) REFERENCES detalles_academicos(id) ON DELETE SET NULL

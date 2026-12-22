@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import {
   Download, FileSpreadsheet, Search, LayoutGrid, List, ArrowUpDown,
   GraduationCap, Mail, FileArchive, X,
-  Plus, Send, Building2, GitPullRequest, TriangleAlert, Clock,
+  Plus, Send, Building2, GitPullRequest, TriangleAlert, Clock, Car,
 } from 'lucide-react';
 import { LimpiarBusqueda } from '../../../components/LimpiarBusqueda.tsx';
 import { CustomSelect } from '../../../components/CustomSelect.tsx';
@@ -10,6 +10,7 @@ import { Title } from '../../../components/Title.tsx';
 import { Modal } from '../../../components/ui/Modal.tsx';
 import { SortField, SortOrder, FilterStatus, FilterRelacionStatus, FilterHorasFFE, ViewMode } from '../hooks/useAlumnos.ts';
 import { useEmailHabilitado } from '../../../hooks/useEnvioEmail.ts';
+import { FILTROS_CARNET, type FiltroCarnet } from '../../../lib/carnet.ts';
 
 const FILTER_OPTIONS = [
   { id: 'all',      label: 'Todos los Estudiantes' },
@@ -59,6 +60,9 @@ interface AlumnosToolbarProps {
   onFilterRelacionStatusChange: (v: FilterRelacionStatus) => void;
   filterNSS: 'all' | 'con_nss' | 'sin_nss';
   onFilterNSSChange: (v: 'all' | 'con_nss' | 'sin_nss') => void;
+  /** GF-123: carnet de conducir y coche. */
+  filterCarnet: FiltroCarnet;
+  onFilterCarnetChange: (v: FiltroCarnet) => void;
   filterHorasFFE: FilterHorasFFE;
   onFilterHorasFFEChange: (v: FilterHorasFFE) => void;
   isImporting: boolean;
@@ -81,6 +85,7 @@ export function AlumnosToolbar({
   filterEmpresasInteresadas, onFilterEmpresasInteresadasChange,
   filterRelacionStatus, onFilterRelacionStatusChange,
   filterNSS, onFilterNSSChange,
+  filterCarnet, onFilterCarnetChange,
   filterHorasFFE, onFilterHorasFFEChange,
   isImporting, isImportingZip, onDownloadTemplate, onImportClick, onImportZipClick, onNewAlumno,
   onBulkEmail, seleccionados,
@@ -307,6 +312,27 @@ export function AlumnosToolbar({
 
           <span className="text-border-base select-none">|</span>
 
+          {/* GF-123: carnet de conducir y coche */}
+          <div className="flex items-center gap-1" role="group" aria-label="Carnet de conducir y coche">
+            <Car className="h-3.5 w-3.5 text-text-muted" />
+            {FILTROS_CARNET.map(opt => (
+              <button
+                key={opt.id}
+                onClick={() => onFilterCarnetChange(opt.id)}
+                aria-pressed={filterCarnet === opt.id}
+                className={`px-2.5 py-1 rounded-md text-[11px] font-bold transition-all border ${
+                  filterCarnet === opt.id
+                    ? 'bg-info-soft text-info-strong border-info-strong/20'
+                    : 'bg-surface-card text-text-muted border-border-base hover:border-border-base'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          <span className="text-border-base select-none">|</span>
+
           {/* Horas FFE */}
           <div className="flex items-center gap-1">
             <Clock className="h-3.5 w-3.5 text-text-muted" />
@@ -360,13 +386,14 @@ export function AlumnosToolbar({
           </div>
 
           {/* Indicador de filtros activos */}
-          {(filterMinCVEnvios > 0 || filterEmpresasInteresadas !== 'all' || filterRelacionStatus !== 'all' || filterNSS !== 'all' || filterHorasFFE.mode !== 'off') && (
+          {(filterMinCVEnvios > 0 || filterEmpresasInteresadas !== 'all' || filterRelacionStatus !== 'all' || filterNSS !== 'all' || filterCarnet !== 'all' || filterHorasFFE.mode !== 'off') && (
             <button
               onClick={() => {
                 onFilterMinCVEnviosChange(0);
                 onFilterEmpresasInteresadasChange('all');
                 onFilterRelacionStatusChange('all');
                 onFilterNSSChange('all');
+                onFilterCarnetChange('all');
                 onFilterHorasFFEChange({ mode: 'off' });
               }}
               className="ml-auto px-2.5 py-1 rounded-md text-[11px] font-bold text-danger border border-danger/20 bg-danger-soft hover:bg-danger/15 transition-all"

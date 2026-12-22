@@ -8,6 +8,7 @@ import { Title } from '../../../components/Title.tsx';
 import { Copiable } from '../../../components/Copiable.tsx';
 import { Modal } from '../../../components/ui/Modal.tsx';
 import { Casilla } from '../../../components/BarraSeleccion.tsx';
+import { IconoCarnet } from './IconoCarnet.tsx';
 import { useEmailHabilitado } from '../../../hooks/useEnvioEmail.ts';
 
 interface AlumnoGridCardProps {
@@ -129,8 +130,9 @@ export function AlumnoGridCard({
 
         {/* Nombre */}
         <div className="mb-4">
-          <h3 className="font-bold text-base text-text-main leading-tight mb-0.5">
+          <h3 className="font-bold text-base text-text-main leading-tight mb-0.5 flex items-center gap-1.5">
             <Copiable texto={`${alumno.nombre} ${alumno.apellidos}`.trim()} />
+            <IconoCarnet alumno={alumno} className="h-4 w-4" />
           </h3>
           <p className="text-[10px] font-bold text-text-muted uppercase tracking-wider">DNI: <Copiable texto={alumno.dni} /></p>
           <div className="mt-1.5 flex flex-wrap items-stretch gap-1.5">

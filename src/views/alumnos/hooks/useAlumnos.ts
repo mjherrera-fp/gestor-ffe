@@ -7,6 +7,7 @@ import { mostrarToast } from '../../../utils/toast.ts';
 import { mostrarToastDocumentos } from '../../../utils/toastDocumentos.ts';
 import { useSeleccion } from '../../../hooks/useSeleccion.ts';
 import { descargarCVs } from '../../../utils/descargarCVs.ts';
+import { cumpleFiltroCarnet, type FiltroCarnet } from '../../../lib/carnet.ts';
 
 // ─────────────────────────────────────────
 //  TIPOS
@@ -43,6 +44,8 @@ export function useAlumnos(cursoId: number, detalleAcademicoId?: number) {
   const [filterEmpresasInteresadas, setFilterEmpresasInteresadas] = useState<'all' | 'con' | 'sin'>('all');
   const [filterRelacionStatus, setFilterRelacionStatus] = useState<FilterRelacionStatus>('all');
   const [filterNSS, setFilterNSS] = useState<'all' | 'con_nss' | 'sin_nss'>('all');
+  // GF-123: carnet de conducir y coche.
+  const [filterCarnet, setFilterCarnet] = useState<FiltroCarnet>('all');
   const [filterHorasFFE, setFilterHorasFFE] = useState<FilterHorasFFE>({ mode: 'off' });
 
   // ── Modal alumno ──
@@ -503,7 +506,7 @@ export function useAlumnos(cursoId: number, detalleAcademicoId?: number) {
         filterHorasFFE.mode === 'off' ||
         (filterHorasFFE.mode === 'exact' && horasFFE === filterHorasFFE.value) ||
         (filterHorasFFE.mode === 'lte' && horasFFE <= filterHorasFFE.value);
-      return matchesSearch && matchesStatus && matchesMinCV && matchesEmpInteresadas && matchesRelacionStatus && matchesNSS && matchesHorasFFE;
+      return matchesSearch && matchesStatus && matchesMinCV && matchesEmpInteresadas && matchesRelacionStatus && matchesNSS && matchesHorasFFE && cumpleFiltroCarnet(alumno, filterCarnet);
     })
     .sort((a, b) => {
       let cmp = 0;
@@ -511,7 +514,7 @@ export function useAlumnos(cursoId: number, detalleAcademicoId?: number) {
       if (sortBy === 'apellidos') cmp = a.apellidos.localeCompare(b.apellidos);
       if (sortBy === 'horas')     cmp = (a.totalHorasFFE || 0) - (b.totalHorasFFE || 0);
       return sortOrder === 'asc' ? cmp : -cmp;
-    }), [alumnos, searchTerm, filterStatus, filterMinCVEnvios, filterEmpresasInteresadas, filterRelacionStatus, filterNSS, filterHorasFFE, sortBy, sortOrder]);
+    }), [alumnos, searchTerm, filterStatus, filterMinCVEnvios, filterEmpresasInteresadas, filterRelacionStatus, filterNSS, filterHorasFFE, filterCarnet, sortBy, sortOrder]);
 
   // ─────────────────────────────────────────
   //  EMAIL
@@ -616,6 +619,7 @@ export function useAlumnos(cursoId: number, detalleAcademicoId?: number) {
     filterEmpresasInteresadas, setFilterEmpresasInteresadas,
     filterRelacionStatus, setFilterRelacionStatus,
     filterNSS, setFilterNSS,
+    filterCarnet, setFilterCarnet,
     filterHorasFFE, setFilterHorasFFE,
     toggleSort,
     filteredAndSortedAlumnos,

@@ -116,6 +116,9 @@ export interface Alumno {
   estadoValoracion: ValoracionEstado;
   /** Nota libre para casos particulares del alumno. */
   comentario?: string | null;
+  /** GF-123: tiene carnet de conducir y, con carnet, coche. SQLite los guarda como 0/1. */
+  carnetConducir?: boolean | number;
+  coche?: boolean | number;
   /** Días en los que este alumno se desvía de los festivos del centro y la empresa. */
   festivosPersonalizados?: FestivoPersonalizado[];
   cvEnvioCount?: number;

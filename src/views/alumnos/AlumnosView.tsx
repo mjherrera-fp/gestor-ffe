@@ -71,6 +71,8 @@ export default function AlumnosView({ cursoId, detalleAcademicoId, onGoToConfig,
         onFilterRelacionStatusChange={ctx.setFilterRelacionStatus}
         filterNSS={ctx.filterNSS}
         onFilterNSSChange={ctx.setFilterNSS}
+        filterCarnet={ctx.filterCarnet}
+        onFilterCarnetChange={ctx.setFilterCarnet}
         filterHorasFFE={ctx.filterHorasFFE}
         onFilterHorasFFEChange={ctx.setFilterHorasFFE}
         isImporting={ctx.isImporting}

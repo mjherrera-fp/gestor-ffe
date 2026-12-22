@@ -717,6 +717,26 @@ export const CursoDAO = {
   },
 };
 
+/**
+ * GF-123: carnet y coche como 0/1. Sin carnet no hay coche: el coche solo se
+ * guarda si tiene carnet.
+ */
+const siNo = (v: unknown) => (v === true || v === 1 || v === '1' || v === 'true' ? 1 : 0);
+const carnetYCoche = (a: Pick<Alumno, 'carnetConducir' | 'coche'>): [number, number] => {
+  const carnet = siNo(a.carnetConducir);
+  return [carnet, carnet ? siNo(a.coche) : 0];
+};
+/**
+ * Al editar, lo que no llega (otra pantalla que no envia estos campos) se
+ * queda como estaba: [carnet, carnet (para decidir el coche), coche], con
+ * null donde no llega.
+ */
+const carnetYCocheParcial = (a: Pick<Alumno, 'carnetConducir' | 'coche'>): [number | null, number | null, number | null] => {
+  const carnet = a.carnetConducir === undefined ? null : siNo(a.carnetConducir);
+  const coche = a.coche === undefined ? null : siNo(a.coche);
+  return [carnet, carnet, coche];
+};
+
 export const AlumnoDAO = {
   getAll: (cursoId?: number, detalleAcademicoId?: number) => {
     const subqueries = `
@@ -747,13 +767,13 @@ export const AlumnoDAO = {
   getById: (id: number) => db.prepare('SELECT * FROM alumnos WHERE id = ?').get(id) as Alumno,
   getByRelacionId: (id: number) => db.prepare('SELECT * FROM alumnos WHERE relacionId = ?').get(id) as Alumno[],
   create: (alumno: Alumno) => {
-    const stmt = db.prepare('INSERT INTO alumnos (nombre, apellidos, dni, numSS, tlfn, emailEduca, emailPersonal, fechaNacimiento, cursoId, detalleAcademicoId, totalHorasFFE, fechaInicio, fechaFin, estadoPlanFormativo, estadoSeguimiento, estadoValoracion, comentario) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
-    const info = stmt.run(alumno.nombre, alumno.apellidos, alumno.dni, alumno.numSS, alumno.tlfn, alumno.emailEduca, alumno.emailPersonal, alumno.fechaNacimiento, alumno.cursoId, alumno.detalleAcademicoId || null, alumno.totalHorasFFE, alumno.fechaInicio, alumno.fechaFin, alumno.estadoPlanFormativo || 'PENDIENTE_ENVIAR_ESTUDIANTE', alumno.estadoSeguimiento || 'PENDIENTE', alumno.estadoValoracion || 'PENDIENTE', alumno.comentario?.trim() || null);
+    const stmt = db.prepare('INSERT INTO alumnos (nombre, apellidos, dni, numSS, tlfn, emailEduca, emailPersonal, fechaNacimiento, cursoId, detalleAcademicoId, totalHorasFFE, fechaInicio, fechaFin, estadoPlanFormativo, estadoSeguimiento, estadoValoracion, comentario, carnetConducir, coche) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)');
+    const info = stmt.run(alumno.nombre, alumno.apellidos, alumno.dni, alumno.numSS, alumno.tlfn, alumno.emailEduca, alumno.emailPersonal, alumno.fechaNacimiento, alumno.cursoId, alumno.detalleAcademicoId || null, alumno.totalHorasFFE, alumno.fechaInicio, alumno.fechaFin, alumno.estadoPlanFormativo || 'PENDIENTE_ENVIAR_ESTUDIANTE', alumno.estadoSeguimiento || 'PENDIENTE', alumno.estadoValoracion || 'PENDIENTE', alumno.comentario?.trim() || null, ...carnetYCoche(alumno));
     return info.lastInsertRowid;
   },
   update: (id: number, alumno: Alumno) => {
-    const stmt = db.prepare('UPDATE alumnos SET nombre = ?, apellidos = ?, dni = ?, numSS = ?, tlfn = ?, emailEduca = ?, emailPersonal = ?, fechaNacimiento = ?, cursoId = ?, detalleAcademicoId = ?, totalHorasFFE = ?, fechaInicio = ?, fechaFin = ?, estadoPlanFormativo = ?, estadoSeguimiento = ?, estadoValoracion = ?, comentario = ? WHERE id = ?');
-    stmt.run(alumno.nombre, alumno.apellidos, alumno.dni, alumno.numSS, alumno.tlfn, alumno.emailEduca, alumno.emailPersonal, alumno.fechaNacimiento, alumno.cursoId, alumno.detalleAcademicoId || null, alumno.totalHorasFFE, alumno.fechaInicio, alumno.fechaFin, alumno.estadoPlanFormativo, alumno.estadoSeguimiento, alumno.estadoValoracion, alumno.comentario?.trim() || null, id);
+    const stmt = db.prepare('UPDATE alumnos SET nombre = ?, apellidos = ?, dni = ?, numSS = ?, tlfn = ?, emailEduca = ?, emailPersonal = ?, fechaNacimiento = ?, cursoId = ?, detalleAcademicoId = ?, totalHorasFFE = ?, fechaInicio = ?, fechaFin = ?, estadoPlanFormativo = ?, estadoSeguimiento = ?, estadoValoracion = ?, comentario = ?, carnetConducir = COALESCE(?, carnetConducir), coche = CASE WHEN COALESCE(?, carnetConducir) = 0 THEN 0 ELSE COALESCE(?, coche) END WHERE id = ?');
+    stmt.run(alumno.nombre, alumno.apellidos, alumno.dni, alumno.numSS, alumno.tlfn, alumno.emailEduca, alumno.emailPersonal, alumno.fechaNacimiento, alumno.cursoId, alumno.detalleAcademicoId || null, alumno.totalHorasFFE, alumno.fechaInicio, alumno.fechaFin, alumno.estadoPlanFormativo, alumno.estadoSeguimiento, alumno.estadoValoracion, alumno.comentario?.trim() || null, ...carnetYCocheParcial(alumno), id);
   },
   updateEstadoPlanFormativo: (id: number, estadoPlanFormativo: PlanFormativoEstado) => {
     const stmt = db.prepare('UPDATE alumnos SET estadoPlanFormativo = ? WHERE id = ?');

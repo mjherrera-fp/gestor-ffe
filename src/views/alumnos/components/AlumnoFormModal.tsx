@@ -190,6 +190,28 @@ export function AlumnoFormModal({
               </p>
             )}
           </div>
+          {/* GF-123: opcionales. Sin carnet no se puede marcar el coche. */}
+          <div className="md:col-span-2 flex flex-wrap gap-x-8 gap-y-2">
+            <label className="inline-flex items-center gap-2 text-sm font-medium text-text-main cursor-pointer">
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-primary"
+                checked={!!formData.carnetConducir}
+                onChange={e => setFormData(prev => ({ ...prev, carnetConducir: e.target.checked, coche: e.target.checked ? prev.coche : false }))}
+              />
+              Tiene carnet de conducir
+            </label>
+            <label className={`inline-flex items-center gap-2 text-sm font-medium ${formData.carnetConducir ? 'text-text-main cursor-pointer' : 'text-text-muted cursor-not-allowed'}`}>
+              <input
+                type="checkbox"
+                className="h-4 w-4 accent-primary"
+                disabled={!formData.carnetConducir}
+                checked={!!formData.carnetConducir && !!formData.coche}
+                onChange={e => setFormData(prev => ({ ...prev, coche: e.target.checked }))}
+              />
+              Tiene coche
+            </label>
+          </div>
           <div className="md:col-span-2">
             <label className={labelClass}>Comentario</label>
             <textarea
