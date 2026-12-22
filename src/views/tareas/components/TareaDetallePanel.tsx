@@ -7,6 +7,7 @@ import { EtiquetasEditables, FechaEditable, PosponerMenu, TextoEditable } from '
 import { OrigenBadge, PrioridadBadge } from './PrioridadBadge.tsx';
 import { SubtareasLista } from './SubtareasLista.tsx';
 import { AsignadosTarea } from './AsignadosTarea.tsx';
+import { RelacionesTarea, type DestinoTarea } from './RelacionesTarea.tsx';
 
 interface Props {
   tarea: TareaDetalle;
@@ -23,6 +24,10 @@ interface Props {
   onCamposCambiados: () => void;
   /** GF-117: abre el detalle del convenio o la relacion de la tarea. */
   onIrAVinculo?: (vinculo: VinculoTarea) => void;
+  /** GF-122: lleva a otra tarea relacionada. */
+  onIrATarea: (destino: DestinoTarea) => void;
+  /** GF-122: tras relacionar o quitar una relacion. */
+  onRelacionesCambiadas: () => void;
   /** GF-120: crea una etiqueta desde el detalle; devuelve la creada o el error. */
   onCrearEtiqueta?: (nombre: string, color: string) => Promise<Etiqueta | string>;
 }
@@ -218,7 +223,7 @@ function TarjetaEmpresa({ empresa }: { empresa: EmpresaTarea }) {
 type PestanaDetalle = 'alumnos' | 'empresas';
 
 /** Detalle de una tarea: sus datos y la informacion de lo que tiene asociado. */
-export function TareaDetallePanel({ tarea, etiquetas, onEditar, onCambiarEstado, onBorrar, onSubtareasCambiadas, onAsignadosCambiados, onCamposCambiados, onIrAVinculo, onCrearEtiqueta }: Props) {
+export function TareaDetallePanel({ tarea, etiquetas, onEditar, onCambiarEstado, onBorrar, onSubtareasCambiadas, onAsignadosCambiados, onCamposCambiados, onIrAVinculo, onCrearEtiqueta, onIrATarea, onRelacionesCambiadas }: Props) {
   const realizada = tarea.estado === 'REALIZADA';
   const vencida = tareaVencida(tarea);
   const hoy = tarea.fechaVencimiento === localISO();
@@ -331,6 +336,7 @@ export function TareaDetallePanel({ tarea, etiquetas, onEditar, onCambiarEstado,
         />
         {errorCampo && <p role="alert" className="text-xs font-medium text-danger">{errorCampo}</p>}
         <AsignadosTarea tarea={tarea} onCambiados={onAsignadosCambiados} />
+        <RelacionesTarea tarea={tarea} onCambiadas={onRelacionesCambiadas} onIrATarea={onIrATarea} />
 
         <div className="flex flex-wrap gap-2 pt-1">
           <button
