@@ -679,3 +679,53 @@ describe('avisos: recalcular y posponer todos (GF-121)', () => {
     expect(deTarea(generados, a)[0].estado).toBe('pendiente');
   });
 });
+
+/** GF-122: relacionar tareas. */
+describe('relaciones entre tareas (GF-122)', () => {
+  type Rel = { id: number; tipo: string; tarea: { id: number; titulo: string; estado: string } };
+  const relaciones = async (id: number): Promise<Rel[]> => (await (await pedir(`/api/tareas/${id}`)).json()).relaciones;
+  const resumen = async (id: number) => (await relaciones(id)).map(r => `${r.tipo}:${r.tarea.titulo}`);
+  let a: number;
+  let b: number;
+  let c: number;
+
+  beforeAll(async () => {
+    a = (await crear('/api/tareas', { titulo: 'Rel A' })).id;
+    b = (await crear('/api/tareas', { titulo: 'Rel B' })).id;
+    c = (await crear('/api/tareas', { titulo: 'Rel C' })).id;
+  });
+
+  it('valida el tipo y la otra tarea', async () => {
+    expect((await pedir(`/api/tareas/${a}/relaciones`, 'POST', { tipo: 'bloquea', tareaId: b })).status).toBe(400);
+    expect((await pedir(`/api/tareas/${a}/relaciones`, 'POST', { tipo: 'relacionada', tareaId: a })).status).toBe(400);
+    expect((await pedir(`/api/tareas/${a}/relaciones`, 'POST', { tipo: 'relacionada', tareaId: 99999 })).status).toBe(404);
+  });
+
+  it('relacionada se lee igual en las dos; el bloqueo, al revés en la otra', async () => {
+    await crear(`/api/tareas/${a}/relaciones`, { tipo: 'relacionada', tareaId: b });
+    await crear(`/api/tareas/${c}/relaciones`, { tipo: 'bloqueada_por', tareaId: a });
+    expect(await resumen(a)).toEqual(['bloqueando:Rel C', 'relacionada:Rel B']);
+    expect(await resumen(b)).toEqual(['relacionada:Rel A']);
+    expect(await resumen(c)).toEqual(['bloqueada_por:Rel A']);
+
+    // El listado trae las mismas.
+    const lista = await (await pedir('/api/tareas?estado=PENDIENTE')).json();
+    expect(lista.find((t: { id: number }) => t.id === c).relaciones.map((r: Rel) => r.tipo)).toEqual(['bloqueada_por']);
+  });
+
+  it('una nueva entre las mismas tareas sustituye a la anterior', async () => {
+    await crear(`/api/tareas/${b}/relaciones`, { tipo: 'bloqueando', tareaId: a });
+    expect(await resumen(a)).toEqual(['bloqueada_por:Rel B', 'bloqueando:Rel C']);
+    expect(await resumen(b)).toEqual(['bloqueando:Rel A']);
+  });
+
+  it('se quita desde cualquiera de las dos y se va al borrar la tarea', async () => {
+    const [deB] = await relaciones(b);
+    expect((await pedir(`/api/tareas/${c}/relaciones/${deB.id}`, 'DELETE')).status).toBe(404);
+    expect((await pedir(`/api/tareas/${a}/relaciones/${deB.id}`, 'DELETE')).status).toBe(200);
+    expect(await resumen(b)).toEqual([]);
+
+    await pedir(`/api/tareas/${c}`, 'DELETE');
+    expect(await resumen(a)).toEqual([]);
+  });
+});

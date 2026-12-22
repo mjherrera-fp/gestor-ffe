@@ -6,6 +6,7 @@ import { Title } from '../../components/Title.tsx';
 import { ConfirmarEliminarModal } from '../../components/ConfirmarEliminarModal.tsx';
 import { ASIGNADO_PROFESOR, claveAsignado, cumpleFiltroAsignado, cumpleFiltroFecha, FILTROS_ASIGNADO_TIPO, MODOS_FILTRO_FECHA, type ModoFiltroFecha, fechaCorta, localISO, tareaVencida, TIPOS_ASIGNADO, type AsignadoResumen, type Etiqueta, type EstadoTarea, type TareaDetalle, type TareaListado, type VinculoTarea } from '../../lib/tareas.ts';
 import { EtiquetaChip } from './components/EtiquetaChip.tsx';
+import { IconosRelaciones, type DestinoTarea } from './components/RelacionesTarea.tsx';
 import { TareaDetallePanel } from './components/TareaDetallePanel.tsx';
 import { TareaFormModal } from './components/TareaFormModal.tsx';
 import { OrigenBadge, PrioridadBadge } from './components/PrioridadBadge.tsx';
@@ -208,6 +209,12 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId,
     await trasCambio(null);
   };
 
+  // GF-122: desde una relacion, a la otra tarea (en su pestana).
+  const irATarea = (destino: DestinoTarea) => {
+    if (destino.estado !== vista) setVista(destino.estado);
+    setSeleccionadaId(destino.id);
+  };
+
   const abrirNueva = () => { setEditando(null); setFormAbierto(true); };
   const abrirEdicion = () => { if (detalle) { setEditando(detalle); setFormAbierto(true); } };
 
@@ -390,6 +397,7 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId,
                       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 mt-1">
                         <Vencimiento tarea={t} />
                         <OrigenBadge origen={t.origenTipo} />
+                        <IconosRelaciones relaciones={t.relaciones ?? []} />
                         {t.subtareasTotal > 0 && (
                           <Title text={`${t.subtareasHechas} de ${t.subtareasTotal} subtareas hechas`}>
                             <span className={`flex items-center gap-1 text-xs font-semibold ${t.subtareasHechas === t.subtareasTotal ? 'text-success-strong' : 'text-text-muted'}`}>
@@ -444,6 +452,8 @@ export default function TareasView({ cursoId, onAvisosCambiados, tareaInicialId,
               onBorrar={() => setAEliminar(detalle)}
               onIrAVinculo={onIrAVinculo}
               onCrearEtiqueta={crearEtiqueta}
+              onIrATarea={irATarea}
+              onRelacionesCambiadas={() => { cargarTareas(vista); cargarDetalle(seleccionadaId); }}
             />
           ) : (
             <div className="p-10 text-center">

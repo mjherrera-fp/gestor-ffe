@@ -384,6 +384,23 @@ const SCHEMA_MIGRATIONS: Array<(db: any) => void> = [
   },
   // v15 -> v16: lo asignado a un tutor de empresa pasa a su empresa (GF-115).
   (db) => migrarAsignadosTutorAEmpresa(db),
+  // v16 -> v17: relaciones entre tareas (GF-122). Mismo DDL idempotente que en setupTables.
+  (db) => {
+    db.exec(`
+    CREATE TABLE IF NOT EXISTS tarea_relaciones (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      origenId INTEGER NOT NULL,
+      destinoId INTEGER NOT NULL,
+      -- GF-122: 'relacionada' (origen < destino) o 'bloquea' (origen bloquea a destino).
+      tipo TEXT NOT NULL CHECK (tipo IN ('relacionada','bloquea')),
+      UNIQUE (origenId, destinoId),
+      CHECK (origenId <> destinoId),
+      FOREIGN KEY(origenId) REFERENCES tareas(id) ON DELETE CASCADE,
+      FOREIGN KEY(destinoId) REFERENCES tareas(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_tarea_relaciones_destino ON tarea_relaciones (destinoId);
+    `);
+  },
 ];
 
 const CURRENT_SCHEMA_VERSION = SCHEMA_MIGRATIONS.length;
@@ -855,6 +872,20 @@ function setupTables() {
       PRIMARY KEY (tareaId, tipo, refId),
       FOREIGN KEY(tareaId) REFERENCES tareas(id) ON DELETE CASCADE
     );
+
+    -- Relaciones entre tareas (GF-122).
+    CREATE TABLE IF NOT EXISTS tarea_relaciones (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      origenId INTEGER NOT NULL,
+      destinoId INTEGER NOT NULL,
+      -- GF-122: 'relacionada' (origen < destino) o 'bloquea' (origen bloquea a destino).
+      tipo TEXT NOT NULL CHECK (tipo IN ('relacionada','bloquea')),
+      UNIQUE (origenId, destinoId),
+      CHECK (origenId <> destinoId),
+      FOREIGN KEY(origenId) REFERENCES tareas(id) ON DELETE CASCADE,
+      FOREIGN KEY(destinoId) REFERENCES tareas(id) ON DELETE CASCADE
+    );
+    CREATE INDEX IF NOT EXISTS idx_tarea_relaciones_destino ON tarea_relaciones (destinoId);
 
     -- Enlaces del profesor que se listan en la cabecera (GF-75).
     CREATE TABLE IF NOT EXISTS enlaces (

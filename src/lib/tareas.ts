@@ -168,7 +168,57 @@ export function normalizarAsignados(v: unknown): Asignado[] {
 }
 
 /** Una fila del listado: la tarea con los nombres de lo que tiene asociado. */
+// ─── GF-122: relaciones entre tareas ────────────────────────────────────────
+
+/**
+ * Como se ve la relacion desde una tarea. Se guarda una sola fila por pareja:
+ * 'relacionada' (en las dos se lee «Relacionada con») o 'bloquea' (la de
+ * origen esta «Bloqueando a» la de destino, que esta «Bloqueada por»).
+ */
+export type TipoRelacionTarea = 'relacionada' | 'bloqueando' | 'bloqueada_por';
+export const TIPOS_RELACION_TAREA: Record<TipoRelacionTarea, string> = {
+  relacionada: 'Relacionada con',
+  bloqueando: 'Bloqueando a',
+  bloqueada_por: 'Bloqueada por',
+};
+export const esTipoRelacionTarea = (v: unknown): v is TipoRelacionTarea =>
+  typeof v === 'string' && Object.prototype.hasOwnProperty.call(TIPOS_RELACION_TAREA, v);
+
+/** Una relacion vista desde una tarea: la otra tarea y como se relaciona. */
+export interface RelacionTarea {
+  id: number;
+  tipo: TipoRelacionTarea;
+  tarea: { id: number; titulo: string; estado: EstadoTarea };
+}
+
+/** La fila que se guarda para relacionar `tareaId` con `otraId` como `tipo`. */
+export function filaRelacionTarea(tareaId: number, otraId: number, tipo: TipoRelacionTarea): { origenId: number; destinoId: number; tipo: 'relacionada' | 'bloquea' } {
+  if (tipo === 'bloqueando') return { origenId: tareaId, destinoId: otraId, tipo: 'bloquea' };
+  if (tipo === 'bloqueada_por') return { origenId: otraId, destinoId: tareaId, tipo: 'bloquea' };
+  // Sin sentido: siempre de la menor a la mayor, para no duplicarla.
+  return { origenId: Math.min(tareaId, otraId), destinoId: Math.max(tareaId, otraId), tipo: 'relacionada' };
+}
+
+/** Como se ve desde `tareaId` una fila guardada. */
+export function tipoRelacionDesde(tareaId: number, fila: { origenId: number; tipo: string }): TipoRelacionTarea {
+  if (fila.tipo !== 'bloquea') return 'relacionada';
+  return fila.origenId === tareaId ? 'bloqueando' : 'bloqueada_por';
+}
+
+/** Texto del tooltip del listado: por tipo, con los titulos de las otras tareas. */
+export function textoRelaciones(relaciones: RelacionTarea[], tipos: TipoRelacionTarea[]): string {
+  return tipos
+    .map(tipo => {
+      const titulos = relaciones.filter(r => r.tipo === tipo).map(r => r.tarea.titulo);
+      return titulos.length ? `${TIPOS_RELACION_TAREA[tipo]}:\n${titulos.join('\n')}` : '';
+    })
+    .filter(Boolean)
+    .join('\n\n');
+}
+
 export interface TareaListado extends Tarea {
+  /** GF-122: tareas relacionadas, bloqueadas o que la bloquean. */
+  relaciones: RelacionTarea[];
   alumnos: AsociadoResumen[];
   empresas: AsociadoResumen[];
   etiquetas: Etiqueta[];
@@ -231,6 +281,8 @@ export interface EmpresaTarea {
 
 /** El detalle: la tarea y toda la informacion de sus asociaciones. */
 export interface TareaDetalle extends Tarea {
+  /** GF-122: tareas relacionadas, bloqueadas o que la bloquean. */
+  relaciones: RelacionTarea[];
   alumnos: AlumnoTarea[];
   empresas: EmpresaTarea[];
   subtareas: Subtarea[];

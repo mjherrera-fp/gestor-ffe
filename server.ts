@@ -64,6 +64,7 @@ import {
   EnlaceDAO,
   TareasDAO,
   SubtareasDAO,
+  RelacionesTareaDAO,
   EtiquetasDAO,
   PanelDAO,
   PlantillaCorreoDAO,
@@ -81,7 +82,7 @@ import {cvABuffer} from './src/lib/cv.ts';
 import {contentDispositionInline, nombresUnicos, normalizarAdjunto} from './src/lib/adjuntos.ts';
 import {escucharEnPrimerPuertoLibre} from './src/lib/escucharPuerto.ts';
 import {errorEnlace, normalizarUrl} from './src/lib/enlaces.ts';
-import {errorEtiqueta, errorSubtarea, errorTarea, fusionarCambiosTarea, normalizarAsignados} from './src/lib/tareas.ts';
+import {errorEtiqueta, errorSubtarea, errorTarea, esTipoRelacionTarea, fusionarCambiosTarea, normalizarAsignados} from './src/lib/tareas.ts';
 import {conservarClavesAparte, estadoEnvioEmail} from './src/lib/envioEmail.ts';
 import {fileURLToPath} from 'url';
 
@@ -1468,6 +1469,23 @@ async function startServer() {
   });
   app.delete('/api/tareas/:id', (req, res) => {
     if (!TareasDAO.borrar(Number(req.params.id))) return res.status(404).json({ error: 'Tarea no encontrada' });
+    res.json({ success: true });
+  });
+
+  // GF-122: relacionar tareas. Entre dos tareas hay como mucho una relacion;
+  // una nueva sustituye a la que hubiera.
+  app.post('/api/tareas/:id/relaciones', (req, res) => {
+    const id = Number(req.params.id);
+    const otraId = Number(req.body?.tareaId);
+    if (!esTipoRelacionTarea(req.body?.tipo)) return res.status(400).json({ error: 'El tipo de relación no es válido.' });
+    if (!TareasDAO.get(id) || !Number.isInteger(otraId) || !TareasDAO.get(otraId)) return res.status(404).json({ error: 'Tarea no encontrada' });
+    if (otraId === id) return res.status(400).json({ error: 'Una tarea no se puede relacionar consigo misma.' });
+    res.json({ id: RelacionesTareaDAO.relacionar(id, otraId, req.body.tipo) });
+  });
+  app.delete('/api/tareas/:id/relaciones/:relacionId', (req, res) => {
+    if (!RelacionesTareaDAO.quitar(Number(req.params.id), Number(req.params.relacionId))) {
+      return res.status(404).json({ error: 'Relación no encontrada' });
+    }
     res.json({ success: true });
   });
 

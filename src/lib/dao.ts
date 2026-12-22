@@ -4,7 +4,7 @@ import { contarDiasCotizacion } from './seguridadSocial.ts';
 import type { Enlace } from './enlaces.ts';
 import type { Adenda } from './adendas.ts';
 import { claveTipo, type OtroDocumento, type TipoDocumento } from './otrosDocumentos.ts';
-import { asignadosAutomaticos, calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, ESTADO_INICIAL_DOCUMENTO, etiquetaDeAsignacion, ordenarSubtareas, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, fusionarCambiosTarea, type CambiosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, ESTADO_MATCH, tareaDeConvenio, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, tareaVencida, textoAvisoTarea } from './tareas.ts';
+import { asignadosAutomaticos, calcularPrioridadDinamica, DOCUMENTOS_ALUMNO, ESTADO_INICIAL_DOCUMENTO, etiquetaDeAsignacion, ordenarSubtareas, enPlazoSeguimiento, localISO, sumarMeses, tareaDeDocumento, normalizarDatosTarea, fusionarCambiosTarea, type CambiosTarea, PLAZO_TAREA_AUTOMATICA_DIAS, prioridadEfectiva, sumarDias, ESTADO_MATCH, tareaDeConvenio, tareaDeMatchConvenio, tareaDeMatchRelacion, tareaDeRelacion, tareaVencida, textoAvisoTarea, filaRelacionTarea, tipoRelacionDesde, type RelacionTarea, type TipoRelacionTarea } from './tareas.ts';
 import type { AlumnoDocumentos, OrigenMatch, Subtarea, DatosTarea, Etiqueta, Asignado, AsignadoResumen, DatosTareaAutomatica, DocumentoAlumno, EstadoTarea, OrigenTarea, Tarea, TareaDetalle, TareaListado, TareaVinculada, VinculoTarea, EmpresaTarea, AlumnoTarea, TutorTarea } from './tareas.ts';
 import {
   Alumno,
@@ -656,6 +656,7 @@ const limpiarFestivos = () => {
  */
 const borrarTareas = () => {
   db.prepare('DELETE FROM avisos WHERE tarea_id IS NOT NULL').run();
+  db.prepare('DELETE FROM tarea_relaciones').run();
   db.prepare('DELETE FROM tarea_subtareas').run();
   db.prepare('DELETE FROM tarea_alumnos').run();
   db.prepare('DELETE FROM tarea_empresas').run();
@@ -2039,6 +2040,49 @@ export const EtiquetasDAO = {
 };
 
 /**
+ * GF-122: relaciones de las tareas que cumplen `filtro` (sobre t, la tabla
+ * tareas), vistas desde cada una y agrupadas por tarea. Primero los
+ * bloqueos; despues, por titulo.
+ */
+const relacionesPorTarea = (filtro: string, ...params: unknown[]): Map<number, RelacionTarea[]> => {
+  const filas = db.prepare(`
+    SELECT t.id AS tareaId, r.id, r.origenId, r.tipo, o.id AS otraId, o.titulo, o.estado
+    FROM tarea_relaciones r
+    JOIN tareas t ON t.id IN (r.origenId, r.destinoId)
+    JOIN tareas o ON o.id = CASE WHEN r.origenId = t.id THEN r.destinoId ELSE r.origenId END
+    WHERE ${filtro}
+    ORDER BY CASE r.tipo WHEN 'bloquea' THEN 0 ELSE 1 END, o.titulo COLLATE NOCASE
+  `).all(...params) as Array<{ tareaId: number; id: number; origenId: number; tipo: string; otraId: number; titulo: string; estado: RelacionTarea['tarea']['estado'] }>;
+  const res = new Map<number, RelacionTarea[]>();
+  for (const f of filas) {
+    const rel: RelacionTarea = { id: f.id, tipo: tipoRelacionDesde(f.tareaId, f), tarea: { id: f.otraId, titulo: f.titulo, estado: f.estado } };
+    res.set(f.tareaId, [...(res.get(f.tareaId) ?? []), rel]);
+  }
+  return res;
+};
+
+export const RelacionesTareaDAO = {
+  /**
+   * Relaciona dos tareas. Entre dos tareas hay como mucho una relacion: si ya
+   * habia otra (de cualquier tipo o sentido), se sustituye.
+   */
+  relacionar: (tareaId: number, otraId: number, tipo: TipoRelacionTarea): number => db.transaction(() => {
+    const f = filaRelacionTarea(tareaId, otraId, tipo);
+    RelacionesTareaDAO.quitarEntre(tareaId, otraId);
+    return Number(db.prepare('INSERT INTO tarea_relaciones (origenId, destinoId, tipo) VALUES (?, ?, ?)')
+      .run(f.origenId, f.destinoId, f.tipo).lastInsertRowid);
+  })(),
+  quitarEntre: (a: number, b: number) =>
+    db.prepare('DELETE FROM tarea_relaciones WHERE (origenId = ? AND destinoId = ?) OR (origenId = ? AND destinoId = ?)').run(a, b, b, a),
+  /** Quita una relacion de la tarea (la de otra tarea no se toca). */
+  quitar: (tareaId: number, relacionId: number): boolean =>
+    db.prepare('DELETE FROM tarea_relaciones WHERE id = ? AND ? IN (origenId, destinoId)').run(relacionId, tareaId).changes > 0,
+  quitarDeTarea: (tareaId: number) =>
+    db.prepare('DELETE FROM tarea_relaciones WHERE origenId = ? OR destinoId = ?').run(tareaId, tareaId),
+  deTarea: (tareaId: number): RelacionTarea[] => relacionesPorTarea('t.id = ?', tareaId).get(tareaId) ?? [],
+};
+
+/**
  * Etiquetas de las tareas que cumplen `filtro` (una condicion sobre t, la
  * tabla tareas), agrupadas por tarea.
  */
@@ -2153,10 +2197,12 @@ export const TareasDAO = {
 
     const etiquetas = etiquetasPorTarea('t.estado = ?', estado);
     const asignados = asignadosPorTarea('t.estado = ?', estado);
+    const relaciones = relacionesPorTarea('t.estado = ?', estado);
     const fijas = etiquetasSistema();
 
     return tareas.map(t => ({
       ...t,
+      relaciones: relaciones.get(t.id!) ?? [],
       alumnos: alumnos.filter(a => a.tareaId === t.id).map(a => ({ id: a.id, nombre: nombreAlumno(a) })),
       empresas: empresas.filter(e => e.tareaId === t.id).map(e => ({ id: e.id, nombre: e.nombre })),
       etiquetas: conEtiquetaFija(fijas, asignados.get(t.id!) ?? [], etiquetas.get(t.id!) ?? []),
@@ -2207,6 +2253,7 @@ export const TareasDAO = {
     const asignados = asignadosPorTarea('t.id = ?', id).get(id) ?? [];
     return {
       ...tarea, alumnos, empresas, subtareas: SubtareasDAO.listar(id),
+      relaciones: RelacionesTareaDAO.deTarea(id),
       etiquetas: conEtiquetaFija(etiquetasSistema(), asignados, etiquetasPorTarea('t.id = ?', id).get(id) ?? []),
       asignados,
       vinculo: TareasDAO.vinculo(tarea),
@@ -2399,6 +2446,7 @@ export const TareasDAO = {
   borrar: (id: number): boolean => {
     return db.transaction(() => {
       TareasDAO.quitarAvisos(id);
+      RelacionesTareaDAO.quitarDeTarea(id);
       db.prepare('DELETE FROM tarea_subtareas WHERE tareaId = ?').run(id);
       return db.prepare('DELETE FROM tareas WHERE id = ?').run(id).changes > 0;
     })();
