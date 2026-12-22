@@ -201,6 +201,8 @@ export default function InteresesView({ cursoId, detalleAcademicoId, onCreateRel
         onFilterEmpresasInteresadasChange={ctx.setFilterEmpresasInteresadas}
         filterMatchStatus={ctx.filterMatchStatus}
         onFilterMatchStatusChange={ctx.setFilterMatchStatus}
+        filterCarnet={ctx.filterCarnet}
+        onFilterCarnetChange={ctx.setFilterCarnet}
       />
 
       {/* ── COLUMNA DERECHA: Grid de intereses ── */}

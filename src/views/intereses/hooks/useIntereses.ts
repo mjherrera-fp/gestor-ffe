@@ -3,6 +3,7 @@ import { Alumno, Empresa, InteresAlumnoEmpresa } from '../../../types/index.ts';
 import { buscarAlumno, empresasQueCoinciden, type CoincidenciaEmpresa } from '../../../lib/interesesBusqueda.ts';
 import { descargarCVs } from '../../../utils/descargarCVs.ts';
 import { mostrarToast } from '../../../utils/toast.ts';
+import { cumpleFiltroCarnet, type FiltroCarnet } from '../../../lib/carnet.ts';
 
 // ─────────────────────────────────────────
 //  TIPOS
@@ -53,6 +54,8 @@ export function useIntereses(cursoId: number, detalleAcademicoId?: number) {
   const [filterMinCVEnvios, setFilterMinCVEnvios] = useState<number>(0);
   const [filterEmpresasInteresadas, setFilterEmpresasInteresadas] = useState<'all' | 'con' | 'sin'>('all');
   const [filterMatchStatus, setFilterMatchStatus] = useState<FilterMatchStatus>('all');
+  // GF-123: carnet de conducir y coche.
+  const [filterCarnet, setFilterCarnet] = useState<FiltroCarnet>('all');
 
   // ─────────────────────────────────────────
   //  FETCH
@@ -180,6 +183,7 @@ export function useIntereses(cursoId: number, detalleAcademicoId?: number) {
       const isAssigned = al.relacionId !== null;
       const matchStatus = !tieneMatch ? 'sin_match' : isAssigned ? 'con_match_y_relacion' : 'con_match_sin_relacion';
       if (filterMatchStatus !== 'all' && matchStatus !== filterMatchStatus) return false;
+      if (!cumpleFiltroCarnet(al, filterCarnet)) return false;
 
       return true;
     });
@@ -190,7 +194,7 @@ export function useIntereses(cursoId: number, detalleAcademicoId?: number) {
       return sortOrder === 'asc' ? cmp : -cmp;
     });
     return filtered;
-  }, [alumnos, coincidenciasPorAlumno, filterMinCVEnvios, filterEmpresasInteresadas, filterMatchStatus, sortBy, sortOrder, intereses]);
+  }, [alumnos, coincidenciasPorAlumno, filterMinCVEnvios, filterEmpresasInteresadas, filterMatchStatus, filterCarnet, sortBy, sortOrder, intereses]);
 
   const toggleSort = (field: SortField) => {
     if (sortBy === field) setSortOrder(o => o === 'asc' ? 'desc' : 'asc');
@@ -221,6 +225,7 @@ export function useIntereses(cursoId: number, detalleAcademicoId?: number) {
     filterMinCVEnvios, setFilterMinCVEnvios,
     filterEmpresasInteresadas, setFilterEmpresasInteresadas,
     filterMatchStatus, setFilterMatchStatus,
+    filterCarnet, setFilterCarnet,
     // Helpers
     toggleInteres, isMatched, getAlumnoStats, fetchData,
   };
